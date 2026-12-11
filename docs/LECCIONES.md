@@ -316,3 +316,14 @@ prueba no tenían un período de un día. Lo encontró escribir el test del caso
 borde **con la frase entera esperada**, no con un pedazo. Cuando un texto
 cambia con un número, la palabra que concuerda va adentro de la parte que
 cambia, y el test del 1 se escribe completo.
+
+## L-029 · Redibujar todo manda las tablas deslizables al principio
+
+La app dibuja reemplazando todo el HTML de la pantalla. Eso hace que una tabla
+que se deslizó de costado vuelva al principio con cualquier toque, aunque sea
+en otra tarjeta. Con la tabla de la evolución casi no se notaba, pero la
+rejilla se desliza siempre. Pasa lo mismo que con el foco (T-004): **todo
+estado que vive en el navegador y no en `vista` se pierde al redibujar**, y
+hay que guardarlo y devolverlo a mano. El arreglo está en `app.js`: las tablas
+con `data-desliza` recuerdan su posición. Ningún test de Node lo puede ver;
+lo prueba el recorrido, deslizando la tabla y tocando otra cosa.

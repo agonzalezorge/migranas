@@ -24,6 +24,7 @@ import { dibujarTratamientos } from './tratamientos.js';
 import { dibujarEvolucion } from './evolucion.js';
 import { dibujarSemana } from './semana.js';
 import { dibujarEtiquetas } from './etiquetas.js';
+import { dibujarRejilla } from './rejilla.js';
 import { mesDe } from '../../core/mes.js';
 
 /**
@@ -59,7 +60,7 @@ export function dibujarInicio({
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
     ${navegacion(pantalla)}
     ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado, editable, mensaje, formulario }) : ''}
-    ${pantalla === 'evolucion' ? dibujarEvolucion({ hoy, estado, mesEvolucion }) + dibujarSemana({ hoy, estado }) + dibujarEtiquetas({ hoy, estado }) : ''}
+    ${pantalla === 'evolucion' ? dibujarEvolucion({ hoy, estado, mesEvolucion }) + dibujarRejilla({ hoy, estado }) + dibujarSemana({ hoy, estado }) + dibujarEtiquetas({ hoy, estado }) : ''}
     ${pantalla === 'tratamientos' ? dibujarTratamientos({ hoy, estado, editable, mensaje, formulario }) : ''}
     ${pantalla !== 'dia' ? '' : `
     ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}

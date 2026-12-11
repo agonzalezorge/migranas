@@ -151,7 +151,7 @@ importación no pueda conocer.
 | CU-12 | Importar el Excel (una vez) | **Hecho** (v0.11.0) |
 | CU-13 | Corregir y borrar lo anotado | **Hecho** (v0.9.0) |
 | CU-14 | Entender la app sin que nadie la explique | Pendiente |
-| CU-15 | **La rejilla**: meses en columnas, alineados por día de la semana | Pendiente |
+| CU-15 | **La rejilla**: meses en columnas, alineados por día de la semana | **Hecho** (v0.18.0) |
 
 ### CU-01 — Anotar el nivel de dolor del día
 
@@ -328,6 +328,15 @@ el CU-07 leído en la misma rejilla.
 **En un celular no entra a lo ancho**, y está bien: la tabla se desliza en
 horizontal con la primera columna fija, igual que la tabla de evolución de
 Viajecor. Lo que no puede pasar es que la página entera se ensanche; ver L-007.
+
+**Cómo quedó** (v0.18.0, D-030): en la pestaña "Evolución", entre el gráfico y
+el promedio por día de la semana, la tarjeta "Todos los meses, por día de la
+semana". Cada bloque abre con su propia fila de encabezado —el nombre del día
+y los meses— para que el mes de una celda esté a la vista sin volver arriba.
+Las columnas miden todas lo mismo. Un bloque tiene cinco filas si algún mes
+tuvo cinco de ese día, y cuatro si no. Además de los tres vacíos, los días que
+todavía no pasaron van vacíos y sin borde. La tabla arranca deslizada hasta los
+meses más recientes, y redibujar la pantalla no la mueve.
 
 ### CU-09 — ¿Este tratamiento cambió algo?
 

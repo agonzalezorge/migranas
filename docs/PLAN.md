@@ -114,6 +114,13 @@ días anotados de cada lado y la aclaración de que no prueba causalidad
 (D-029). 511 tests, ronda de mutaciones limpia, recorrido a 390 y 320 px.
 **Lo próximo es T-016** (la rejilla por día de la semana).
 
+**2026-12-11 · v0.18.0** — T-016 hecha: la rejilla en "Evolución", un mes por
+columna y siete bloques de lunes a domingo, con la rampa y el número en cada
+celda, los vacíos distinguibles y el promedio al pie de cada bloque (D-030).
+La tabla recuerda hasta dónde se deslizó cuando la pantalla se redibuja
+(L-029). 526 tests, ronda de mutaciones limpia, recorrido a 390 y 320 px.
+**Lo próximo es T-017** (las instrucciones de la app).
+
 ## El orden, y su motivo
 
 Primero lo que hace que los datos existan y no se pierdan (T-001 a T-005).
@@ -139,7 +146,7 @@ se pierden al recargar no sirve de nada.
 | T-013 | **CU-07**: promedio por día de la semana | **Hecha** (v0.15.0) | T-008 |
 | T-014 | **CU-04** y **CU-10**: comentarios y etiquetas | **Hecha** (v0.16.0) | T-004 |
 | T-015 | **CU-09**: ¿este tratamiento cambió algo? | **Hecha** (v0.17.0) | T-010, T-012 |
-| T-016 | **CU-15**: la rejilla por día de la semana | Pendiente | T-012, T-013 |
+| T-016 | **CU-15**: la rejilla por día de la semana | **Hecha** (v0.18.0) | T-012, T-013 |
 | T-017 | **CU-14**: instrucciones de la app | Pendiente | T-011 |
 
 ### T-001 · El esqueleto

@@ -103,6 +103,15 @@ los de los días anotados, y la línea que llega a él va punteada. Un mes sin
 nada anotado no tiene punto. **Ver los números en una tabla** muestra todo
 junto, para llevar a la consulta.
 
+Debajo, **Todos los meses, por día de la semana**: una tabla con un mes por
+columna. Las filas de "Lunes" son el primer lunes de cada mes, el segundo, y
+así; después vienen los martes, y así hasta el domingo. Cada celda tiene el
+nivel con su color: más oscuro es más dolor.
+Una celda con borde punteado es un día sin anotar; una rayada, un día que ese
+mes no tuvo (no todos los meses tienen cinco lunes). Al pie de cada bloque va
+el promedio de ese día en cada mes. La tabla se desliza de costado y arranca
+en los meses más recientes.
+
 Más abajo, **Por día de la semana**: el promedio de todos los lunes, todos los
 martes, etcétera, con todo lo anotado. Al lado de cada barra dice sobre
 cuántos días se calculó: con pocos días, una barra larga puede ser casualidad.

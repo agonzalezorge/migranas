@@ -557,3 +557,30 @@ cambiar.
   mirando ese tratamiento. Sin colores ni flechas (RN-05), y la aclaración de
   que no prueba causalidad va una vez, arriba, en negrita.
 - **Un período que todavía no empezó no tiene tabla.**
+
+## D-030 · Cómo se dibuja la rejilla (agente, 2026-12-11)
+
+CU-15 fijó la alineación (bloques por día de la semana, un mes por columna);
+esto es lo demás, y se puede cambiar.
+
+- **Un encabezado por bloque**, con el nombre del día y los meses. La tabla
+  tiene más de cuarenta filas: un solo encabezado arriba se pierde al bajar, y
+  uno fijo arriba no se puede hacer dentro de una tabla que se desliza de
+  costado.
+- **Cuatro o cinco filas por bloque**, según si algún mes tuvo cinco de ese
+  día. Una fila que no existió en ningún mes sería una fila entera tachada que
+  no dice nada.
+- **Un cuarto vacío: lo que todavía no pasó.** Los días que faltan del mes en
+  curso no son "sin anotar" (no se pueden anotar) ni "no existió". Van vacíos y
+  sin borde, como en el calendario.
+- **El pie es solo el número**, sin color: un promedio no es un nivel, y
+  pintarlo con la rampa sería redondearlo. Sin días anotados, una raya, no un
+  0. No dice sobre cuántos días se calculó porque los días están justo arriba,
+  a la vista.
+- **Las celdas no se tocan.** Serían cientos de botones en el orden del
+  teclado. Para ir a un día está el calendario del mes.
+- **Arranca mostrando los meses más recientes**, y vuelve a donde estaba
+  después de redibujar. Los meses viejos quedan a un deslizamiento.
+- **En "Evolución", entre el gráfico y el promedio por día**: el gráfico dice
+  cómo viene cada mes, la rejilla lo abre día por día y la tarjeta siguiente
+  lo resume por día de la semana.

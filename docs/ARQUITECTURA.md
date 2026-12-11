@@ -27,6 +27,7 @@ src/
     semana.js      el promedio de cada día de la semana, con sobre cuántos días (D-027)
     etiquetas.js   cada etiqueta cruzada con el dolor: los días con ella y los demás (D-028)
     comparar.js    el antes y el durante de un período de tratamiento, del mismo largo (D-029)
+    rejilla.js     la rejilla: cada mes en columna, por día de la semana, con sus vacíos (D-030)
   datos/           lo que toca el navegador sin dibujar
     instalacion.js trabajador de servicio, manifiesto, almacenamiento permanente
     almacenamiento.js  la única puerta a localStorage: leer, guardar, apartar
@@ -46,6 +47,7 @@ src/
       evolucion.js los dos gráficos de la evolución, su lectura y la tabla (SVG como texto)
       semana.js    las siete barras del promedio por día de la semana
       etiquetas.js la tarjeta del cruce de etiquetas con el dolor
+      rejilla.js   la tabla de la rejilla, un bloque por día de la semana
 tools/
   build.mjs        concatena src/ en dist/migranas.html, con las guardias
   privacidad.mjs   guardia: cero red

@@ -4,6 +4,15 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.18.0 — 2026-12-11
+
+### Nuevo
+- **La rejilla**, en la pestaña Evolución: todos los meses en columnas, con los
+  días agrupados de lunes a domingo (1.º lunes, 2.º lunes…). Cada celda tiene
+  el color y el número del nivel. Los días sin anotar, los que ese mes no tuvo
+  y los que todavía no pasaron se ven distintos. Al pie de cada bloque, el
+  promedio de ese día en cada mes.
+
 ## 0.17.0 — 2026-12-11
 
 ### Nuevo

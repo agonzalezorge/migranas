@@ -83,6 +83,8 @@ function arrancar() {
   // dibuja sin esperar.
   document.addEventListener('click', terminarToque, true);
 
+  const deslizado = new Map();
+
   function dibujar() {
     if (tocando) {
       pendiente = true;
@@ -93,10 +95,16 @@ function arrancar() {
     // devolvérselo, y que el teclado o un lector de pantalla no vuelvan al
     // principio en cada toque.
     const foco = claveDelFoco(document.activeElement);
+    for (const tabla of raiz.querySelectorAll('[data-desliza]')) deslizado.set(tabla.dataset.desliza, tabla.scrollLeft);
     raiz.innerHTML = dibujarInicio({
       version: globalThis.__MIGRANAS_VERSION__, hoy, ahora: horaLocal(new Date()), lectura, guarda, ...vista,
       respaldo: { ...respaldo, copias: clavesDeRescate(almacen) }, importacion,
     });
+    // Una tabla que se desliza vuelve a donde estaba: redibujar no la manda al
+    // principio. La primera vez arranca al final, en los meses más recientes.
+    for (const tabla of raiz.querySelectorAll('[data-desliza]')) {
+      tabla.scrollLeft = deslizado.get(tabla.dataset.desliza) ?? tabla.scrollWidth;
+    }
     if (foco) raiz.querySelector(foco)?.focus();
   }
 
