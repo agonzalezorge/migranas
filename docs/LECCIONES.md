@@ -251,3 +251,14 @@ editado a mano, que la lectura no limpia—, y por ahí un comentario de puros
 espacios sí llega. Ese filtro se quedó, con un test que entra por esa puerta.
 Antes de borrar una guarda "repetida", mirar todas las puertas por las que
 llega el dato, no solo la del formulario.
+
+## L-024 · Una mutación sobrevive cuando el dato del test coincide por casualidad
+
+En T-011 sobrevivieron dos mutaciones con tests que parecían cubrirlas. Sacar
+el orden por nombre de los crónicos no rompía nada porque, en el test, el
+orden por nombre y el orden por fecha daban lo mismo. Mostrar el nombre de la
+primera toma en vez del del catálogo tampoco, porque la toma mal escrita del
+test iba última. El código estaba bien y el test pasaba por las razones
+equivocadas. Al armar los datos de un test que prueba un orden o una
+preferencia, elegirlos para que **la respuesta incorrecta dé otra cosa**:
+si dos criterios coinciden en el ejemplo, el ejemplo no distingue entre ellos.

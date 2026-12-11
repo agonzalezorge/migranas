@@ -54,7 +54,7 @@ export function dibujarInicio({
     ${guarda ? '' : avisoSinGuardar()}
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
     ${navegacion(pantalla)}
-    ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado }) : ''}
+    ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado, editable, mensaje, formulario }) : ''}
     ${pantalla === 'tratamientos' ? dibujarTratamientos({ hoy, estado, editable, mensaje, formulario }) : ''}
     ${pantalla !== 'dia' ? '' : `
     ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}

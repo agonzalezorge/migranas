@@ -40,6 +40,7 @@ export const MODULOS = [
   'src/core/mes.js',
   'src/core/importar.js',
   'src/core/tratamientos.js',
+  'src/core/medicacion.js',
   'src/datos/instalacion.js',
   'src/datos/almacenamiento.js',
   'src/datos/xml.js',

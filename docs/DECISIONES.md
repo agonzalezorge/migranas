@@ -431,3 +431,27 @@ CU-03 y D-005 dejaron el qué; esto es el cómo, y se puede cambiar.
 - **Los comentarios del registro van al pie, plegados**: los del Excel tienen
   los tratamientos en texto libre, y no se interpretan solos (D-006). Se
   muestran para cargar los períodos mirándolos.
+
+## D-025 · La medicación del mes y el máximo (agente, 2026-12-11)
+
+CU-08 y RN-07 dejaron el qué; esto es el cómo, y se puede cambiar.
+
+- **Va en la pantalla del mes, debajo del resumen**, en su propia tarjeta: es
+  el bloque que CU-05 dejó para después, y se lee mes por mes igual que el
+  promedio.
+- **El máximo se fija ahí mismo**, plegado debajo de cada medicamento. Es el
+  lugar donde se lo mira: no hace falta una pantalla de "catálogo" para un
+  número que se escribe una vez. Solo aparecen los medicamentos usados ese mes;
+  uno que no se usó no necesita máximo todavía.
+- **Vacío saca el máximo, con "Deshacer"** (D-021): sacarlo es borrar algo que
+  el usuario escribió con lo que le dijo su médico. Fijarlo o cambiarlo no
+  saca nada y se corrige con otro toque.
+- **`10/10` se ve igual que `3/10`**: ni color, ni negrita distinta, ni aviso
+  (RN-05). La app cuenta; qué significa lo dice el médico.
+- **Los crónicos se listan aparte**, con su dosis y su rango, todos los que
+  tocan el mes aunque sea un día: un cambio de dosis a mitad de mes muestra los
+  dos períodos.
+- **No se trajo la paleta de Viajecor.** En Viajecor el color identifica un
+  pedazo de torta que no tiene texto; acá cada número va con su nombre escrito
+  al lado, y un color por medicamento no agrega información. Se trae cuando un
+  gráfico lo necesite (T-012), no antes.

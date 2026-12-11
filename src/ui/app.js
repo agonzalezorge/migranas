@@ -12,6 +12,8 @@ import {
 } from '../core/anotar.js';
 import { mesDe, esMes } from '../core/mes.js';
 import { interpretarLibro, aplicarImportacion } from '../core/importar.js';
+import { fijarElMaximo } from '../core/medicacion.js';
+import { normalizar } from '../core/texto.js';
 import { anotarTratamiento, cambiarLaDosis, terminarTratamiento, quitarTratamiento } from '../core/tratamientos.js';
 import { nombreDelRespaldo, contenidoDelRespaldo, leerRespaldo, previsualizar } from '../core/respaldo.js';
 import { prepararLaWeb } from '../datos/instalacion.js';
@@ -303,6 +305,13 @@ function arrancar() {
     evento.preventDefault();
     if (['tratamiento', 'cambiar-dosis', 'fin-tratamiento'].includes(formulario)) {
       return enviarTratamiento(formulario, evento.target);
+    }
+    if (formulario === 'maximo') {
+      const nombre = evento.target.dataset.nombre;
+      const valores = { maximo: evento.target.elements.maximo.value };
+      const resultado = fijarElMaximo(vista.estado, nombre, valores.maximo);
+      vista.formulario = resultado.ok ? null : { cual: `maximo-${normalizar(nombre)}`, valores };
+      return aplicar(resultado, 'medicacion');
     }
     if (formulario === 'sintoma') {
       aplicar(escribirSintoma(vista.estado, vista.fecha, evento.target.elements.sintoma.value), 'detalle');

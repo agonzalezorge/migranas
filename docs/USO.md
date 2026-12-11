@@ -69,6 +69,15 @@ que está en curso: la app cierra el anterior el día antes y abre uno nuevo. No
 se cuentan como tomas de rescate. Al pie están los comentarios que anotaste
 (los del Excel también), por si tenías ahí escritos los cambios de dosis.
 
+## La medicación del mes
+
+En **El mes**, debajo del resumen, la tarjeta **Medicación** dice, por cada
+medicamento de rescate, en cuántos días lo tomaste y cuántas unidades en total
+(dos pastillas juntas son dos). Si tu médico te dio un máximo de días por mes,
+tocá **Fijar un máximo** debajo del medicamento y escribilo: el número pasa a
+verse como `3/10`. Para sacarlo, dejá el campo vacío. Debajo están los
+tratamientos crónicos que tomaste ese mes.
+
 ## Importar el Excel viejo (una vez)
 
 Debajo del respaldo, en **Importar el Excel**:

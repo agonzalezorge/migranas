@@ -4,6 +4,16 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.13.0 — 2026-12-11
+
+### Nuevo
+- **La medicación del mes**, en la pantalla del mes debajo del resumen: por
+  cada medicamento de rescate, **días con medicación** y **consumos** (la suma
+  de las unidades).
+- **Máximo de días por mes**, que fijás vos con lo que te dijo tu médico: los
+  días se muestran como `3/10`. Vacío, no hay máximo; sacarlo se puede deshacer.
+- Los **tratamientos crónicos** activos ese mes, listados aparte.
+
 ## 0.12.0 — 2026-12-11
 
 ### Nuevo

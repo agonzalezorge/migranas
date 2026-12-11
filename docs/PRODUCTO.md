@@ -141,10 +141,10 @@ importación no pueda conocer.
 | CU-02 | Anotar una toma de medicación de rescate | **Hecho** (v0.8.0) |
 | CU-03 | Marcar un tratamiento crónico por período | **Hecho** (v0.12.0) |
 | CU-04 | Escribir el comentario del día | Pendiente |
-| CU-05 | Ver el mes: calendario y resumen | **Hecho** (v0.10.0; el bloque de medicación, con CU-08) |
+| CU-05 | Ver el mes: calendario y resumen | **Hecho** (v0.10.0; el bloque de medicación, v0.13.0) |
 | CU-06 | Ver la evolución mes a mes | Pendiente |
 | CU-07 | Ver el promedio por día de la semana | Pendiente |
-| CU-08 | Ver la medicación del mes, por medicamento | Pendiente |
+| CU-08 | Ver la medicación del mes, por medicamento | **Hecho** (v0.13.0) |
 | CU-09 | Ver si un tratamiento cambió algo | Pendiente |
 | CU-10 | Cruzar etiquetas con el dolor | Pendiente |
 | CU-11 | Bajar un respaldo y volver a cargarlo | **Hecho** (v0.7.0) |
@@ -248,6 +248,14 @@ Por **cada** medicamento de rescate usado ese mes, dos números:
   consumos.
 
 Los tratamientos crónicos se listan aparte, como períodos activos ese mes.
+
+**Cómo quedó** (v0.13.0, D-025): una tarjeta "Medicación" debajo del resumen
+del mes. Cada medicamento de rescate tiene sus dos números ("Días con
+medicación" y "Consumos") y, plegado, el campo para fijar o cambiar su máximo
+de días por mes; vacío, no hay máximo. Llegar al máximo se ve igual que no
+llegar (RN-05). Un mes sin tomas dice "No hay tomas de rescate anotadas", no
+"no tomaste nada". Debajo, los períodos crónicos que tocan el mes, aunque sea un
+día.
 
 ### CU-15 — La rejilla: todos los meses juntos, alineados por día de la semana
 

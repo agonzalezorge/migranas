@@ -672,6 +672,15 @@ input[type="number"] {
 .fecha-comentario { font-variant-numeric: tabular-nums; color: var(--texto-suave); margin-right: 0.375rem; }
 /* "Quitar" va alineado con el período, no centrado como en el día. */
 .periodo .enlace { display: inline-block; margin: 0.25rem 0 0; padding-left: 0; text-align: left; }
+
+/* La medicación del mes (CU-08). Cada medicamento, con sus dos números. Sin
+   color al llegar al máximo (RN-05): 10/10 se ve igual que 3/10. */
+.medicamentos-mes { list-style: none; padding: 0; margin: 0; }
+.medicamentos-mes > li + li { margin-top: 1rem; }
+.medicamentos-mes h3 { margin: 0 0 0.25rem; font-size: 1rem; overflow-wrap: anywhere; }
+.medicacion > h3 { margin: 1.25rem 0 0.25rem; font-size: 1rem; }
+.cronicos-mes { padding-left: 1.25rem; margin: 0.25rem 0 0; }
+.cronicos-mes li { padding: 0.25rem 0; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -685,7 +694,7 @@ input[type="number"] {
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.12.0";
+globalThis.__MIGRANAS_VERSION__ = "0.13.0";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.
@@ -2581,6 +2590,84 @@ function comentariosDelRegistro(estado) {
     .sort((a, b) => b.fecha.localeCompare(a.fecha));
 }
 
+// ── src/core/medicacion.js ──────────────────────────────────────
+// La medicación de un mes (CU-08): cuánto se usó cada medicamento de rescate,
+// y qué tratamientos crónicos estuvieron activos.
+//
+// Dos números por medicamento, que no son lo mismo (D-016):
+//
+//   · **días**: en cuántas fechas distintas hubo alguna toma. Es lo que se
+//     compara con el máximo mensual (RN-07).
+//   · **consumos**: la suma de las cantidades. Tres pastillas en un día son
+//     1 día y 3 consumos, y la diferencia es información.
+//
+// La app cuenta, no interpreta (regla 6): el máximo es un número que fijó el
+// usuario, y lo que se devuelve es el número y su máximo, sin un "te pasaste".
+//
+// No toca el navegador (regla 2).
+
+
+
+/**
+ * Los medicamentos de rescate usados en el mes, ordenados por nombre, cada uno
+ * con `{ nombre, dias, consumos, maximoMensual }`; y los períodos crónicos que
+ * tocan el mes, ordenados por medicamento y por fecha.
+ *
+ * Se agrupa por el nombre normalizado (regla 5): si una toma vieja quedó
+ * escrita distinto, sigue siendo el mismo medicamento.
+ */
+function medicacionDelMes(estado, mes) {
+  const grupos = new Map();
+  for (const toma of estado.tomas) {
+    if (mesDe(toma.fecha) !== mes) continue;
+    const clave = normalizar(toma.medicamento);
+    if (!grupos.has(clave)) grupos.set(clave, { nombre: toma.medicamento, fechas: new Set(), consumos: 0 });
+    const grupo = grupos.get(clave);
+    grupo.fechas.add(toma.fecha);
+    grupo.consumos += toma.cantidad;
+  }
+
+  const rescate = [...grupos.values()].map((g) => {
+    const delCatalogo = buscarMedicamento(estado, g.nombre);
+    return {
+      nombre: delCatalogo?.nombre ?? g.nombre,
+      dias: g.fechas.size,
+      consumos: g.consumos,
+      maximoMensual: delCatalogo?.maximoMensual ?? null,
+    };
+  }).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+
+  const fechas = fechasDelMes(mes);
+  const elMes = { inicio: fechas[0], fin: fechas[fechas.length - 1] };
+  const cronicos = estado.tratamientos
+    .filter((t) => sePisan(t, elMes))
+    .sort((a, b) => a.medicamento.localeCompare(b.medicamento, 'es') || (a.inicio < b.inicio ? -1 : 1));
+
+  return { rescate, cronicos };
+}
+
+/**
+ * Fija el máximo de días por mes desde lo escrito en un campo. Vacío lo saca.
+ *
+ * Sacarlo lleva "Deshacer" (D-021): es sacar algo que el usuario había
+ * escrito con lo que le dijo su médico.
+ */
+function fijarElMaximo(estado, nombre, texto) {
+  const escrito = String(texto ?? '').trim();
+  if (escrito === '') {
+    const resultado = fijarMaximoMensual(estado, nombre, null);
+    if (!resultado.ok) return resultado;
+    return { ok: true, estado: resultado.estado, aviso: `${nombre} ya no tiene máximo por mes.`, deshacer: true };
+  }
+  const maximo = /^\d+$/.test(escrito) ? Number(escrito) : NaN;
+  if (!(maximo >= 1 && maximo <= 31)) {
+    return { ok: false, errores: ['El máximo es un número de días, entre 1 y 31. Para sacarlo, dejá el campo vacío.'] };
+  }
+  const resultado = fijarMaximoMensual(estado, nombre, maximo);
+  if (!resultado.ok) return resultado;
+  return { ok: true, estado: resultado.estado, aviso: `Máximo de ${nombre}: ${maximo} ${maximo === 1 ? 'día' : 'días'} por mes.` };
+}
+
 // ── src/datos/instalacion.js ────────────────────────────────────
 // Lo que la app le pide al navegador para portarse como una app. Traído de
 // Viajecor.
@@ -3601,9 +3688,22 @@ function nombreDeLaCopia(clave) {
 
 
 
+
+
+
+
 const DIAS_CORTOS = ['lu', 'ma', 'mi', 'ju', 'vi', 'sá', 'do'];
 
-function dibujarMes({ hoy, mes, estado }) {
+/**
+ * @param {object} datos
+ * @param {string} datos.hoy
+ * @param {string} datos.mes         AAAA-MM
+ * @param {object} datos.estado
+ * @param {boolean} datos.editable
+ * @param {object|null} datos.mensaje     va en la tarjeta de medicación si `lugar` es 'medicacion'
+ * @param {object|null} datos.formulario  `{ cual, valores }` de un máximo que dio error
+ */
+function dibujarMes({ hoy, mes, estado, editable = true, mensaje = null, formulario = null }) {
   const resumen = resumenDelMes(estado, mes, hoy);
   const esElActual = mes === mesDe(hoy);
   return `
@@ -3622,7 +3722,8 @@ function dibujarMes({ hoy, mes, estado }) {
         <span class="item"><span class="punto-ejemplo" aria-hidden="true"></span> con medicación de rescate</span>
       </p>
     </section>
-    ${tarjetaDeResumen(resumen)}`;
+    ${tarjetaDeResumen(resumen)}
+    ${tarjetaDeMedicacion(medicacionDelMes(estado, mes), { editable, mensaje, formulario })}`;
 }
 
 function calendario(resumen, hoy) {
@@ -3687,6 +3788,61 @@ function tarjetaDeResumen(r) {
       </ul>
       <p class="suave">${estadoDelMes}</p>
     </section>`;
+}
+
+/**
+ * La medicación del mes (CU-08). Por cada medicamento de rescate, días y
+ * consumos; los días, con su máximo si el usuario fijó uno (RN-07).
+ *
+ * **Sin color ni aviso al llegar al máximo** (RN-05): `10/10` se muestra igual
+ * que `3/10`. La app cuenta; qué significa lo dice el médico.
+ */
+function tarjetaDeMedicacion({ rescate, cronicos }, { editable, mensaje, formulario }) {
+  const apagado = editable ? '' : ' disabled';
+  // "No hay tomas anotadas", no "no tomaste nada": un mes sin tomas anotadas
+  // puede ser un mes en que no se anotaron (la misma idea que RN-02).
+  const lista = rescate.length === 0
+    ? '<p>No hay tomas de rescate anotadas este mes.</p>'
+    : `<ul class="medicamentos-mes">${rescate.map((m) => medicamentoDelMes(m, { formulario, apagado })).join('')}
+      </ul>`;
+  const listaCronicos = cronicos.length === 0
+    ? '<p class="suave">Ningún tratamiento crónico cargado para este mes.</p>'
+    : `<ul class="cronicos-mes">${cronicos.map((t) => `
+        <li><strong>${escapar(t.medicamento)}</strong> ${escapar(t.dosis)} · ${escapar(describirRango(t))}</li>`).join('')}
+      </ul>`;
+  return `
+    <section class="tarjeta medicacion" id="medicacion">
+      <h2>Medicación</h2>
+      ${dibujarMensaje(mensaje?.lugar === 'medicacion' ? mensaje : null)}
+      ${lista}
+      <h3>Tratamientos crónicos</h3>
+      ${listaCronicos}
+    </section>`;
+}
+
+function medicamentoDelMes(m, { formulario, apagado }) {
+  const dias = m.maximoMensual === null ? String(m.dias) : `${m.dias}/${m.maximoMensual}`;
+  const cual = `maximo-${normalizar(m.nombre)}`;
+  const escrito = formulario?.cual === cual ? formulario.valores.maximo : null;
+  const valor = escrito ?? (m.maximoMensual === null ? '' : String(m.maximoMensual));
+  const resumen = m.maximoMensual === null ? 'Fijar un máximo de días por mes' : 'Cambiar el máximo de días por mes';
+  return `
+        <li>
+          <h3>${escapar(m.nombre)}</h3>
+          <ul class="cuentas">
+            <li><span>Días con medicación</span><strong>${dias}</strong></li>
+            <li><span>Consumos</span><strong>${m.consumos}</strong></li>
+          </ul>
+          <details class="accion-periodo"${escrito !== null ? ' open' : ''}>
+            <summary>${resumen}</summary>
+            <form data-formulario="maximo" data-nombre="${escapar(m.nombre)}">
+              <label>Máximo, en días por mes <input type="text" inputmode="numeric" name="maximo"
+                value="${escapar(valor)}" autocomplete="off"${apagado}></label>
+              <p class="suave">El que te indicó tu médico. Vacío, no hay máximo.</p>
+              <button type="submit" class="secundario" data-enviar="${escapar(cual)}"${apagado}>Guardar</button>
+            </form>
+          </details>
+        </li>`;
 }
 
 const capitalizar = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
@@ -4052,7 +4208,7 @@ function dibujarInicio({
     ${guarda ? '' : avisoSinGuardar()}
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
     ${navegacion(pantalla)}
-    ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado }) : ''}
+    ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado, editable, mensaje, formulario }) : ''}
     ${pantalla === 'tratamientos' ? dibujarTratamientos({ hoy, estado, editable, mensaje, formulario }) : ''}
     ${pantalla !== 'dia' ? '' : `
     ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}
@@ -4296,6 +4452,8 @@ function avisoDeLectura(lectura) {
 // decide qué cambia con cada toque, `datos/almacenamiento.js` guarda,
 // `ui/pantallas/` devuelve texto—, y por eso este archivo es corto: lo que
 // queda acá solo se puede ver en el recorrido por el navegador.
+
+
 
 
 
@@ -4587,6 +4745,13 @@ function arrancar() {
     evento.preventDefault();
     if (['tratamiento', 'cambiar-dosis', 'fin-tratamiento'].includes(formulario)) {
       return enviarTratamiento(formulario, evento.target);
+    }
+    if (formulario === 'maximo') {
+      const nombre = evento.target.dataset.nombre;
+      const valores = { maximo: evento.target.elements.maximo.value };
+      const resultado = fijarElMaximo(vista.estado, nombre, valores.maximo);
+      vista.formulario = resultado.ok ? null : { cual: `maximo-${normalizar(nombre)}`, valores };
+      return aplicar(resultado, 'medicacion');
     }
     if (formulario === 'sintoma') {
       aplicar(escribirSintoma(vista.estado, vista.fecha, evento.target.elements.sintoma.value), 'detalle');

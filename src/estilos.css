@@ -657,3 +657,12 @@ input[type="number"] {
 .fecha-comentario { font-variant-numeric: tabular-nums; color: var(--texto-suave); margin-right: 0.375rem; }
 /* "Quitar" va alineado con el período, no centrado como en el día. */
 .periodo .enlace { display: inline-block; margin: 0.25rem 0 0; padding-left: 0; text-align: left; }
+
+/* La medicación del mes (CU-08). Cada medicamento, con sus dos números. Sin
+   color al llegar al máximo (RN-05): 10/10 se ve igual que 3/10. */
+.medicamentos-mes { list-style: none; padding: 0; margin: 0; }
+.medicamentos-mes > li + li { margin-top: 1rem; }
+.medicamentos-mes h3 { margin: 0 0 0.25rem; font-size: 1rem; overflow-wrap: anywhere; }
+.medicacion > h3 { margin: 1.25rem 0 0.25rem; font-size: 1rem; }
+.cronicos-mes { padding-left: 1.25rem; margin: 0.25rem 0 0; }
+.cronicos-mes li { padding: 0.25rem 0; overflow-wrap: anywhere; }
