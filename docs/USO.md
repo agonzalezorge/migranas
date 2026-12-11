@@ -24,6 +24,9 @@ directo es un marcador con ícono que abre una pestaña común.
 guarda una copia y la app abre igual sin red. Cuando hay señal, siempre trae la
 última versión.
 
+**Cómo se usa.** El botón de arriba, al lado de la versión, abre las
+instrucciones: qué hace cada pantalla, en el orden en que se necesitan.
+
 ## Cómo llegan los cambios
 
 Cada cambio que se hace en un chat queda en una rama. **Se publica cuando llega

@@ -150,7 +150,7 @@ importación no pueda conocer.
 | CU-11 | Bajar un respaldo y volver a cargarlo | **Hecho** (v0.7.0) |
 | CU-12 | Importar el Excel (una vez) | **Hecho** (v0.11.0) |
 | CU-13 | Corregir y borrar lo anotado | **Hecho** (v0.9.0) |
-| CU-14 | Entender la app sin que nadie la explique | Pendiente |
+| CU-14 | Entender la app sin que nadie la explique | **Hecho** (v0.19.0) |
 | CU-15 | **La rejilla**: meses en columnas, alineados por día de la semana | **Hecho** (v0.18.0) |
 
 ### CU-01 — Anotar el nivel de dolor del día
@@ -280,6 +280,21 @@ de días por mes; vacío, no hay máximo. Llegar al máximo se ve igual que no
 llegar (RN-05). Un mes sin tomas dice "No hay tomas de rescate anotadas", no
 "no tomaste nada". Debajo, los períodos crónicos que tocan el mes, aunque sea un
 día.
+
+### CU-14 — Entender la app sin que nadie la explique
+
+Alguien que abre la app por primera vez tiene que poder entender, sin que se lo
+expliquen, qué hace, dónde están sus datos y qué significa cada número. Sobre
+todo, que un día sin anotar no es un día sin dolor (RN-02), y que la app cuenta
+pero no interpreta (RN-05).
+
+**Cómo quedó** (v0.19.0, D-031): un botón **Cómo se usa** en el encabezado,
+visible en todas las pestañas, abre una pantalla con tres párrafos que siempre
+se ven: qué es la app, que los datos están solo en el teléfono y que no
+interpreta. Debajo, diez secciones plegables en el orden en que se necesitan:
+anotar el día, sin dolor contra sin anotar, el detalle, la medicación de
+rescate, los tratamientos, el mes, la evolución, el respaldo, el Excel e
+instalarla. Mientras no haya nada anotado, la pestaña Día invita a leerlas.
 
 ### CU-15 — La rejilla: todos los meses juntos, alineados por día de la semana
 

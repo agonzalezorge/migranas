@@ -584,3 +584,23 @@ esto es lo demás, y se puede cambiar.
 - **En "Evolución", entre el gráfico y el promedio por día**: el gráfico dice
   cómo viene cada mes, la rejilla lo abre día por día y la tarjeta siguiente
   lo resume por día de la semana.
+
+## D-031 · Dónde van las instrucciones y cómo se escriben (agente, 2026-12-11)
+
+- **Un botón en el encabezado, no una quinta pestaña.** Cuatro pestañas ya
+  llenan la fila a 320 px, y las instrucciones se leen una vez: no merecen el
+  mismo lugar que lo que se usa todos los días. El botón se ve en todas las
+  pestañas, y se rellena cuando la pantalla está abierta.
+- **Una invitación en la pestaña Día mientras no haya nada anotado**, que
+  desaparece con el primer día. Al que abre por primera vez le dice que alcanza
+  con un toque. Al que ya usa la app no le ocupa lugar.
+- **En el orden en que se necesitan, no en el de las pestañas**, cada sección
+  plegable y solo la primera abierta (lo mismo que en Viajecor). Tres cosas van
+  siempre a la vista, fuera de los plegables: dónde están los datos, que sin
+  anotar no es sin dolor (también tiene sección propia) y que la app no
+  interpreta.
+- **Nombran los botones y tarjetas con su rótulo exacto**, en negrita, para
+  que se encuentren en la pantalla. Un test lo controla (L-030).
+- **No dicen nada sobre salud.** Explican qué cuenta cada número, nunca qué
+  significa (RN-05). Lo único que aconsejan es guardar el respaldo fuera del
+  teléfono, y eso es sobre los datos.

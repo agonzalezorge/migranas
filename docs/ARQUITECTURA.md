@@ -48,6 +48,7 @@ src/
       semana.js    las siete barras del promedio por día de la semana
       etiquetas.js la tarjeta del cruce de etiquetas con el dolor
       rejilla.js   la tabla de la rejilla, un bloque por día de la semana
+      instrucciones.js  "Cómo se usa": secciones plegables, como texto fijo
 tools/
   build.mjs        concatena src/ en dist/migranas.html, con las guardias
   privacidad.mjs   guardia: cero red

@@ -37,7 +37,7 @@ function arrancar() {
   // anotar. Se olvidan al anotarla o al cambiar de día.
   // `antes`: el estado de antes del último cambio que sacó algo, mientras su
   // aviso con "Deshacer" está a la vista (D-021). Cualquier otro toque lo olvida.
-  // `pantalla`: 'dia', 'mes' o 'tratamientos'. `mes`: el que se mira en la pantalla del mes.
+  // `pantalla`: 'dia', 'mes', 'evolucion', 'tratamientos' o 'instrucciones'. `mes`: el que se mira en la pantalla del mes.
   // `formulario`: lo escrito en un formulario de tratamientos que dio error, para
   // volver a mostrarlo abierto y lleno en vez de vaciarlo (L-013).
   const vista = {
@@ -159,7 +159,7 @@ function arrancar() {
   }
 
   function irAPantalla(pantalla) {
-    if (!['dia', 'mes', 'evolucion', 'tratamientos'].includes(pantalla)) return;
+    if (!['dia', 'mes', 'evolucion', 'tratamientos', 'instrucciones'].includes(pantalla)) return;
     vista.pantalla = pantalla;
     vista.formulario = null;
     // El mes que se abre es el del día que se estaba mirando.

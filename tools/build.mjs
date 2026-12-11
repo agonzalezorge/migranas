@@ -60,6 +60,7 @@ export const MODULOS = [
   'src/ui/pantallas/semana.js',
   'src/ui/pantallas/etiquetas.js',
   'src/ui/pantallas/rejilla.js',
+  'src/ui/pantallas/instrucciones.js',
   'src/ui/pantallas/inicio.js',
   'src/ui/app.js',
 ];

@@ -121,6 +121,13 @@ La tabla recuerda hasta dónde se deslizó cuando la pantalla se redibuja
 (L-029). 526 tests, ronda de mutaciones limpia, recorrido a 390 y 320 px.
 **Lo próximo es T-017** (las instrucciones de la app).
 
+**2026-12-11 · v0.19.0** — T-017 hecha: la pantalla "Cómo se usa", con un
+botón en el encabezado y una invitación en la pestaña Día mientras no haya
+nada anotado (D-031). Un test ata cada botón que nombran a su rótulo en la app
+(L-030). 531 tests, ronda de mutaciones limpia, recorrido a 390 y 320 px.
+**Con esto están hechas todas las tareas del plan.** Lo que sigue lo decide el
+usuario.
+
 ## El orden, y su motivo
 
 Primero lo que hace que los datos existan y no se pierdan (T-001 a T-005).
@@ -147,7 +154,7 @@ se pierden al recargar no sirve de nada.
 | T-014 | **CU-04** y **CU-10**: comentarios y etiquetas | **Hecha** (v0.16.0) | T-004 |
 | T-015 | **CU-09**: ¿este tratamiento cambió algo? | **Hecha** (v0.17.0) | T-010, T-012 |
 | T-016 | **CU-15**: la rejilla por día de la semana | **Hecha** (v0.18.0) | T-012, T-013 |
-| T-017 | **CU-14**: instrucciones de la app | Pendiente | T-011 |
+| T-017 | **CU-14**: instrucciones de la app | **Hecha** (v0.19.0) | T-011 |
 
 ### T-001 · El esqueleto
 

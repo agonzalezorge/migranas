@@ -25,6 +25,7 @@ import { dibujarEvolucion } from './evolucion.js';
 import { dibujarSemana } from './semana.js';
 import { dibujarEtiquetas } from './etiquetas.js';
 import { dibujarRejilla } from './rejilla.js';
+import { dibujarInstrucciones } from './instrucciones.js';
 import { mesDe } from '../../core/mes.js';
 
 /**
@@ -38,7 +39,7 @@ import { mesDe } from '../../core/mes.js';
  * @param {string} datos.ahora     la hora de ahora, HH:MM: la que trae una toma nueva de hoy
  * @param {object|null} datos.borrador  `{ hora, cantidad }` escritos y todavía sin anotar
  * @param {object} datos.respaldo  `{ ultimoRespaldo, persistencia, carga, copias }`, ver `datos.js`
- * @param {string} datos.pantalla  'dia', 'mes', 'evolucion' o 'tratamientos'
+ * @param {string} datos.pantalla  'dia', 'mes', 'evolucion', 'tratamientos' o 'instrucciones'
  * @param {string|null} datos.mesEvolucion  el mes elegido en el gráfico de la evolución
  * @param {string} datos.mes       el mes que se mira en la pantalla del mes, AAAA-MM
  * @param {object|null} datos.mensaje  `{ tipo: 'error' | 'aviso', texto, lugar: 'dia' | 'detalle' }`;
@@ -54,7 +55,11 @@ export function dibujarInicio({
   return `
     <header class="encabezado">
       <h1>Migrañas</h1>
-      <span class="version">v${escapar(version)}</span>
+      <span class="encabezado-lado">
+        <button type="button" class="secundario chico" data-accion="ir-a-pantalla" data-pantalla="instrucciones"
+          aria-current="${pantalla === 'instrucciones' ? 'page' : 'false'}">Cómo se usa</button>
+        <span class="version">v${escapar(version)}</span>
+      </span>
     </header>
     ${guarda ? '' : avisoSinGuardar()}
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
@@ -62,7 +67,9 @@ export function dibujarInicio({
     ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado, editable, mensaje, formulario }) : ''}
     ${pantalla === 'evolucion' ? dibujarEvolucion({ hoy, estado, mesEvolucion }) + dibujarRejilla({ hoy, estado }) + dibujarSemana({ hoy, estado }) + dibujarEtiquetas({ hoy, estado }) : ''}
     ${pantalla === 'tratamientos' ? dibujarTratamientos({ hoy, estado, editable, mensaje, formulario }) : ''}
+    ${pantalla === 'instrucciones' ? dibujarInstrucciones() : ''}
     ${pantalla !== 'dia' ? '' : `
+    ${Object.keys(estado.dias).length === 0 ? primeraVez() : ''}
     ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}
     ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, mensaje: mensajePara('detalle', mensaje) }) : ''}
     ${tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje: mensajePara('tomas', mensaje) })}
@@ -82,6 +89,18 @@ function navegacion(actual) {
       ${pestanias.map(([clave, nombre]) => `<button type="button" data-accion="ir-a-pantalla" data-pantalla="${clave}"
         aria-current="${clave === actual ? 'page' : 'false'}">${nombre}</button>`).join('')}
     </nav>`;
+}
+
+/**
+ * Mientras no haya nada anotado, una invitación a las instrucciones (CU-14).
+ * Con el primer día anotado desaparece: el botón del encabezado queda siempre.
+ */
+function primeraVez() {
+  return `
+    <section class="tarjeta primera-vez">
+      <p>¿Es la primera vez? Tocá cuánto te duele hoy y listo. Para todo lo demás:</p>
+      <button type="button" class="secundario chico" data-accion="ir-a-pantalla" data-pantalla="instrucciones">Cómo se usa</button>
+    </section>`;
 }
 
 /** El mensaje, solo en la tarjeta donde se tocó. Sin lugar, va en la del día. */

@@ -4,6 +4,13 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.19.0 — 2026-12-11
+
+### Nuevo
+- **Cómo se usa**: un botón arriba, al lado de la versión, abre las
+  instrucciones de la app, en secciones que se despliegan. Mientras no haya
+  nada anotado, la pestaña Día invita a leerlas.
+
 ## 0.18.0 — 2026-12-11
 
 ### Nuevo

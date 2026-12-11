@@ -327,3 +327,14 @@ estado que vive en el navegador y no en `vista` se pierde al redibujar**, y
 hay que guardarlo y devolverlo a mano. El arreglo está en `app.js`: las tablas
 con `data-desliza` recuerdan su posición. Ningún test de Node lo puede ver;
 lo prueba el recorrido, deslizando la tabla y tocando otra cosa.
+
+## L-030 · Las instrucciones envejecen en silencio
+
+Un texto que dice "tocá **Cambiar la dosis**" sigue diciéndolo cuando el botón
+pasa a llamarse de otra forma, y ningún test de la pantalla se entera. En T-017
+se agregó un test con la lista de rótulos que nombran las instrucciones: cada
+uno tiene que estar en el texto **y** en alguna pantalla. La ronda de
+mutaciones lo probó cambiando el rótulo en la pantalla, no en el texto. Ese
+mismo test encontró de entrada un falso negativo: un rótulo cortado por un
+salto de línea en el texto. Por eso se compara con los espacios normalizados.
+Si se agrega a las instrucciones un botón nuevo, va también en esa lista.
