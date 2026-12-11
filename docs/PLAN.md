@@ -21,8 +21,11 @@ el usuario cree el proyecto en Vercel (pasos en `docs/USO.md`).
 con las cabeceras reales. Desde ahora el agente sube a `main` (D-014).
 
 **2026-12-11 · v0.3.0** — T-002 hecha: `core/modelo.js`, `core/escala.js` y
-`core/texto.js`, 123 tests, ronda de mutaciones limpia. **Lo próximo es T-003**:
-guardar y leer del dispositivo.
+`core/texto.js`, 123 tests, ronda de mutaciones limpia.
+
+**2026-12-11 · v0.4.0** — El modelo suma las horas del dolor, los síntomas
+como catálogo de botones y la cantidad como consumos (D-016). **Lo próximo es
+T-003**: guardar y leer del dispositivo.
 
 ## El orden, y su motivo
 
@@ -122,17 +125,8 @@ Lo que este modelo tiene que poder decir, y que se decidió antes de escribirlo:
 - Un tratamiento es un período **por dosis** (CU-03).
 - La recodificación es por **fecha** (mayo a noviembre), no por valor (RN-08).
 
-**Cómo quedó**: ver D-015. Quedan dos preguntas para el usuario, que no
-bloquean nada hasta T-006 y T-014:
-
-- **Duración y síntomas del día.** El vocabulario los nombra, pero ningún caso
-  de uso dice qué son: ¿la duración en horas, en "mañana / tarde / todo el
-  día"…? ¿Los síntomas son una lista fija (náuseas, aura, luz) o texto libre
-  como las etiquetas? No se modelaron hasta saberlo.
-- **La cantidad de una toma.** CU-02 la pide. ¿Los "consumos" de CU-08 suman
-  cantidades (dos pastillas juntas = 2) o cuentan tomas (= 1)? Y en el Excel, un
-  `2` en la celda ¿fueron dos tomas separadas o una de dos? D-004 eligió "dos
-  tomas"; si era una de dos, se importa distinto.
+**Cómo quedó**: ver D-015. Las horas del dolor, los síntomas y la cantidad de
+las tomas se agregaron con las respuestas del usuario (D-016, v0.4.0).
 
 ### T-004 · Anotar el dolor del día
 

@@ -38,7 +38,8 @@ sin compartir. Si eso cambia, cambia este documento primero.
 
 | Palabra | Qué es |
 |---|---|
-| **Día** | Un registro diario: el nivel de dolor, y opcionalmente duración, síntomas, etiquetas y comentario. Hay como mucho uno por fecha. |
+| **Día** | Un registro diario: el nivel de dolor, y opcionalmente la hora de inicio y de fin del dolor, síntomas, etiquetas y comentario. Hay como mucho uno por fecha. |
+| **Síntoma** | Una opción de una lista de botones que se tocan para marcarla. La lista crece: un síntoma escrito a mano pasa a ser un botón más. |
 | **Nivel** | La intensidad del dolor ese día, de 1 a 5. El 0 es *sin dolor*. |
 | **Toma** | Un evento: una vez que el usuario consumió un medicamento de rescate. Varias por día. Lleva hora, salvo las importadas del Excel, que no la tienen (RN-10). |
 | **Tratamiento** | Un medicamento crónico **en una dosis**, con fecha de inicio y de fin (o abierto). Un cambio de dosis cierra un período y abre otro. |
@@ -156,7 +157,20 @@ importación no pueda conocer.
 
 **Lo que tiene que ser rápido**: abrir la app y anotar el día en **un toque**.
 Cinco botones grandes del 1 al 5, más uno de *sin dolor*. Todo lo demás
-—duración, síntomas, etiquetas, comentario— es opcional y va debajo.
+—horas, síntomas, etiquetas, comentario— es opcional y va debajo.
+
+**Las horas del dolor** (decidido por el usuario el 2026-12-11): hora de inicio y
+hora de fin. Se puede anotar solo el inicio —todavía duele, o no te acordás
+cuándo paró— pero no solo el fin. Si el fin es más temprano que el inicio, el
+dolor cruzó la medianoche y queda en el día en que empezó. Un día *sin dolor* no
+lleva horas.
+
+**Los síntomas** (decidido por el usuario el 2026-12-11): **botones de opción
+múltiple**, todos a la vista, que se tocan para marcar y desmarcar. Al lado, un
+campo para escribir uno que no está: al guardarlo, **pasa a ser un botón más**
+para siempre, aunque después se desmarque. Se comparan normalizados (RN-03):
+escribir uno que ya existe con otras mayúsculas o tildes marca el que ya estaba.
+La lista empieza vacía; la arma el usuario.
 
 La app abre en el día de hoy. Si hoy ya está anotado, lo muestra y deja
 corregirlo. Si hay días anteriores sin anotar, lo dice sin regañar y deja saltar a
@@ -220,8 +234,11 @@ Por **cada** medicamento de rescate usado ese mes, dos números:
 
 - **Días con medicación `#/X`**, donde X es el máximo mensual que fijó el usuario
   para ese medicamento (RN-07). Si no fijó ninguno, se muestra solo el número.
-- **Consumos**: cuántas tomas en total, que no es lo mismo que días — tres
+- **Consumos**: cuántas unidades en total, que no es lo mismo que días — tres
   pastillas en un día son 1 día y 3 consumos, y la diferencia es información.
+  **Es la suma de las cantidades** (decidido por el usuario el 2026-12-11): dos
+  pastillas tomadas juntas son una toma de cantidad 2, y cuentan como dos
+  consumos.
 
 Los tratamientos crónicos se listan aparte, como períodos activos ese mes.
 

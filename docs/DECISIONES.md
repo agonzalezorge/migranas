@@ -179,3 +179,27 @@ Decisiones de T-002, todas en `src/core/modelo.js`:
 - **Duración y síntomas no se modelaron todavía**: ningún caso de uso dice qué
   son. Preguntado al usuario (ver PLAN, T-002).
 
+## D-016 · Horas, síntomas y consumos (usuario, 2026-12-11)
+
+Las respuestas a las dos preguntas que dejó abiertas D-015:
+
+- **La duración son dos horas: inicio y fin** (`horaInicio`, `horaFin`, en
+  `HH:MM`). *Decidido por el agente sobre eso:* se puede anotar solo el inicio,
+  no solo el fin; un fin más temprano que el inicio quiere decir que el dolor
+  cruzó la medianoche, y queda en el día en que empezó; inicio y fin iguales se
+  rechazan; un día sin dolor no lleva horas. La duración no se guarda: se
+  calcula (`duracionEnMinutos`), para que nunca pueda contradecir a las horas.
+- **Los síntomas son botones de opción múltiple** con un catálogo que crece: uno
+  escrito a mano entra al catálogo (`estado.sintomas`) y queda como botón aunque
+  después se desmarque. Es un catálogo guardado y no la lista de los síntomas
+  usados, justamente para eso. *Decidido por el agente:* la lista empieza vacía
+  —no se traen síntomas de fábrica, por RN-05—, y un día sin dolor sí puede
+  tener síntomas.
+- **Dos pastillas juntas son dos consumos.** Una toma tiene cantidad; los
+  consumos de CU-08 son la suma de las cantidades.
+- **Un `2` en el Excel son dos tomas separadas en el día.** Confirma D-004: se
+  importan como dos tomas de cantidad 1, sin hora.
+
+La versión del modelo sigue en 1: todavía no hay ningún dato guardado en ningún
+lado (eso llega con T-003), así que no hay nada que migrar.
+

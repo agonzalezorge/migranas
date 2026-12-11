@@ -7,6 +7,7 @@ import {
   estadoVacio, anotarDia, borrarDia, estadoDelDia, validarDia,
   agregarToma, validarToma, buscarMedicamento, fijarMaximoMensual,
   agregarTratamiento, cambiarDosis, VERSION_DEL_MODELO,
+  agregarSintoma, duracionEnMinutos,
 } from '../src/core/modelo.js';
 
 /** Corre una operación que tiene que salir bien y devuelve el estado nuevo. */
@@ -151,6 +152,7 @@ test('una lista de etiquetas que queda vacía no se guarda', () => {
 });
 
 test('validarDia rechaza etiquetas que no son una lista de textos, y repetidas', () => {
+  assert.match(validarDia('2026-12-11', { nivel: 1, etiquetas: ['Vino', 'vino'] }).join(), /La etiqueta "vino" está repetida/);
   // `anotarDia` limpia antes de validar, así que esto es lo que la lectura de
   // un respaldo (T-003) va a ver: datos que no pasaron por la limpieza.
   assert.match(validarDia('2026-12-11', { nivel: 1, etiquetas: 'vino' }).join(), /lista/);
@@ -363,4 +365,117 @@ test('los ids no se repiten entre tomas y tratamientos', () => {
   estado = bien(agregarTratamiento(estado, { medicamento: 'B', dosis: '1', inicio: '2026-12-01' }));
   estado = bien(agregarToma(estado, { fecha: '2026-12-11', medicamento: 'A' }));
   assert.deepEqual([...estado.tomas.map((t) => t.id), ...estado.tratamientos.map((t) => t.id)].sort(), [1, 2, 3]);
+});
+
+// ── Horas del dolor (D-016) ──────────────────────────────────────────────────
+
+test('un día con dolor puede llevar hora de inicio y de fin', () => {
+  const estado = bien(anotarDia(estadoVacio(), '2026-12-11', { nivel: 3, horaInicio: '09:15', horaFin: '13:45' }));
+  assert.deepEqual(estado.dias['2026-12-11'], { nivel: 3, horaInicio: '09:15', horaFin: '13:45' });
+  assert.equal(duracionEnMinutos(estado.dias['2026-12-11']), 270);
+});
+
+test('se puede anotar solo el inicio, pero no solo el fin', () => {
+  const estado = bien(anotarDia(estadoVacio(), '2026-12-11', { nivel: 3, horaInicio: '09:15' }));
+  assert.equal(duracionEnMinutos(estado.dias['2026-12-11']), null, 'sin fin no hay duración, y no se inventa');
+  assert.match(mal(anotarDia(estadoVacio(), '2026-12-11', { nivel: 3, horaFin: '10:00' })), /fin sin hora de inicio/);
+});
+
+test('un dolor que cruza la medianoche dura lo que dura', () => {
+  assert.equal(duracionEnMinutos({ horaInicio: '22:00', horaFin: '03:00' }), 300);
+  assert.equal(duracionEnMinutos({ horaInicio: '23:59', horaFin: '00:00' }), 1);
+  assert.equal(duracionEnMinutos({ horaInicio: '00:00', horaFin: '23:59' }), 1439);
+});
+
+test('sin las dos horas, la duración es null', () => {
+  assert.equal(duracionEnMinutos({ nivel: 2 }), null);
+  assert.equal(duracionEnMinutos({ horaFin: '10:00' }), null);
+  assert.equal(duracionEnMinutos(undefined), null);
+});
+
+test('la misma hora de inicio y de fin se rechaza', () => {
+  assert.match(mal(anotarDia(estadoVacio(), '2026-12-11', { nivel: 3, horaInicio: '10:00', horaFin: '10:00' })), /la misma/);
+});
+
+test('una hora mal escrita se rechaza, en los dos campos', () => {
+  for (const hora of ['9:15', '24:00', '10:60', 'mediodía', 915]) {
+    assert.match(mal(anotarDia(estadoVacio(), '2026-12-11', { nivel: 3, horaInicio: hora })), /hora de inicio tiene que ser HH:MM/, String(hora));
+    assert.match(mal(anotarDia(estadoVacio(), '2026-12-11', { nivel: 3, horaInicio: '08:00', horaFin: hora })), /hora de fin tiene que ser HH:MM/, String(hora));
+  }
+});
+
+test('un día sin dolor no tiene horas de dolor', () => {
+  assert.match(mal(anotarDia(estadoVacio(), '2026-12-11', { nivel: 0, horaInicio: '10:00' })), /sin dolor no tiene horas/);
+  assert.match(mal(anotarDia(estadoVacio(), '2026-12-11', { nivel: 0, horaInicio: '10:00', horaFin: '11:00' })), /sin dolor no tiene horas/);
+  // Y pasar a 0 un día que tenía horas obliga a sacarlas: no se borran solas.
+  const estado = bien(anotarDia(estadoVacio(), '2026-12-11', { nivel: 2, horaInicio: '10:00', horaFin: '11:00' }));
+  assert.match(mal(anotarDia(estado, '2026-12-11', { nivel: 0 })), /sin dolor no tiene horas/);
+  bien(anotarDia(estado, '2026-12-11', { nivel: 0, horaInicio: '', horaFin: null }));
+});
+
+test('una hora vacía saca la hora', () => {
+  let estado = bien(anotarDia(estadoVacio(), '2026-12-11', { nivel: 2, horaInicio: '10:00', horaFin: '11:00' }));
+  estado = bien(anotarDia(estado, '2026-12-11', { horaFin: '' }));
+  assert.deepEqual(estado.dias['2026-12-11'], { nivel: 2, horaInicio: '10:00' });
+});
+
+// ── Síntomas (D-016) ─────────────────────────────────────────────────────────
+
+test('el catálogo de síntomas empieza vacío', () => {
+  assert.deepEqual(estadoVacio().sintomas, []);
+});
+
+test('un síntoma nuevo entra al catálogo y desde ahí es un botón más', () => {
+  let estado = bien(anotarDia(estadoVacio(), '2026-12-10', { nivel: 3, sintomas: ['Síntoma Uno', ' Síntoma Dos '] }));
+  assert.deepEqual(estado.sintomas, ['Síntoma Uno', 'Síntoma Dos']);
+  assert.deepEqual(estado.dias['2026-12-10'].sintomas, ['Síntoma Uno', 'Síntoma Dos']);
+
+  // El mismo síntoma escrito distinto usa la forma del catálogo (L-002).
+  estado = bien(anotarDia(estado, '2026-12-11', { nivel: 2, sintomas: ['sintoma uno', 'Tres'] }));
+  assert.deepEqual(estado.dias['2026-12-11'].sintomas, ['Síntoma Uno', 'Tres']);
+  assert.deepEqual(estado.sintomas, ['Síntoma Uno', 'Síntoma Dos', 'Tres']);
+});
+
+test('sacar un síntoma de un día no lo saca del catálogo', () => {
+  let estado = bien(anotarDia(estadoVacio(), '2026-12-11', { nivel: 3, sintomas: ['Uno'] }));
+  estado = bien(anotarDia(estado, '2026-12-11', { sintomas: [] }));
+  assert.deepEqual(estado.dias['2026-12-11'], { nivel: 3 });
+  assert.deepEqual(estado.sintomas, ['Uno']);
+});
+
+test('un síntoma se puede agregar al catálogo sin usarlo', () => {
+  let estado = bien(agregarSintoma(estadoVacio(), '  Nuevo  '));
+  assert.deepEqual(estado.sintomas, ['Nuevo']);
+  assert.match(mal(agregarSintoma(estado, 'nuevo')), /"Nuevo" ya está en la lista/);
+  assert.match(mal(agregarSintoma(estado, '   ')), /Falta el nombre/);
+  assert.match(mal(agregarSintoma(estado, null)), /Falta el nombre/);
+  estado = bien(agregarSintoma(estado, 'Otro'));
+  assert.deepEqual(estado.sintomas, ['Nuevo', 'Otro']);
+});
+
+test('validarDia rechaza síntomas vacíos, repetidos o que no son lista', () => {
+  assert.match(validarDia('2026-12-11', { nivel: 1, sintomas: 'uno' }).join(), /síntomas tienen que ser una lista/);
+  assert.match(validarDia('2026-12-11', { nivel: 1, sintomas: ['uno', ' '] }).join(), /síntoma vacío/);
+  assert.match(validarDia('2026-12-11', { nivel: 1, sintomas: ['Uno', 'uno'] }).join(), /El síntoma "uno" está repetido/);
+  assert.deepEqual(validarDia('2026-12-11', { nivel: 1, sintomas: ['Uno', 'Dos'] }), []);
+});
+
+test('un día sin dolor puede tener síntomas', () => {
+  // Hay síntomas sin dolor de cabeza. Anotarlos no es decir que dolió.
+  const estado = bien(anotarDia(estadoVacio(), '2026-12-11', { nivel: 0, sintomas: ['Uno'] }));
+  assert.equal(estadoDelDia(estado, '2026-12-11').tipo, 'sin dolor');
+});
+
+test('anotar síntomas no cambia el catálogo del estado que recibe', () => {
+  const estado = estadoVacio();
+  bien(anotarDia(estado, '2026-12-11', { nivel: 1, sintomas: ['Uno'] }));
+  assert.deepEqual(estado.sintomas, []);
+});
+
+// ── Cantidad y consumos (D-016) ──────────────────────────────────────────────
+
+test('dos pastillas juntas son una toma de cantidad 2', () => {
+  const estado = bien(agregarToma(estadoVacio(), { fecha: '2026-12-11', hora: '10:00', medicamento: 'A', cantidad: 2 }));
+  assert.equal(estado.tomas.length, 1);
+  assert.equal(estado.tomas[0].cantidad, 2);
 });

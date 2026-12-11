@@ -86,13 +86,15 @@ queda la versión anterior— y sirve `public/` con las cabeceras de
   version: 1,
   dias: {
     '2026-12-10': { nivel: 0 },                               // sin dolor
-    '2026-12-11': { nivel: 3, comentario: '…', etiquetas: ['…'] },
+    '2026-12-11': { nivel: 3, horaInicio: '09:15', horaFin: '13:45',
+                    sintomas: ['…'], comentario: '…', etiquetas: ['…'] },
     '2026-06-15': { nivel: 3, nivelOriginal: 5 },              // escala vieja
     // una fecha que no está es un día sin anotar
   },
   tomas:        [{ id, fecha, hora: 'HH:MM' | null, medicamento, cantidad }],
   tratamientos: [{ id, medicamento, dosis, inicio, fin: fecha | null }],
   medicamentos: [{ nombre, tipo: 'rescate' | 'crónico', maximoMensual: n | null }],
+  sintomas:     ['…'],                 // el catálogo de botones (D-016)
   siguienteId:  n,
 }
 ```

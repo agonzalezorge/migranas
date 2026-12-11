@@ -2,10 +2,12 @@
 //
 // ── Las cuatro cosas que se guardan ──────────────────────────────────────────
 //
-//   días           el nivel de dolor de una fecha, con comentario y etiquetas
+//   días           el nivel de dolor de una fecha, con horas, síntomas,
+//                  comentario y etiquetas
 //   tomas          cada vez que se tomó un medicamento de rescate
 //   tratamientos   un medicamento crónico en una dosis, durante un período
 //   medicamentos   el catálogo: nombre, si es de rescate o crónico, su máximo
+//   síntomas       el catálogo de los botones de síntomas
 //
 // ── Cómo se escribe ──────────────────────────────────────────────────────────
 //
@@ -48,6 +50,7 @@ export function estadoVacio() {
     tomas: [],
     tratamientos: [],
     medicamentos: [],
+    sintomas: [],
     siguienteId: 1,
   };
 }
@@ -56,7 +59,36 @@ const fallo = (errores) => ({ ok: false, errores });
 const exito = (estado, extra = {}) => ({ ok: true, estado, ...extra });
 
 /** Los campos que tiene un día además de la fecha, que es su clave. */
-const CAMPOS_DEL_DIA = ['nivel', 'nivelOriginal', 'comentario', 'etiquetas'];
+const CAMPOS_DEL_DIA = [
+  'nivel', 'nivelOriginal', 'horaInicio', 'horaFin', 'sintomas', 'comentario', 'etiquetas',
+];
+
+/** Una hora del día, `HH:MM`, de 00:00 a 23:59. */
+const PATRON_HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Los minutos desde la medianoche de una hora `HH:MM`. */
+function minutos(hora) {
+  const [h, m] = hora.split(':').map(Number);
+  return h * 60 + m;
+}
+
+/**
+ * Cuánto duró el dolor de un día, en minutos, o `null` si no se anotaron las
+ * dos horas.
+ *
+ * **Si la hora de fin es anterior a la de inicio, el dolor cruzó la
+ * medianoche** (de 22:00 a 03:00 son 5 horas): es la única lectura en la que
+ * esas dos horas tienen sentido juntas. El dolor queda anotado en el día en que
+ * empezó.
+ */
+export function duracionEnMinutos(dia) {
+  if (!dia?.horaInicio || !dia?.horaFin) return null;
+  // Sumar un día entero y quedarse con el resto hace las dos cosas en una
+  // cuenta: si el fin es después, el día sumado se descarta; si es antes,
+  // queda contado.
+  const UN_DIA = 24 * 60;
+  return (minutos(dia.horaFin) - minutos(dia.horaInicio) + UN_DIA) % UN_DIA;
+}
 
 // ── Días ─────────────────────────────────────────────────────────────────────
 
@@ -100,53 +132,92 @@ export function validarDia(fecha, dia) {
     }
   }
 
+  errores.push(...validarHoras(dia));
+
   if ('comentario' in dia && typeof dia.comentario !== 'string') {
     errores.push('El comentario tiene que ser texto.');
   }
 
-  if ('etiquetas' in dia) errores.push(...validarEtiquetas(dia.etiquetas));
+  if ('sintomas' in dia) errores.push(...validarLista(dia.sintomas, 'síntoma', 'Los síntomas'));
+  if ('etiquetas' in dia) errores.push(...validarLista(dia.etiquetas, 'etiqueta', 'Las etiquetas'));
 
   return errores;
 }
 
-function validarEtiquetas(etiquetas) {
-  if (!Array.isArray(etiquetas)) return ['Las etiquetas tienen que ser una lista.'];
+/**
+ * Las horas del dolor: de inicio y de fin, en `HH:MM`. Se puede anotar solo el
+ * inicio —todavía duele, o no te acordás cuándo paró—, pero no solo el fin: un
+ * dolor que termina sin haber empezado no se puede leer.
+ */
+function validarHoras(dia) {
+  const errores = [];
+  for (const [campo, nombre] of [['horaInicio', 'de inicio'], ['horaFin', 'de fin']]) {
+    if (campo in dia && !PATRON_HORA.test(String(dia[campo]))) {
+      errores.push(`La hora ${nombre} tiene que ser HH:MM, y es "${dia[campo]}".`);
+    }
+  }
+  if ('horaFin' in dia && !('horaInicio' in dia)) {
+    errores.push('Hay hora de fin sin hora de inicio.');
+  }
+  if ('horaInicio' in dia && 'horaFin' in dia && dia.horaInicio === dia.horaFin) {
+    errores.push('La hora de inicio y la de fin son la misma.');
+  }
+  // Un día sin dolor no tiene un dolor al que ponerle horas: con horas, alguno
+  // de los dos datos está mal, y no se puede saber cuál. Alcanza con mirar el
+  // inicio: un fin sin inicio ya se rechazó arriba.
+  if (dia.nivel === SIN_DOLOR && 'horaInicio' in dia) {
+    errores.push('Un día sin dolor no tiene horas de dolor.');
+  }
+  return errores;
+}
+
+/** Una lista de textos sin vacíos ni repetidos al normalizar (RN-03). */
+function validarLista(lista, cada, todas) {
+  if (!Array.isArray(lista)) return [`${todas} tienen que ser una lista.`];
   const errores = [];
   const vistas = new Set();
-  for (const etiqueta of etiquetas) {
-    if (typeof etiqueta !== 'string' || normalizar(etiqueta) === '') {
-      errores.push('Hay una etiqueta vacía.');
+  for (const elemento of lista) {
+    if (typeof elemento !== 'string' || normalizar(elemento) === '') {
+      errores.push(`Hay un${cada === 'etiqueta' ? 'a' : ''} ${cada} vací${cada === 'etiqueta' ? 'a' : 'o'}.`);
       continue;
     }
-    const clave = normalizar(etiqueta);
-    if (vistas.has(clave)) errores.push(`La etiqueta "${etiqueta}" está repetida.`);
+    const clave = normalizar(elemento);
+    if (vistas.has(clave)) errores.push(`${cada === 'etiqueta' ? 'La' : 'El'} ${cada} "${elemento}" está repetid${cada === 'etiqueta' ? 'a' : 'o'}.`);
     vistas.add(clave);
   }
   return errores;
 }
 
+/** Saca espacios de los bordes, vacíos y repetidos de una lista de textos. */
+function limpiarLista(lista) {
+  const vistas = new Set();
+  return lista
+    .map((e) => (typeof e === 'string' ? e.trim() : e))
+    .filter((e) => {
+      if (typeof e !== 'string' || e === '') return false;
+      const clave = normalizar(e);
+      if (vistas.has(clave)) return false;
+      vistas.add(clave);
+      return true;
+    });
+}
+
 /**
  * Limpia lo que escribió el usuario sin cambiar lo que dijo: saca espacios de
- * los bordes, descarta etiquetas vacías y repetidas (la primera forma gana) y
- * borra un comentario vacío. Las mayúsculas y las tildes quedan como estaban.
+ * los bordes, descarta etiquetas y síntomas vacíos y repetidos (la primera
+ * forma gana), y saca un comentario vacío o una hora vacía. Las mayúsculas y
+ * las tildes quedan como estaban.
  */
 function limpiarDia(dia) {
   const limpio = { ...dia };
-  if ('comentario' in limpio) {
-    if (typeof limpio.comentario === 'string' && limpio.comentario.trim() === '') delete limpio.comentario;
+  if (typeof limpio.comentario === 'string' && limpio.comentario.trim() === '') delete limpio.comentario;
+  for (const campo of ['horaInicio', 'horaFin']) {
+    if (limpio[campo] === null || limpio[campo] === '') delete limpio[campo];
   }
-  if (Array.isArray(limpio.etiquetas)) {
-    const vistas = new Set();
-    limpio.etiquetas = limpio.etiquetas
-      .map((e) => (typeof e === 'string' ? e.trim() : e))
-      .filter((e) => {
-        if (typeof e !== 'string' || e === '') return false;
-        const clave = normalizar(e);
-        if (vistas.has(clave)) return false;
-        vistas.add(clave);
-        return true;
-      });
-    if (limpio.etiquetas.length === 0) delete limpio.etiquetas;
+  for (const campo of ['sintomas', 'etiquetas']) {
+    if (!Array.isArray(limpio[campo])) continue;
+    limpio[campo] = limpiarLista(limpio[campo]);
+    if (limpio[campo].length === 0) delete limpio[campo];
   }
   return limpio;
 }
@@ -155,10 +226,15 @@ function limpiarDia(dia) {
  * Anota un día, o corrige uno ya anotado.
  *
  * Si el día ya estaba, los campos nuevos se suman a los que tenía: corregir el
- * nivel no borra el comentario. Para sacar un comentario se manda vacío.
+ * nivel no borra el comentario. Para sacar un comentario o una hora se manda
+ * vacío; para sacar los síntomas, una lista vacía.
  *
  * **El nivel es obligatorio la primera vez.** Anotar solo un comentario en un
  * día sin anotar falla, en vez de crear un día con algún nivel inventado.
+ *
+ * Un síntoma que no estaba en el catálogo entra en él, y desde ahí es un botón
+ * más. Uno que ya estaba escrito de otra forma se guarda con la forma del
+ * catálogo (L-002).
  */
 export function anotarDia(estado, fecha, datos) {
   const anterior = estado.dias[fecha];
@@ -166,7 +242,28 @@ export function anotarDia(estado, fecha, datos) {
   const errores = validarDia(fecha, dia);
   if (errores.length > 0) return fallo(errores);
 
-  return exito({ ...estado, dias: { ...estado.dias, [fecha]: dia } });
+  let sintomas = estado.sintomas;
+  if (dia.sintomas) {
+    dia.sintomas = dia.sintomas.map((escrito) => {
+      const existente = sintomas.find((s) => normalizar(s) === normalizar(escrito));
+      if (existente) return existente;
+      sintomas = [...sintomas, escrito];
+      return escrito;
+    });
+  }
+
+  return exito({ ...estado, sintomas, dias: { ...estado.dias, [fecha]: dia } });
+}
+
+/**
+ * Agrega un síntoma al catálogo, para que aparezca como botón aunque todavía
+ * no se haya usado en ningún día. Si ya estaba, lo dice (L-005).
+ */
+export function agregarSintoma(estado, nombre) {
+  if (typeof nombre !== 'string' || normalizar(nombre) === '') return fallo(['Falta el nombre del síntoma.']);
+  const existente = estado.sintomas.find((s) => normalizar(s) === normalizar(nombre));
+  if (existente) return fallo([`"${existente}" ya está en la lista.`]);
+  return exito({ ...estado, sintomas: [...estado.sintomas, nombre.trim()] });
 }
 
 /** Borra un día: vuelve a quedar sin anotar. */
@@ -233,8 +330,6 @@ export function fijarMaximoMensual(estado, nombre, maximo) {
 
 // ── Tomas ────────────────────────────────────────────────────────────────────
 
-const PATRON_HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
-
 /**
  * Revisa una toma. `hora` es `HH:MM` o `null`: las tomas importadas del Excel
  * no tienen hora, porque el Excel nunca la tuvo (RN-10), y no se inventa.
@@ -257,6 +352,11 @@ export function validarToma(toma) {
 /**
  * Anota una toma de rescate. El medicamento, si no estaba, entra al catálogo
  * (CU-02). La cantidad, si no se dice, es 1.
+ *
+ * La cantidad son unidades: dos pastillas juntas son una toma de cantidad 2, y
+ * **cuentan como dos consumos** (decidido por el usuario, D-016). Lo que
+ * cuenta "días con medicación" son las fechas; lo que cuenta "consumos" es la
+ * suma de las cantidades.
  *
  * **No crea ni toca el día.** Tomar un medicamento no dice cuánto dolió: un día
  * con una toma y sin nivel sigue sin anotar.

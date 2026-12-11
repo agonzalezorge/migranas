@@ -4,6 +4,14 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.4.0 — 2026-12-11
+
+### Por dentro
+- **El modelo de datos aprende tres cosas que contestaste**: la hora de inicio
+  y de fin del dolor, los síntomas como una lista de botones que crece cuando
+  escribís uno nuevo, y que dos pastillas juntas cuentan como dos consumos.
+  Todavía no cambia nada en la pantalla.
+
 ## 0.3.0 — 2026-12-11
 
 ### Por dentro
