@@ -1,0 +1,10 @@
+{
+  "name": "migranas",
+  "private": true,
+  "type": "module",
+  "description": "Registro diario de dolor de cabeza, offline, en un solo archivo HTML. Sin dependencias: este archivo existe solo para que Node trate src/ como módulos ES. No hace falta npm install.",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node --test"
+  }
+}

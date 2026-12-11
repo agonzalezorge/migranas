@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Migrañas</title>
+<!-- Un ícono vacío, escrito adentro. Sin esta línea el navegador sale a buscar
+     un favicon por su cuenta: desde el disco no encuentra nada, pero es una
+     petición que la app no pidió, y esta app no hace ninguna (RN-06). -->
+<link rel="icon" href="data:,">
+<style>
+/* Estilos base. Sin fuentes externas: una fuente traída de un CDN le contaría a
+   ese CDN la hora y el lugar de cada uso de la app, y eso rompe RN-06. */
+
+:root {
+  --fondo: #f8f9fb;
+  --superficie: #ffffff;
+  --borde: #dfe3ea;
+  --texto: #171a1f;
+  --texto-suave: #5d6573;
+  --acento: #2370cd;
+  --radio: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fondo: #14161a;
+    --superficie: #1d2026;
+    --borde: #343943;
+    --texto: #eef1f5;
+    --texto-suave: #a1a9b6;
+    --acento: #6aabf1;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--fondo);
+  color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+.app {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.25rem 1rem calc(4rem + env(safe-area-inset-bottom, 0));
+}
+
+/* El encabezado: nombre a la izquierda, versión a la derecha. `flex-wrap`
+   porque una fila flexible que no entra no se corta: ensancha la página (L-007). */
+.encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--borde);
+  margin-bottom: 1.25rem;
+}
+
+.encabezado h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+}
+
+.version {
+  font-size: 0.8125rem;
+  color: var(--texto-suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.tarjeta {
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  padding: 1rem 1.125rem;
+  margin-bottom: 1rem;
+}
+
+.tarjeta h2 { margin: 0 0 0.5rem; font-size: 1.125rem; }
+.tarjeta p { margin: 0 0 0.5rem; }
+.tarjeta p:last-child { margin-bottom: 0; }
+
+.suave { color: var(--texto-suave); font-size: 0.9375rem; }
+
+.aviso {
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  padding: 1rem;
+}
+</style>
+</head>
+<body>
+<div id="app" class="app">
+  <noscript>
+    <p class="aviso">Esta aplicación necesita JavaScript. Está todo dentro de este
+    mismo archivo: no descarga nada de internet.</p>
+  </noscript>
+</div>
+<script>
+(function () {
+'use strict';
+
+globalThis.__MIGRANAS_VERSION__ = "0.1.0";
+
+// ── src/core/fechas.js ──────────────────────────────────────────
+// Fechas, sin zonas horarias de por medio.
+//
+// Toda la app trabaja con fechas de calendario escritas `AAAA-MM-DD`: un día de
+// dolor es "el 11 de diciembre", no un instante. Guardar instantes obligaría a
+// decidir en qué zona horaria se mira cada uno, y un viaje o un cambio de hora
+// movería días de lugar sin que nadie toque nada.
+
+const MESES = [
+  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+  'julio', 'agosto', 'setiembre', 'octubre', 'noviembre', 'diciembre',
+];
+
+// Lunes primero: es el orden de la rejilla (CU-15) y el de la semana en español.
+const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+
+const PATRON_ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * La fecha de calendario, `AAAA-MM-DD`, de un instante **en la hora del
+ * dispositivo**.
+ *
+ * No usa `toISOString()`, que da la fecha en UTC: a las 22 h en una zona tres
+ * horas atrás de UTC ya diría "mañana", y el día anotado caería en la fecha
+ * equivocada sin que nada falle. El test que lo comprueba corre en esa zona.
+ */
+function fechaLocalISO(instante) {
+  const anio = String(instante.getFullYear()).padStart(4, '0');
+  const mes = String(instante.getMonth() + 1).padStart(2, '0');
+  const dia = String(instante.getDate()).padStart(2, '0');
+  return `${anio}-${mes}-${dia}`;
+}
+
+/**
+ * Comprueba que un texto sea una fecha real (`2026-02-30` no lo es) y la
+ * devuelve como números. Lanza un error que dice qué texto recibió.
+ */
+function partesDeFecha(iso) {
+  const encontrado = PATRON_ISO.exec(String(iso));
+  if (!encontrado) throw new Error(`"${iso}" no es una fecha AAAA-MM-DD`);
+
+  const [anio, mes, dia] = encontrado.slice(1).map(Number);
+  // `Date.UTC` acepta el 30 de febrero y lo corre al 2 de marzo. Basta mirar el
+  // mes: un día que no existe (el 0, el 31 de abril) siempre cae en otro mes, y
+  // un mes que no existe (el 0, el 13) también. Comprobar además el día o el año
+  // sería código que ningún caso puede hacer fallar.
+  if (new Date(Date.UTC(anio, mes - 1, dia)).getUTCMonth() !== mes - 1) {
+    throw new Error(`"${iso}" no es una fecha que exista`);
+  }
+  return { anio, mes, dia };
+}
+
+/** El día de la semana, con el lunes como 0 y el domingo como 6. */
+function diaDeLaSemana(iso) {
+  const { anio, mes, dia } = partesDeFecha(iso);
+  // `getUTCDay` cuenta desde el domingo; se corre para que el lunes sea el 0.
+  return (new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay() + 6) % 7;
+}
+
+/** `2026-12-11` → `viernes 11 de diciembre de 2026`. */
+function formatearFechaLarga(iso) {
+  const { anio, mes, dia } = partesDeFecha(iso);
+  return `${DIAS[diaDeLaSemana(iso)]} ${dia} de ${MESES[mes - 1]} de ${anio}`;
+}
+
+// ── src/core/html.js ────────────────────────────────────────────
+// Escapar texto antes de meterlo en una pantalla.
+//
+// Las pantallas se arman como texto HTML. Un comentario del día que diga
+// `<b>` o `"` se mostraría roto —o peor, se ejecutaría— si entrara tal cual.
+// Vive en core/ y no en ui/ porque no toca el navegador y así se puede testear.
+
+/** Escapa texto para meterlo en HTML, dentro de una etiqueta o de un atributo. */
+function escapar(texto) {
+  return String(texto)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+// ── src/ui/app.js ───────────────────────────────────────────────
+// La app. Por ahora, el esqueleto (T-001): demuestra que el archivo abre, que
+// el guión corre y que la lógica de `core/` llega a la pantalla.
+
+
+function pantallaInicial(version, hoy) {
+  return `
+    <header class="encabezado">
+      <h1>Migrañas</h1>
+      <span class="version">v${escapar(version)}</span>
+    </header>
+    <section class="tarjeta">
+      <h2>Hoy es ${escapar(formatearFechaLarga(hoy))}</h2>
+      <p class="suave">Esta versión es el esqueleto: abre sin conexión y no guarda
+      nada todavía. Anotar el dolor del día llega en las próximas versiones.</p>
+    </section>`;
+}
+
+function arrancar() {
+  const raiz = document.getElementById('app');
+  raiz.innerHTML = pantallaInicial(globalThis.__MIGRANAS_VERSION__, fechaLocalISO(new Date()));
+}
+
+arrancar();
+})();
+</script>
+</body>
+</html>

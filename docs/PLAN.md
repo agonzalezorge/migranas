@@ -7,7 +7,11 @@
 
 **2026-12-11** — Excel leído y contado; las cinco dudas de la importación,
 respondidas por el usuario (ver `DECISIONES.md`, D-001 a D-006). Documentos
-escritos. **Lo próximo es T-001.**
+escritos.
+
+**2026-12-11 · v0.1.0** — T-001 hecha: build, guardias y un HTML que abre.
+44 tests, ronda de mutaciones limpia, recorrido en el navegador a 390×900 en
+claro y oscuro. **Lo próximo es T-002**, el modelo de datos.
 
 ## El orden, y su motivo
 
@@ -18,7 +22,7 @@ se pierden al recargar no sirve de nada.
 | # | Tarea | Estado | Depende de |
 |---|---|---|---|
 | T-000 | Leer el Excel, resolver dudas, escribir los documentos | **Hecha** | — |
-| T-001 | El esqueleto: build, tests, guardia de red, un HTML que abre | Pendiente | — |
+| T-001 | El esqueleto: build, tests, guardia de red, un HTML que abre | **Hecha** (v0.1.0) | — |
 | T-002 | El modelo de datos y sus validaciones (`core/modelo.js`) | Pendiente | T-001 |
 | T-003 | Guardar y leer del dispositivo, con migración e incidencias | Pendiente | T-002 |
 | T-004 | **CU-01**: anotar el dolor del día, en un toque | Pendiente | T-003 |
@@ -75,6 +79,13 @@ no existen.
 
 **Agregar en T-001** una guardia propia de este repositorio: que no haya ningún
 `.xlsx` ni respaldo `.json` versionado (RN-09).
+
+**Cómo quedó** (2026-12-11): se trajeron `build.mjs`, `privacidad.mjs` y
+`sintaxis.mjs`, sin lo que en Viajecor es de la versión publicada en la web. Se
+agregaron dos guardias propias: `navegador.mjs` (regla 2, `core/` sin navegador)
+y `datos-reales.mjs` (RN-09). `formato.js` y `estilos.css` no se copiaron
+enteros: de `formato.js` solo hacían falta las fechas, y se escribieron en
+`core/fechas.js` sin la parte de dinero; de los estilos, solo la base.
 
 ### T-002 · El modelo de datos
 

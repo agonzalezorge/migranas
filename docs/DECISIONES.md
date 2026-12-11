@@ -52,3 +52,40 @@ ninguna regla: los datos de salud igual no van en un repositorio.
 
 Siete bloques de lunes a domingo, hasta cinco filas cada uno, un mes por columna.
 Ver CU-15, donde está el porqué completo.
+
+## D-009 · El esqueleto trae de Viajecor solo lo que sirve sin red (agente, 2026-12-11)
+
+De `build.mjs` se sacó todo lo de la versión publicada en la web (trabajador de
+servicio, manifiesto, ícono, carpeta `public/`): esta app **no se publica**, se
+abre desde el disco. De `privacidad.mjs` se sacó la lista de excepciones para
+los espacios de nombres de `.xlsx`, que allá hace falta para *escribir*
+planillas: una excepción que no hace falta es una puerta abierta sin motivo. Si
+la importación (T-009) la necesita, vuelve con su propia decisión.
+
+En cambio, la guardia de privacidad **se amplió**: ahora también frena
+`@import` y `url()` en los estilos, `iframe`, `Worker` y direcciones sin
+protocolo (`//sitio.com`). Cuestan una línea cada una, y son formas de salir que
+el archivo de Viajecor no miraba.
+
+## D-010 · El constructor separa "armar" de "escribir" (agente, 2026-12-11)
+
+`armar()` recibe los textos y devuelve el HTML; `construir()` lee el disco y
+escribe. Así los tests rompen los módulos reales **en memoria** y comprueban
+que cada guardia frena, sin dejar un archivo roto en el disco mientras otros
+tests lo leen (en Viajecor eso obligaba a conformarse con un test "de humo" que
+solo miraba que la guardia estuviera nombrada en el constructor).
+
+## D-011 · Las fechas son de calendario, no instantes (agente, 2026-12-11)
+
+Un día de dolor es `2026-12-11`, texto, sin hora ni zona. "Hoy" se calcula con
+la hora del dispositivo (`fechaLocalISO`), nunca con `toISOString()`, que da la
+fecha en UTC y a la noche diría "mañana". La semana empieza el lunes (= 0), que
+es el orden de la rejilla (CU-15).
+
+## D-012 · `dist/migranas.html` se commitea, y un test exige que esté al día (agente, 2026-12-11)
+
+Es lo que el usuario baja al celular, así que tiene que estar en el
+repositorio. El riesgo es cambiar `src/` y olvidarse de construir: el test
+`dist/migranas.html está al día con src/` arma el HTML en memoria y lo compara
+byte a byte con el commiteado.
+

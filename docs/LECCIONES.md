@@ -78,3 +78,21 @@ La contramedida va en el importador (T-009): la previa se contrasta sola contra
 esos totales, hoja por hoja, y si no coinciden lo dice. Y la regla general: un
 número que va a una consulta médica no se transcribe, se calcula y se contrasta.
 
+## L-009 · Un `assert.doesNotThrow` con una función `async` aprueba siempre
+
+En T-001 se escribió `assert.doesNotThrow(async () => armar(...))`. Una función
+`async` **no lanza**: devuelve una promesa rechazada. `doesNotThrow` la llama,
+no ve ninguna excepción y aprueba — aunque `armar` explote. El test no podía
+fallar, y era justamente el control de que los demás tests de la guardia
+fallaran por el motivo correcto.
+
+Se encontró leyendo el test antes de la ronda de mutaciones. La regla: los
+datos asíncronos se preparan **antes** (`const entrada = await ...`), y lo que
+se pasa a `throws` o `doesNotThrow` es una función común. Para algo que de
+verdad es asíncrono existen `assert.rejects` y `assert.doesNotReject`.
+
+Y una de propina, del mismo día: el test de la fecha larga esperaba "jueves 11
+de diciembre de 2026" porque el agente lo **supuso**. El código decía viernes y
+tenía razón. Un dato que se escribe como esperado en un test se verifica con
+otra herramienta, no de memoria.
+

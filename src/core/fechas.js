@@ -1,0 +1,63 @@
+// Fechas, sin zonas horarias de por medio.
+//
+// Toda la app trabaja con fechas de calendario escritas `AAAA-MM-DD`: un día de
+// dolor es "el 11 de diciembre", no un instante. Guardar instantes obligaría a
+// decidir en qué zona horaria se mira cada uno, y un viaje o un cambio de hora
+// movería días de lugar sin que nadie toque nada.
+
+const MESES = [
+  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+  'julio', 'agosto', 'setiembre', 'octubre', 'noviembre', 'diciembre',
+];
+
+// Lunes primero: es el orden de la rejilla (CU-15) y el de la semana en español.
+const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+
+const PATRON_ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * La fecha de calendario, `AAAA-MM-DD`, de un instante **en la hora del
+ * dispositivo**.
+ *
+ * No usa `toISOString()`, que da la fecha en UTC: a las 22 h en una zona tres
+ * horas atrás de UTC ya diría "mañana", y el día anotado caería en la fecha
+ * equivocada sin que nada falle. El test que lo comprueba corre en esa zona.
+ */
+export function fechaLocalISO(instante) {
+  const anio = String(instante.getFullYear()).padStart(4, '0');
+  const mes = String(instante.getMonth() + 1).padStart(2, '0');
+  const dia = String(instante.getDate()).padStart(2, '0');
+  return `${anio}-${mes}-${dia}`;
+}
+
+/**
+ * Comprueba que un texto sea una fecha real (`2026-02-30` no lo es) y la
+ * devuelve como números. Lanza un error que dice qué texto recibió.
+ */
+export function partesDeFecha(iso) {
+  const encontrado = PATRON_ISO.exec(String(iso));
+  if (!encontrado) throw new Error(`"${iso}" no es una fecha AAAA-MM-DD`);
+
+  const [anio, mes, dia] = encontrado.slice(1).map(Number);
+  // `Date.UTC` acepta el 30 de febrero y lo corre al 2 de marzo. Basta mirar el
+  // mes: un día que no existe (el 0, el 31 de abril) siempre cae en otro mes, y
+  // un mes que no existe (el 0, el 13) también. Comprobar además el día o el año
+  // sería código que ningún caso puede hacer fallar.
+  if (new Date(Date.UTC(anio, mes - 1, dia)).getUTCMonth() !== mes - 1) {
+    throw new Error(`"${iso}" no es una fecha que exista`);
+  }
+  return { anio, mes, dia };
+}
+
+/** El día de la semana, con el lunes como 0 y el domingo como 6. */
+export function diaDeLaSemana(iso) {
+  const { anio, mes, dia } = partesDeFecha(iso);
+  // `getUTCDay` cuenta desde el domingo; se corre para que el lunes sea el 0.
+  return (new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay() + 6) % 7;
+}
+
+/** `2026-12-11` → `viernes 11 de diciembre de 2026`. */
+export function formatearFechaLarga(iso) {
+  const { anio, mes, dia } = partesDeFecha(iso);
+  return `${DIAS[diaDeLaSemana(iso)]} ${dia} de ${MESES[mes - 1]} de ${anio}`;
+}
