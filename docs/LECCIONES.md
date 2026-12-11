@@ -121,3 +121,18 @@ La regla: **una ronda donde no sobrevive nada es sospechosa**. Antes de
 celebrarla, mirar *qué* test mató cada mutación. Y el script de mutaciones
 reconstruye antes de correr los tests, siempre.
 
+
+## L-012 · Apartar una copia "por las dudas" cada vez que se abre llena el teléfono
+
+En T-003, al encontrar un dato roto, la app apartaba una copia intacta antes de
+seguir. Los tests lo probaban abriendo **una** vez, y pasaban. El recorrido en
+el navegador recargó varias veces y apareció el problema: mientras nadie guarde
+encima, cada apertura encuentra el mismo dato roto y aparta **otra copia
+igual**. Abrir la app todos los días durante meses habría llenado el
+almacenamiento con copias idénticas, hasta que guardar fallara — es decir, la
+protección contra perder datos habría terminado haciéndolos perder.
+
+Ahora, si ya hay una copia apartada idéntica, se reusa esa. La regla: **todo lo
+que la app hace al abrir tiene que poder hacerse mil veces seguidas sin dejar
+rastro nuevo**. Un test que abre una sola vez no lo ve; hay que probar la
+segunda apertura.

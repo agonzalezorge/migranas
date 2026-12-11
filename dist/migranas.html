@@ -100,6 +100,20 @@ body {
   border-radius: var(--radio);
   padding: 1rem;
 }
+
+/* Un aviso que el usuario tiene que leer: datos que no se guardan, o que no
+   se pudieron leer. El borde de acento lo separa de una tarjeta común sin
+   usar rojo, que se leería como alarma (RN-05). */
+.aviso-fuerte {
+  border-left: 4px solid var(--acento);
+}
+
+.incidencias {
+  margin: 0.25rem 0 0.5rem;
+  padding-left: 1.25rem;
+  /* Un detalle largo con fechas y textos no puede ensanchar la página (L-007). */
+  overflow-wrap: anywhere;
+}
 </style>
 </head>
 <body>
@@ -113,7 +127,7 @@ body {
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.4.0";
+globalThis.__MIGRANAS_VERSION__ = "0.5.0";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.
@@ -767,6 +781,193 @@ function cambiarDosis(estado, id, { dosis, desde }) {
   }, { id: id2 });
 }
 
+// ── src/core/lectura.js ─────────────────────────────────────────
+// Leer un estado guardado: lo que se entiende entra, lo que no, se dice.
+//
+// Lo guardado en el teléfono es **la única copia** de los datos del usuario: no
+// hay servidor ni papelera. Puede llegar raro por muchos caminos —un respaldo
+// editado a mano, una versión vieja de la app, un error nuestro— y la lectura
+// tiene que sobrevivir a todos sin perder lo que sí está bien.
+//
+// La regla, heredada de Viajecor: **cada registro se revisa por separado**. Un
+// día roto se deja afuera **con aviso**, y los otros doscientos entran. Las dos
+// alternativas son peores: tirar todo por un día roto pierde doscientos días
+// buenos, y dejarlo afuera en silencio cambia un promedio sin que nadie se
+// entere.
+//
+// Este archivo no toca el navegador (regla 2): recibe lo ya leído y devuelve
+// el estado limpio más la lista de lo que pasó. Guardar y apartar copias es
+// cosa de `datos/almacenamiento.js`.
+
+
+/**
+ * Revisa un estado guardado y devuelve uno limpio.
+ *
+ *   { estado, incidencias, descartados }
+ *
+ * `incidencias` son textos para mostrarle al usuario. `descartados` cuenta los
+ * registros que quedaron afuera: si es mayor que cero, quien llama tiene que
+ * apartar una copia de lo original antes de guardar encima.
+ *
+ * Supone que la versión no es más nueva que la de esta app: eso se mira antes,
+ * porque un estado del futuro no se revisa, se deja sin tocar.
+ */
+function leerGuardado(guardado) {
+  const incidencias = [];
+  const estado = estadoVacio();
+  let descartados = 0;
+
+  const descartar = (cuantos, que, detalle) => {
+    if (cuantos === 0) return;
+    descartados += cuantos;
+    const uno = cuantos === 1;
+    incidencias.push(
+      `${uno ? 'Un registro' : `${cuantos} registros`} de ${que} ` +
+      `${uno ? 'no se pudo leer y quedó afuera' : 'no se pudieron leer y quedaron afuera'}. ` +
+      `Detalle: ${detalle.join(' · ')}`,
+    );
+  };
+
+  if (!Number.isInteger(guardado.version)) {
+    incidencias.push('Los datos no decían con qué versión se guardaron; se leyeron como la actual.');
+  }
+
+  // ── El catálogo de medicamentos, antes que las tomas y los tratamientos ──
+  //
+  // Las tomas y los tratamientos nombran un medicamento del catálogo. Si el
+  // catálogo se leyera después, no habría contra qué comparar.
+  const malosMedicamentos = [];
+  for (const [i, m] of comoLista(guardado.medicamentos, 'medicamentos', incidencias).entries()) {
+    const problema = problemaDeMedicamento(m);
+    if (problema) { malosMedicamentos.push(`#${i + 1}: ${problema}`); continue; }
+    if (estado.medicamentos.some((otro) => normalizar(otro.nombre) === normalizar(m.nombre))) {
+      malosMedicamentos.push(`#${i + 1}: "${m.nombre}" está repetido`);
+      continue;
+    }
+    estado.medicamentos.push({ nombre: m.nombre, tipo: m.tipo, maximoMensual: m.maximoMensual });
+  }
+  descartar(malosMedicamentos.length, 'medicamentos', malosMedicamentos);
+
+  // ── El catálogo de síntomas ──
+  const malosSintomas = [];
+  for (const [i, s] of comoLista(guardado.sintomas, 'síntomas', incidencias).entries()) {
+    if (typeof s !== 'string' || normalizar(s) === '') { malosSintomas.push(`#${i + 1}: está vacío`); continue; }
+    if (estado.sintomas.some((otro) => normalizar(otro) === normalizar(s))) {
+      malosSintomas.push(`#${i + 1}: "${s}" está repetido`);
+      continue;
+    }
+    estado.sintomas.push(s);
+  }
+  descartar(malosSintomas.length, 'síntomas', malosSintomas);
+
+  // ── Los días ──
+  const malosDias = [];
+  const dias = guardado.dias;
+  if (dias !== undefined && (dias === null || typeof dias !== 'object' || Array.isArray(dias))) {
+    incidencias.push('Los días guardados no tenían forma de lista de días y no se pudieron leer.');
+    descartados += 1;
+  } else {
+    for (const [fecha, dia] of Object.entries(dias ?? {})) {
+      const errores = validarDia(fecha, dia);
+      if (errores.length > 0) { malosDias.push(`${fecha}: ${errores.join(' ')}`); continue; }
+      // Un síntoma de un día que no está en el catálogo se agrega: el día es el
+      // dato, y el catálogo se puede reconstruir a partir de él.
+      for (const sintoma of dia.sintomas ?? []) {
+        if (!estado.sintomas.some((s) => normalizar(s) === normalizar(sintoma))) estado.sintomas.push(sintoma);
+      }
+      estado.dias[fecha] = dia;
+    }
+  }
+  descartar(malosDias.length, 'días', malosDias);
+
+  // ── Tomas y tratamientos ──
+  const idsVistos = new Set();
+  const problemaDeId = (id) => {
+    if (!Number.isInteger(id) || id < 1) return 'no tiene un id válido';
+    if (idsVistos.has(id)) return `el id ${id} está repetido`;
+    return null;
+  };
+
+  const malasTomas = [];
+  for (const [i, t] of comoLista(guardado.tomas, 'tomas', incidencias).entries()) {
+    const problema = noEsObjeto(t) ?? problemaDeId(t.id) ?? primero(validarToma(t));
+    const catalogo = problema ? null : enElCatalogo(estado, t.medicamento, 'rescate');
+    if (problema || catalogo.problema) { malasTomas.push(`#${i + 1}: ${problema ?? catalogo.problema}`); continue; }
+    idsVistos.add(t.id);
+    estado.tomas.push({ id: t.id, fecha: t.fecha, hora: t.hora, medicamento: catalogo.nombre, cantidad: t.cantidad });
+  }
+  descartar(malasTomas.length, 'tomas', malasTomas);
+
+  const malosTratamientos = [];
+  for (const [i, t] of comoLista(guardado.tratamientos, 'tratamientos', incidencias).entries()) {
+    const problema = noEsObjeto(t) ?? problemaDeId(t.id) ?? primero(validarTratamiento(t));
+    const catalogo = problema ? null : enElCatalogo(estado, t.medicamento, 'crónico');
+    // Dos períodos del mismo medicamento no se pisan (D-005): el primero que se
+    // leyó se queda, el otro se aparta con aviso.
+    const pisado = problema || catalogo.problema ? null
+      : estado.tratamientos.find((otro) => otro.medicamento === catalogo.nombre && sePisan(otro, t));
+    const motivo = problema ?? catalogo.problema
+      ?? (pisado ? `se pisa con ${pisado.medicamento} ${pisado.dosis}, desde el ${pisado.inicio}` : null);
+    if (motivo) { malosTratamientos.push(`#${i + 1}: ${motivo}`); continue; }
+    idsVistos.add(t.id);
+    estado.tratamientos.push({ id: t.id, medicamento: catalogo.nombre, dosis: t.dosis, inicio: t.inicio, fin: t.fin });
+  }
+  descartar(malosTratamientos.length, 'tratamientos', malosTratamientos);
+
+  // El próximo id tiene que ser mayor que todos los que hay, diga lo que diga
+  // lo guardado: un id repetido haría que borrar una toma borre otra.
+  const mayor = Math.max(0, ...idsVistos);
+  const guardadoSiguiente = Number.isInteger(guardado.siguienteId) ? guardado.siguienteId : 1;
+  estado.siguienteId = Math.max(mayor + 1, guardadoSiguiente);
+
+  return { estado, incidencias, descartados };
+}
+
+/** Una lista guardada, o `[]` con aviso si lo que hay no es una lista. */
+function comoLista(valor, nombre, incidencias) {
+  if (valor === undefined) return [];
+  if (!Array.isArray(valor)) {
+    incidencias.push(`La lista de ${nombre} guardada no era una lista y no se pudo leer.`);
+    return [];
+  }
+  return valor;
+}
+
+const primero = (errores) => errores[0] ?? null;
+
+function noEsObjeto(valor) {
+  return valor === null || typeof valor !== 'object' || Array.isArray(valor) ? 'no tiene la forma esperada' : null;
+}
+
+function problemaDeMedicamento(m) {
+  if (noEsObjeto(m)) return noEsObjeto(m);
+  if (typeof m.nombre !== 'string' || normalizar(m.nombre) === '') return 'no tiene nombre';
+  if (!TIPOS_DE_MEDICAMENTO.includes(m.tipo)) return `el tipo "${m.tipo}" no es rescate ni crónico`;
+  if (m.maximoMensual !== null && !(Number.isInteger(m.maximoMensual) && m.maximoMensual >= 1 && m.maximoMensual <= 31)) {
+    return `el máximo mensual "${m.maximoMensual}" no es un número de días`;
+  }
+  return null;
+}
+
+/**
+ * El nombre con que una toma o un tratamiento tiene que nombrar a su
+ * medicamento: el del catálogo, del tipo que corresponde (L-002). Uno que falta
+ * se agrega al catálogo: la toma es el dato, y perderla por un catálogo
+ * incompleto sería al revés.
+ *
+ * Devuelve `{ nombre }` o `{ problema }`.
+ */
+function enElCatalogo(estado, nombre, tipo) {
+  const existente = estado.medicamentos.find((m) => normalizar(m.nombre) === normalizar(nombre));
+  if (!existente) {
+    const limpio = nombre.trim();
+    estado.medicamentos.push({ nombre: limpio, tipo, maximoMensual: null });
+    return { nombre: limpio };
+  }
+  if (existente.tipo !== tipo) return { problema: `"${nombre}" está en el catálogo como ${existente.tipo}, no ${tipo}` };
+  return { nombre: existente.nombre };
+}
+
 // ── src/datos/instalacion.js ────────────────────────────────────
 // Lo que la app le pide al navegador para portarse como una app. Traído de
 // Viajecor.
@@ -877,28 +1078,290 @@ function prepararLaWeb(documento, navegador, protocolo) {
   return pedirPersistencia(navegador);
 }
 
-// ── src/ui/app.js ───────────────────────────────────────────────
-// La app. Por ahora, el esqueleto (T-001): demuestra que el archivo abre, que
-// el guión corre y que la lógica de `core/` llega a la pantalla.
+// ── src/datos/almacenamiento.js ─────────────────────────────────
+// La única puerta a los datos guardados en el teléfono. Patrón traído de
+// Viajecor.
+//
+// Acá vive **la única copia** de lo que el usuario anotó: no hay servidor, no
+// hay papelera, no hay historial. Un error de este archivo no da un número mal:
+// borra meses de registro. Una regla gobierna todo lo de abajo:
+//
+//   ANTE LA DUDA, NO SE ESCRIBE.
+//
+// Si lo guardado no se entiende, la app abre igual, **avisa** y **aparta una
+// copia intacta** de lo original antes de que nada pueda escribir encima. Un
+// dato ilegible todavía se puede rescatar; uno sobrescrito, no.
 
 
+/** La clave de localStorage donde vive todo. */
+const CLAVE_DATOS = 'migranas:datos';
 
-function pantallaInicial(version, hoy) {
+/** El prefijo de las copias apartadas de lo que no se pudo leer entero. */
+const PREFIJO_RESCATE = 'migranas:rescate:';
+
+/**
+ * El almacenamiento del navegador, o uno de mentira que dice la verdad.
+ *
+ * **Nunca lanza un error al buscarlo.** Hay navegadores donde `localStorage` no
+ * falta sino que lanza un error con solo nombrarlo —una ventana privada con el
+ * almacenamiento bloqueado—. En Viajecor eso dejó la app en blanco, sin una
+ * palabra. Acá se devuelve un almacén que lee vacío y que al escribir falla
+ * con un motivo que se entiende.
+ */
+function almacenDelNavegador() {
+  try {
+    if (localStorage) return localStorage;
+  } catch {
+    // Nombrarlo lanzó un error: el navegador lo tiene bloqueado, o no existe
+    // (en Node, nombrar algo que no existe también lanza un error).
+  }
+  return ALMACEN_BLOQUEADO;
+}
+
+const ALMACEN_BLOQUEADO = {
+  length: 0,
+  key: () => null,
+  getItem: () => null,
+  setItem: () => {
+    throw new Error('este navegador no deja guardar datos (¿una ventana de incógnito?)');
+  },
+};
+
+/**
+ * Lee lo guardado. **Nunca lanza un error**: que la app no abra porque un dato
+ * está raro es el peor resultado posible.
+ *
+ *   { estado, incidencias, primeraVez, puedeGuardar, rescate }
+ *
+ * `puedeGuardar` en `false` quiere decir que guardar encima destruiría algo que
+ * esta versión no entiende: la app tiene que mostrar los datos pero no
+ * escribir. `rescate` es la clave de la copia apartada, si se apartó una.
+ */
+function leerEstado(almacen, ahora = new Date()) {
+  const incidencias = [];
+  const vacio = (extra) => ({ estado: estadoVacio(), incidencias, primeraVez: false, puedeGuardar: true, rescate: null, ...extra });
+
+  let crudo;
+  try {
+    crudo = almacen.getItem(CLAVE_DATOS);
+  } catch (error) {
+    incidencias.push(`No se pudo leer el almacenamiento del navegador: ${error.message}.`);
+    // No se sabe qué hay: guardar encima podría pisarlo.
+    return vacio({ puedeGuardar: false });
+  }
+
+  if (crudo === null || crudo === '') return vacio({ primeraVez: true });
+
+  let guardado;
+  try {
+    guardado = JSON.parse(crudo);
+  } catch {
+    guardado = null;
+  }
+  if (guardado === null || typeof guardado !== 'object' || Array.isArray(guardado)) {
+    const rescate = apartar(almacen, crudo, ahora, incidencias);
+    incidencias.push(
+      'Lo que había guardado no se pudo leer. La app arranca vacía, pero lo anterior no se ' +
+      'borró: quedó apartado sin tocar.',
+    );
+    return vacio({ rescate, puedeGuardar: rescate !== null });
+  }
+
+  // Datos de una versión MÁS NUEVA de la app: esta no sabe qué significan, y
+  // guardar encima los destruiría. Se abre sin datos y sin guardar.
+  if (Number.isInteger(guardado.version) && guardado.version > VERSION_DEL_MODELO) {
+    incidencias.push(
+      `Estos datos los guardó una versión más nueva de la app (formato ${guardado.version}; ` +
+      `esta entiende hasta el ${VERSION_DEL_MODELO}). No se tocaron. Abrí la versión nueva.`,
+    );
+    return vacio({ puedeGuardar: false });
+  }
+
+  const lectura = leerGuardado(guardado);
+  incidencias.push(...lectura.incidencias);
+
+  // Si algo quedó afuera, lo original se aparta ANTES de que el primer guardado
+  // lo pise: lo descartado se puede volver a mirar.
+  let rescate = null;
+  if (lectura.descartados > 0) {
+    rescate = apartar(almacen, crudo, ahora, incidencias);
+    if (rescate) incidencias.push('Lo que había guardado, entero y sin tocar, quedó apartado por las dudas.');
+  }
+
+  return {
+    estado: lectura.estado,
+    incidencias,
+    primeraVez: false,
+    puedeGuardar: lectura.descartados === 0 || rescate !== null,
+    rescate,
+  };
+}
+
+/**
+ * Guarda el estado. Devuelve `{ ok: true }` o `{ ok: false, error }` con un
+ * motivo para mostrar: **un guardado que falla se dice**, porque el usuario
+ * cree que anotó algo que se va a perder.
+ *
+ * Antes de escribir, mira lo que hay: si lo guardó una versión más nueva de la
+ * app, no lo pisa, aunque quien llama se haya olvidado de `puedeGuardar`.
+ */
+function guardarEstado(almacen, estado) {
+  try {
+    const actual = JSON.parse(almacen.getItem(CLAVE_DATOS) ?? 'null');
+    if (Number.isInteger(actual?.version) && actual.version > VERSION_DEL_MODELO) {
+      return { ok: false, error: 'Lo guardado es de una versión más nueva de la app, y no se pisa.' };
+    }
+  } catch {
+    // Si lo que hay no se puede leer, `leerEstado` ya lo apartó al abrir.
+  }
+
+  try {
+    almacen.setItem(CLAVE_DATOS, JSON.stringify(estado));
+    return { ok: true };
+  } catch (error) {
+    const lleno = error?.name === 'QuotaExceededError' || error?.code === 22;
+    return {
+      ok: false,
+      error: lleno
+        ? 'No se guardó: el almacenamiento del navegador está lleno.'
+        : `No se guardó: ${error.message}.`,
+    };
+  }
+}
+
+/**
+ * Aparta una copia de lo guardado, con la fecha y hora en la clave.
+ *
+ * Si ya hay una copia apartada **idéntica**, se reusa esa: mientras lo roto
+ * siga ahí, cada vez que se abre la app se encuentra lo mismo, y apartarlo de
+ * nuevo llenaría el almacenamiento con copias iguales hasta que guardar falle.
+ */
+function apartar(almacen, crudo, ahora, incidencias) {
+  const yaApartada = clavesDeRescate(almacen).find((clave) => almacen.getItem(clave) === crudo);
+  if (yaApartada) return yaApartada;
+  const clave = `${PREFIJO_RESCATE}${ahora.toISOString()}`;
+  try {
+    almacen.setItem(clave, crudo);
+    return clave;
+  } catch (error) {
+    incidencias.push(
+      `No se pudo apartar una copia de lo que no se entendió (${error.message}). ` +
+      'Para no pisarlo, la app no va a guardar nada.',
+    );
+    return null;
+  }
+}
+
+/** Las claves de las copias apartadas, de la más vieja a la más nueva. */
+function clavesDeRescate(almacen) {
+  const claves = [];
+  for (let i = 0; i < almacen.length; i += 1) {
+    const clave = almacen.key(i);
+    if (clave?.startsWith(PREFIJO_RESCATE)) claves.push(clave);
+  }
+  return claves.sort();
+}
+
+/**
+ * ¿Este navegador puede guardar? Se prueba de verdad, escribiendo y borrando
+ * una clave de prueba: hay navegadores que tienen `localStorage` y fallan
+ * recién al escribir.
+ */
+function puedeGuardarAlgo(almacen) {
+  const prueba = 'migranas:prueba';
+  try {
+    almacen.setItem(prueba, '1');
+    almacen.removeItem?.(prueba);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ── src/ui/pantallas/inicio.js ──────────────────────────────────
+// La pantalla de inicio. Por ahora dice qué día es, cuántos días hay anotados
+// y, si al leer lo guardado pasó algo, qué pasó.
+//
+// Es una función que recibe datos y devuelve texto: no toca el navegador, así
+// que se prueba con `node --test`. Dibujar es cosa de `app.js`.
+
+
+/**
+ * @param {object} datos
+ * @param {string} datos.version     la versión de la app
+ * @param {string} datos.hoy         la fecha de hoy, AAAA-MM-DD
+ * @param {object} datos.lectura     lo que devolvió `leerEstado`
+ * @param {boolean} datos.guarda     si este navegador puede guardar algo
+ */
+function dibujarInicio({ version, hoy, lectura, guarda }) {
+  const anotados = Object.keys(lectura.estado.dias).length;
   return `
     <header class="encabezado">
       <h1>Migrañas</h1>
       <span class="version">v${escapar(version)}</span>
     </header>
+    ${guarda ? '' : avisoSinGuardar()}
+    ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
     <section class="tarjeta">
       <h2>Hoy es ${escapar(formatearFechaLarga(hoy))}</h2>
-      <p class="suave">Esta versión es el esqueleto: abre sin conexión y no guarda
-      nada todavía. Anotar el dolor del día llega en las próximas versiones.</p>
+      <p>${anotados === 0 ? 'Todavía no hay ningún día anotado.'
+        : `${anotados} ${anotados === 1 ? 'día anotado' : 'días anotados'}.`}</p>
+      <p class="suave">Anotar el dolor del día llega en la próxima versión.</p>
     </section>`;
 }
 
+/**
+ * El navegador no deja guardar. Va primero y sin rodeos: el usuario tiene que
+ * enterarse **antes** de anotar algo que se va a perder, no después.
+ */
+function avisoSinGuardar() {
+  return `
+    <section class="tarjeta aviso-fuerte" role="alert">
+      <h2>Este navegador no está guardando nada</h2>
+      <p>Lo que anotes se va a perder al cerrar. Suele pasar en una ventana de
+      incógnito, o con el almacenamiento de sitios bloqueado.</p>
+    </section>`;
+}
+
+/**
+ * Lo que pasó al leer lo guardado, dicho tal cual. Si una lectura dejó algo
+ * afuera, que se sepa: un promedio que cambió sin explicación es peor que un
+ * aviso (RN-02).
+ */
+function avisoDeLectura(lectura) {
+  const items = lectura.incidencias.map((texto) => `<li>${escapar(texto)}</li>`).join('');
+  const sinGuardar = lectura.puedeGuardar ? ''
+    : '<p><strong>Para no pisar nada, la app no va a guardar cambios.</strong></p>';
+  return `
+    <section class="tarjeta aviso-fuerte" role="alert">
+      <h2>Al leer tus datos pasó algo</h2>
+      <ul class="incidencias">${items}</ul>
+      ${sinGuardar}
+    </section>`;
+}
+
+// ── src/ui/app.js ───────────────────────────────────────────────
+// La app: lo único que junta las piezas con el navegador. Lee lo guardado,
+// dibuja la pantalla y pide las comodidades de la versión publicada.
+//
+// Todo lo que se puede probar sin navegador vive en otro lado —`core/`,
+// `datos/` con su almacén de prueba, `ui/pantallas/` que devuelven texto—, y
+// por eso este archivo es corto: lo que queda acá solo se puede ver en el
+// recorrido por el navegador.
+
+
+
+
 function arrancar() {
-  const raiz = document.getElementById('app');
-  raiz.innerHTML = pantallaInicial(globalThis.__MIGRANAS_VERSION__, fechaLocalISO(new Date()));
+  const almacen = almacenDelNavegador();
+  const lectura = leerEstado(almacen);
+
+  document.getElementById('app').innerHTML = dibujarInicio({
+    version: globalThis.__MIGRANAS_VERSION__,
+    hoy: fechaLocalISO(new Date()),
+    lectura,
+    guarda: puedeGuardarAlgo(almacen),
+  });
 
   // Primero la app, después las comodidades de la versión publicada. Ninguna
   // lanza errores, y desde el archivo bajado no hacen nada.

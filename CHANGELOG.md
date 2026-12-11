@@ -4,6 +4,17 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.5.0 — 2026-12-11
+
+### Nuevo
+- **La app ya lee lo que hay guardado en el teléfono** y dice cuántos días
+  tenés anotados. Todavía no se puede anotar: eso llega en la próxima versión.
+- **Si algo de lo guardado está roto, te avisa** qué quedó afuera y por qué, y
+  guarda aparte una copia intacta de lo original. Nunca borra lo que no
+  entiende.
+- **Si el navegador no está guardando** (por ejemplo, en una ventana de
+  incógnito), lo dice arriba de todo, antes de que anotes algo.
+
 ## 0.4.0 — 2026-12-11
 
 ### Por dentro

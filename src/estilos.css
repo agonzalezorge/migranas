@@ -85,3 +85,17 @@ body {
   border-radius: var(--radio);
   padding: 1rem;
 }
+
+/* Un aviso que el usuario tiene que leer: datos que no se guardan, o que no
+   se pudieron leer. El borde de acento lo separa de una tarjeta común sin
+   usar rojo, que se leería como alarma (RN-05). */
+.aviso-fuerte {
+  border-left: 4px solid var(--acento);
+}
+
+.incidencias {
+  margin: 0.25rem 0 0.5rem;
+  padding-left: 1.25rem;
+  /* Un detalle largo con fechas y textos no puede ensanchar la página (L-007). */
+  overflow-wrap: anywhere;
+}

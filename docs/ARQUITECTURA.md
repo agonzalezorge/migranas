@@ -16,11 +16,15 @@ src/
     escala.js      la escala 0-5 y la recodificación de la escala vieja
     html.js        escapar texto para las pantallas
     modelo.js      qué se guarda, con qué forma, y las operaciones sobre eso
+    lectura.js     revisar un estado guardado registro por registro (D-017)
   datos/           lo que toca el navegador sin dibujar
     instalacion.js trabajador de servicio, manifiesto, almacenamiento permanente
+    almacenamiento.js  la única puerta a localStorage: leer, guardar, apartar
   servicio.js      el trabajador de servicio (va solo en la versión publicada)
   ui/
     app.js         arranca la app y dibuja la pantalla
+    pantallas/
+      inicio.js    la pantalla de inicio, como texto (se prueba sin navegador)
 tools/
   build.mjs        concatena src/ en dist/migranas.html, con las guardias
   privacidad.mjs   guardia: cero red

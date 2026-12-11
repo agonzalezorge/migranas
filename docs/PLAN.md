@@ -24,8 +24,13 @@ con las cabeceras reales. Desde ahora el agente sube a `main` (D-014).
 `core/texto.js`, 123 tests, ronda de mutaciones limpia.
 
 **2026-12-11 · v0.4.0** — El modelo suma las horas del dolor, los síntomas
-como catálogo de botones y la cantidad como consumos (D-016). **Lo próximo es
-T-003**: guardar y leer del dispositivo.
+como catálogo de botones y la cantidad como consumos (D-016).
+
+**2026-12-11 · v0.5.0** — T-003 hecha: la app lee lo guardado en el teléfono,
+registro por registro, y lo que no entiende lo deja afuera **con aviso** y con
+una copia apartada sin tocar (D-017). 189 tests, ronda de mutaciones limpia,
+recorrido con datos rotos, de una versión futura y con el almacenamiento
+bloqueado. **Lo próximo es T-004**: anotar el dolor del día.
 
 ## El orden, y su motivo
 
@@ -39,7 +44,7 @@ se pierden al recargar no sirve de nada.
 | T-001 | El esqueleto: build, tests, guardia de red, un HTML que abre | **Hecha** (v0.1.0) | — |
 | T-018 | Publicar en Vercel, abrir sin conexión, ícono | **Hecha** (v0.2.0) | T-001 |
 | T-002 | El modelo de datos y sus validaciones (`core/modelo.js`) | **Hecha** (v0.3.0) | T-001 |
-| T-003 | Guardar y leer del dispositivo, con migración e incidencias | Pendiente | T-002 |
+| T-003 | Guardar y leer del dispositivo, con migración e incidencias | **Hecha** (v0.5.0) | T-002 |
 | T-004 | **CU-01**: anotar el dolor del día, en un toque | Pendiente | T-003 |
 | T-005 | **CU-11**: bajar un respaldo y volver a cargarlo | Pendiente | T-003 |
 | T-006 | **CU-02**: tomas de rescate | Pendiente | T-004 |

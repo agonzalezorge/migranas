@@ -399,7 +399,7 @@ export function validarTratamiento(tratamiento) {
 }
 
 /** ¿Se pisan dos períodos? `fin: null` es "sigue abierto". */
-function sePisan(a, b) {
+export function sePisan(a, b) {
   const finA = a.fin ?? '9999-12-31';
   const finB = b.fin ?? '9999-12-31';
   return a.inicio <= finB && b.inicio <= finA;

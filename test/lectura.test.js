@@ -1,0 +1,246 @@
+// Leer lo guardado: lo que se entiende entra, lo que no, se dice. Todos los
+// datos son inventados (RN-09).
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { leerGuardado } from '../src/core/lectura.js';
+import { estadoVacio, anotarDia, agregarToma, agregarTratamiento, agregarSintoma } from '../src/core/modelo.js';
+
+/** Un estado armado con las operaciones del modelo, como lo guardaría la app. */
+function estadoDePrueba() {
+  let e = estadoVacio();
+  e = anotarDia(e, '2026-06-15', { nivel: 3, nivelOriginal: 5 }).estado;
+  e = anotarDia(e, '2026-12-10', { nivel: 0 }).estado;
+  e = anotarDia(e, '2026-12-11', { nivel: 4, horaInicio: '09:00', horaFin: '12:30', sintomas: ['Uno'], comentario: 'Nota', etiquetas: ['Vino'] }).estado;
+  e = agregarSintoma(e, 'Sin usar').estado;
+  e = agregarToma(e, { fecha: '2026-12-11', hora: '09:30', medicamento: 'Remedio A', cantidad: 2 }).estado;
+  e = agregarToma(e, { fecha: '2026-06-15', medicamento: 'Remedio A' }).estado;
+  e = agregarTratamiento(e, { medicamento: 'Crónico B', dosis: '1 u', inicio: '2026-11-01' }).estado;
+  return e;
+}
+
+/** Lo que pasaría por el teléfono: a texto y de vuelta. */
+const ida = (estado) => JSON.parse(JSON.stringify(estado));
+
+test('un estado bien formado se lee entero, sin incidencias y sin perder nada', () => {
+  const original = estadoDePrueba();
+  const { estado, incidencias, descartados } = leerGuardado(ida(original));
+  assert.deepEqual(estado, original);
+  assert.deepEqual(incidencias, []);
+  assert.equal(descartados, 0);
+});
+
+test('el estado vacío se lee como vacío', () => {
+  const { estado, incidencias } = leerGuardado(ida(estadoVacio()));
+  assert.deepEqual(estado, estadoVacio());
+  assert.deepEqual(incidencias, []);
+});
+
+test('un día roto queda afuera, con aviso, y los demás entran', () => {
+  const guardado = ida(estadoDePrueba());
+  guardado.dias['2026-12-09'] = { nivel: 7 };
+  guardado.dias['2026-02-30'] = { nivel: 1 };
+  const { estado, incidencias, descartados } = leerGuardado(guardado);
+
+  assert.equal(descartados, 2);
+  assert.deepEqual(Object.keys(estado.dias).sort(), ['2026-06-15', '2026-12-10', '2026-12-11']);
+  assert.equal(incidencias.length, 1);
+  assert.match(incidencias[0], /^2 registros de días no se pudieron leer y quedaron afuera\. Detalle: /);
+  assert.match(incidencias[0], /2026-12-09: El nivel tiene que ser un entero/);
+  assert.match(incidencias[0], /2026-02-30: "2026-02-30" no es una fecha válida/);
+});
+
+test('un día roto nunca se convierte en otra cosa: ni en 0, ni en sin dolor (RN-02)', () => {
+  const guardado = ida(estadoVacio());
+  for (const nivel of ['0', null, false, '', -1]) {
+    guardado.dias = { '2026-12-11': { nivel } };
+    const { estado } = leerGuardado(guardado);
+    assert.deepEqual(estado.dias, {}, String(nivel));
+  }
+});
+
+test('el aviso de un solo registro está escrito en singular', () => {
+  const guardado = ida(estadoVacio());
+  guardado.dias = { '2026-12-11': { nivel: 9 } };
+  assert.match(leerGuardado(guardado).incidencias[0], /^Un registro de días no se pudo leer y quedó afuera\./);
+});
+
+test('una lista que no es lista se dice, y no rompe el resto', () => {
+  const guardado = ida(estadoDePrueba());
+  guardado.tomas = 'muchas';
+  guardado.sintomas = { a: 1 };
+  const { estado, incidencias } = leerGuardado(guardado);
+  assert.deepEqual(estado.tomas, []);
+  assert.ok(incidencias.some((t) => /lista de tomas guardada no era una lista/.test(t)));
+  assert.ok(incidencias.some((t) => /lista de síntomas guardada no era una lista/.test(t)));
+  assert.equal(Object.keys(estado.dias).length, 3);
+});
+
+test('días que no tienen forma de días se dicen y cuentan como descartados', () => {
+  for (const dias of [null, [], 'x']) {
+    const { estado, incidencias, descartados } = leerGuardado({ version: 1, dias });
+    assert.deepEqual(estado.dias, {});
+    assert.match(incidencias.join(), /no tenían forma de lista de días/, String(dias));
+    assert.equal(descartados, 1);
+  }
+});
+
+test('lo que falta se lee como vacío, sin aviso: un estado viejo puede no tener todo', () => {
+  const { estado, incidencias, descartados } = leerGuardado({ version: 1 });
+  assert.deepEqual(estado, estadoVacio());
+  assert.deepEqual(incidencias, []);
+  assert.equal(descartados, 0);
+});
+
+test('sin versión, se avisa y se lee como la actual', () => {
+  const guardado = ida(estadoDePrueba());
+  delete guardado.version;
+  const { estado, incidencias, descartados } = leerGuardado(guardado);
+  assert.match(incidencias[0], /no decían con qué versión/);
+  assert.equal(descartados, 0);
+  assert.equal(Object.keys(estado.dias).length, 3);
+});
+
+test('un medicamento roto o repetido queda afuera con aviso', () => {
+  const guardado = ida(estadoVacio());
+  guardado.medicamentos = [
+    { nombre: 'A', tipo: 'rescate', maximoMensual: null },
+    { nombre: 'a ', tipo: 'rescate', maximoMensual: null },
+    { nombre: '', tipo: 'rescate', maximoMensual: null },
+    { nombre: 'B', tipo: 'otro', maximoMensual: null },
+    { nombre: 'C', tipo: 'crónico', maximoMensual: 40 },
+    'D',
+    ['F'],
+    { nombre: 'G', tipo: 'rescate', maximoMensual: 0 },
+    { nombre: 'E', tipo: 'crónico', maximoMensual: 10 },
+  ];
+  const { estado, incidencias, descartados } = leerGuardado(guardado);
+  assert.deepEqual(estado.medicamentos.map((m) => m.nombre), ['A', 'E']);
+  assert.equal(descartados, 7);
+  for (const motivo of [/#7: no tiene la forma esperada/, /"0" no es un número de días/, /"a " está repetido/, /no tiene nombre/, /"otro" no es rescate ni crónico/, /"40" no es un número de días/, /#6: no tiene la forma esperada/]) {
+    assert.match(incidencias[0], motivo);
+  }
+});
+
+test('un síntoma vacío o repetido en el catálogo queda afuera', () => {
+  const guardado = ida(estadoVacio());
+  guardado.sintomas = ['Uno', 'uno', '  ', 3, 'Dos'];
+  const { estado, descartados, incidencias } = leerGuardado(guardado);
+  assert.deepEqual(estado.sintomas, ['Uno', 'Dos']);
+  assert.equal(descartados, 3);
+  assert.match(incidencias[0], /"uno" está repetido/);
+});
+
+test('un síntoma de un día que falta en el catálogo se agrega al catálogo', () => {
+  // El día es el dato; el catálogo se reconstruye a partir de él.
+  const guardado = ida(estadoVacio());
+  guardado.dias = { '2026-12-11': { nivel: 2, sintomas: ['Nuevo'] } };
+  const { estado, descartados } = leerGuardado(guardado);
+  assert.deepEqual(estado.sintomas, ['Nuevo']);
+  assert.equal(descartados, 0);
+  // Y si ya estaba escrito de otra forma, no se duplica.
+  guardado.sintomas = ['NUEVO'];
+  assert.deepEqual(leerGuardado(guardado).estado.sintomas, ['NUEVO']);
+});
+
+test('una toma cuyo medicamento falta en el catálogo entra, y el medicamento también', () => {
+  const guardado = ida(estadoVacio());
+  guardado.tomas = [{ id: 1, fecha: '2026-12-11', hora: null, medicamento: ' Remedio A', cantidad: 1 }];
+  const { estado, descartados } = leerGuardado(guardado);
+  assert.equal(descartados, 0);
+  assert.deepEqual(estado.medicamentos, [{ nombre: 'Remedio A', tipo: 'rescate', maximoMensual: null }]);
+  assert.equal(estado.tomas[0].medicamento, 'Remedio A');
+});
+
+test('una toma escrita distinto que el catálogo toma la forma del catálogo (L-002)', () => {
+  const guardado = ida(estadoDePrueba());
+  guardado.tomas[0].medicamento = 'remedio a';
+  assert.equal(leerGuardado(guardado).estado.tomas[0].medicamento, 'Remedio A');
+});
+
+test('una toma rota, sin id o con id repetido queda afuera con aviso', () => {
+  const guardado = ida(estadoVacio());
+  const toma = (cambios) => ({ id: 1, fecha: '2026-12-11', hora: '10:00', medicamento: 'A', cantidad: 1, ...cambios });
+  guardado.tomas = [
+    toma({}), toma({ id: 1 }), toma({ id: 0 }), toma({ id: '3' }), toma({ id: 4, hora: '25:00' }),
+    toma({ id: 5, cantidad: 0 }), null, toma({ id: 6 }),
+  ];
+  const { estado, incidencias, descartados } = leerGuardado(guardado);
+  assert.deepEqual(estado.tomas.map((t) => t.id), [1, 6]);
+  assert.equal(descartados, 6);
+  for (const motivo of [/el id 1 está repetido/, /#3: no tiene un id válido/, /#4: no tiene un id válido/, /hora HH:MM/, /cantidad/, /#7: no tiene la forma esperada/]) {
+    assert.match(incidencias[0], motivo);
+  }
+});
+
+test('una toma de un medicamento crónico queda afuera: no contamina el rescate', () => {
+  const guardado = ida(estadoDePrueba());
+  guardado.tomas.push({ id: 50, fecha: '2026-12-11', hora: null, medicamento: 'crónico b', cantidad: 1 });
+  const { estado, incidencias } = leerGuardado(guardado);
+  assert.ok(!estado.tomas.some((t) => t.id === 50));
+  assert.match(incidencias.join(), /"crónico b" está en el catálogo como crónico, no rescate/);
+});
+
+test('un tratamiento roto, de un medicamento de rescate o que pisa a otro queda afuera', () => {
+  const guardado = ida(estadoDePrueba());
+  const id = guardado.tratamientos[0].id;
+  guardado.tratamientos.push(
+    { id: 60, medicamento: 'Crónico B', dosis: '2 u', inicio: '2026-12-01', fin: null },
+    { id: 61, medicamento: 'Remedio A', dosis: '1', inicio: '2026-12-01', fin: null },
+    { id: 62, medicamento: 'Crónico C', dosis: '', inicio: '2026-12-01', fin: null },
+    { id, medicamento: 'Crónico D', dosis: '1', inicio: '2026-12-01', fin: null },
+    { id: 63, medicamento: 'Crónico B', dosis: '3 u', inicio: '2026-09-01', fin: '2026-10-31' },
+  );
+  const { estado, incidencias, descartados } = leerGuardado(guardado);
+  assert.deepEqual(estado.tratamientos.map((t) => t.id), [id, 63]);
+  assert.equal(descartados, 4);
+  for (const motivo of [/se pisa con Crónico B 1 u, desde el 2026-11-01/, /como rescate, no crónico/, /Falta la dosis/, new RegExp(`el id ${id} está repetido`)]) {
+    assert.match(incidencias.join(), motivo);
+  }
+});
+
+test('dos tratamientos de medicamentos distintos pueden ir a la vez', () => {
+  const guardado = ida(estadoDePrueba());
+  guardado.tratamientos.push({ id: 70, medicamento: 'Crónico C', dosis: '1', inicio: '2026-12-01', fin: null });
+  const { estado, descartados } = leerGuardado(guardado);
+  assert.equal(descartados, 0);
+  assert.equal(estado.tratamientos.length, 2);
+});
+
+test('un tratamiento con el medicamento escrito distinto toma la forma del catálogo', () => {
+  const guardado = ida(estadoDePrueba());
+  guardado.tratamientos[0].medicamento = 'CRÓNICO B';
+  assert.equal(leerGuardado(guardado).estado.tratamientos[0].medicamento, 'Crónico B');
+});
+
+test('el próximo id es mayor que todos los que hay, diga lo que diga lo guardado', () => {
+  // Un id repetido haría que borrar una toma borre otra.
+  const guardado = ida(estadoDePrueba());
+  guardado.siguienteId = 2;
+  assert.equal(leerGuardado(guardado).estado.siguienteId, 4);
+  guardado.siguienteId = 90;
+  assert.equal(leerGuardado(guardado).estado.siguienteId, 90);
+  guardado.siguienteId = 'x';
+  assert.equal(leerGuardado(guardado).estado.siguienteId, 4);
+  assert.equal(leerGuardado({ version: 1 }).estado.siguienteId, 1);
+});
+
+test('lo leído es una copia: cambiarla no cambia lo guardado', () => {
+  const guardado = ida(estadoDePrueba());
+  const copia = structuredClone(guardado);
+  const { estado } = leerGuardado(guardado);
+  estado.tomas[0].cantidad = 99;
+  estado.medicamentos[0].nombre = 'Otro';
+  assert.deepEqual(guardado, copia);
+});
+
+test('no hay tope de registros: se leen todos (L-001)', () => {
+  const guardado = ida(estadoVacio());
+  guardado.dias = {};
+  for (let i = 0; i < 1500; i += 1) {
+    const fecha = new Date(Date.UTC(2023, 0, 1 + i)).toISOString().slice(0, 10);
+    guardado.dias[fecha] = { nivel: i % 6 };
+  }
+  assert.equal(Object.keys(leerGuardado(guardado).estado.dias).length, 1500);
+});

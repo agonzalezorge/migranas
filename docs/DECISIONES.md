@@ -203,3 +203,35 @@ Las respuestas a las dos preguntas que dejó abiertas D-015:
 La versión del modelo sigue en 1: todavía no hay ningún dato guardado en ningún
 lado (eso llega con T-003), así que no hay nada que migrar.
 
+
+## D-017 · Cómo se lee lo guardado (agente, 2026-12-11)
+
+Lo guardado en el teléfono es la única copia de los datos. La lectura sigue una
+regla, heredada de Viajecor: **ante la duda, no se escribe**.
+
+- **Dos archivos, no uno.** `core/lectura.js` revisa un estado ya leído y no
+  toca el navegador, así que cada caso raro se prueba con `node --test`.
+  `datos/almacenamiento.js` es lo único que habla con `localStorage`. Así la
+  parte difícil —qué hacer con un dato roto— no depende del navegador.
+- **Cada registro se revisa por separado.** Un día, una toma o un tratamiento
+  que no pasa la validación del modelo queda afuera **con aviso**; el resto
+  entra. Tirar todo por un registro roto pierde lo bueno; dejarlo afuera en
+  silencio cambia un promedio sin explicación (RN-02). Un día roto nunca se
+  convierte en otra cosa: ni en 0, ni en "sin dolor".
+- **Si algo quedó afuera, lo original se aparta antes de cualquier guardado**,
+  entero, en `migranas:rescate:<fecha y hora>`. Si no se puede apartar, la app
+  abre pero **no guarda** (`puedeGuardar: false`). Si ya hay una copia
+  apartada idéntica, se reusa (L-012).
+- **Lo que falta del catálogo se reconstruye desde los datos**: una toma de un
+  medicamento que no está en el catálogo entra y el medicamento se agrega; lo
+  mismo con los síntomas de un día. El registro es el dato; el catálogo es un
+  índice.
+- **Datos de una versión más nueva** no se leen ni se pisan. `guardarEstado` lo
+  vuelve a mirar antes de escribir, por si quien llama se olvidó.
+- **El próximo id** es siempre mayor que todos los que hay, diga lo que diga lo
+  guardado: un id repetido haría que borrar una toma borre otra.
+- **Un navegador que no guarda se dice primero**, en la pantalla de inicio,
+  antes de que el usuario anote algo que se va a perder.
+
+La migración de versiones del modelo tiene su lugar (antes de `leerGuardado`),
+pero todavía no hay ninguna: el modelo sigue en la versión 1.

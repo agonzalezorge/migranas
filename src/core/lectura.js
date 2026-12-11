@@ -1,0 +1,189 @@
+// Leer un estado guardado: lo que se entiende entra, lo que no, se dice.
+//
+// Lo guardado en el teléfono es **la única copia** de los datos del usuario: no
+// hay servidor ni papelera. Puede llegar raro por muchos caminos —un respaldo
+// editado a mano, una versión vieja de la app, un error nuestro— y la lectura
+// tiene que sobrevivir a todos sin perder lo que sí está bien.
+//
+// La regla, heredada de Viajecor: **cada registro se revisa por separado**. Un
+// día roto se deja afuera **con aviso**, y los otros doscientos entran. Las dos
+// alternativas son peores: tirar todo por un día roto pierde doscientos días
+// buenos, y dejarlo afuera en silencio cambia un promedio sin que nadie se
+// entere.
+//
+// Este archivo no toca el navegador (regla 2): recibe lo ya leído y devuelve
+// el estado limpio más la lista de lo que pasó. Guardar y apartar copias es
+// cosa de `datos/almacenamiento.js`.
+
+import {
+  estadoVacio, validarDia, validarToma, validarTratamiento, sePisan, TIPOS_DE_MEDICAMENTO,
+} from './modelo.js';
+import { normalizar } from './texto.js';
+
+/**
+ * Revisa un estado guardado y devuelve uno limpio.
+ *
+ *   { estado, incidencias, descartados }
+ *
+ * `incidencias` son textos para mostrarle al usuario. `descartados` cuenta los
+ * registros que quedaron afuera: si es mayor que cero, quien llama tiene que
+ * apartar una copia de lo original antes de guardar encima.
+ *
+ * Supone que la versión no es más nueva que la de esta app: eso se mira antes,
+ * porque un estado del futuro no se revisa, se deja sin tocar.
+ */
+export function leerGuardado(guardado) {
+  const incidencias = [];
+  const estado = estadoVacio();
+  let descartados = 0;
+
+  const descartar = (cuantos, que, detalle) => {
+    if (cuantos === 0) return;
+    descartados += cuantos;
+    const uno = cuantos === 1;
+    incidencias.push(
+      `${uno ? 'Un registro' : `${cuantos} registros`} de ${que} ` +
+      `${uno ? 'no se pudo leer y quedó afuera' : 'no se pudieron leer y quedaron afuera'}. ` +
+      `Detalle: ${detalle.join(' · ')}`,
+    );
+  };
+
+  if (!Number.isInteger(guardado.version)) {
+    incidencias.push('Los datos no decían con qué versión se guardaron; se leyeron como la actual.');
+  }
+
+  // ── El catálogo de medicamentos, antes que las tomas y los tratamientos ──
+  //
+  // Las tomas y los tratamientos nombran un medicamento del catálogo. Si el
+  // catálogo se leyera después, no habría contra qué comparar.
+  const malosMedicamentos = [];
+  for (const [i, m] of comoLista(guardado.medicamentos, 'medicamentos', incidencias).entries()) {
+    const problema = problemaDeMedicamento(m);
+    if (problema) { malosMedicamentos.push(`#${i + 1}: ${problema}`); continue; }
+    if (estado.medicamentos.some((otro) => normalizar(otro.nombre) === normalizar(m.nombre))) {
+      malosMedicamentos.push(`#${i + 1}: "${m.nombre}" está repetido`);
+      continue;
+    }
+    estado.medicamentos.push({ nombre: m.nombre, tipo: m.tipo, maximoMensual: m.maximoMensual });
+  }
+  descartar(malosMedicamentos.length, 'medicamentos', malosMedicamentos);
+
+  // ── El catálogo de síntomas ──
+  const malosSintomas = [];
+  for (const [i, s] of comoLista(guardado.sintomas, 'síntomas', incidencias).entries()) {
+    if (typeof s !== 'string' || normalizar(s) === '') { malosSintomas.push(`#${i + 1}: está vacío`); continue; }
+    if (estado.sintomas.some((otro) => normalizar(otro) === normalizar(s))) {
+      malosSintomas.push(`#${i + 1}: "${s}" está repetido`);
+      continue;
+    }
+    estado.sintomas.push(s);
+  }
+  descartar(malosSintomas.length, 'síntomas', malosSintomas);
+
+  // ── Los días ──
+  const malosDias = [];
+  const dias = guardado.dias;
+  if (dias !== undefined && (dias === null || typeof dias !== 'object' || Array.isArray(dias))) {
+    incidencias.push('Los días guardados no tenían forma de lista de días y no se pudieron leer.');
+    descartados += 1;
+  } else {
+    for (const [fecha, dia] of Object.entries(dias ?? {})) {
+      const errores = validarDia(fecha, dia);
+      if (errores.length > 0) { malosDias.push(`${fecha}: ${errores.join(' ')}`); continue; }
+      // Un síntoma de un día que no está en el catálogo se agrega: el día es el
+      // dato, y el catálogo se puede reconstruir a partir de él.
+      for (const sintoma of dia.sintomas ?? []) {
+        if (!estado.sintomas.some((s) => normalizar(s) === normalizar(sintoma))) estado.sintomas.push(sintoma);
+      }
+      estado.dias[fecha] = dia;
+    }
+  }
+  descartar(malosDias.length, 'días', malosDias);
+
+  // ── Tomas y tratamientos ──
+  const idsVistos = new Set();
+  const problemaDeId = (id) => {
+    if (!Number.isInteger(id) || id < 1) return 'no tiene un id válido';
+    if (idsVistos.has(id)) return `el id ${id} está repetido`;
+    return null;
+  };
+
+  const malasTomas = [];
+  for (const [i, t] of comoLista(guardado.tomas, 'tomas', incidencias).entries()) {
+    const problema = noEsObjeto(t) ?? problemaDeId(t.id) ?? primero(validarToma(t));
+    const catalogo = problema ? null : enElCatalogo(estado, t.medicamento, 'rescate');
+    if (problema || catalogo.problema) { malasTomas.push(`#${i + 1}: ${problema ?? catalogo.problema}`); continue; }
+    idsVistos.add(t.id);
+    estado.tomas.push({ id: t.id, fecha: t.fecha, hora: t.hora, medicamento: catalogo.nombre, cantidad: t.cantidad });
+  }
+  descartar(malasTomas.length, 'tomas', malasTomas);
+
+  const malosTratamientos = [];
+  for (const [i, t] of comoLista(guardado.tratamientos, 'tratamientos', incidencias).entries()) {
+    const problema = noEsObjeto(t) ?? problemaDeId(t.id) ?? primero(validarTratamiento(t));
+    const catalogo = problema ? null : enElCatalogo(estado, t.medicamento, 'crónico');
+    // Dos períodos del mismo medicamento no se pisan (D-005): el primero que se
+    // leyó se queda, el otro se aparta con aviso.
+    const pisado = problema || catalogo.problema ? null
+      : estado.tratamientos.find((otro) => otro.medicamento === catalogo.nombre && sePisan(otro, t));
+    const motivo = problema ?? catalogo.problema
+      ?? (pisado ? `se pisa con ${pisado.medicamento} ${pisado.dosis}, desde el ${pisado.inicio}` : null);
+    if (motivo) { malosTratamientos.push(`#${i + 1}: ${motivo}`); continue; }
+    idsVistos.add(t.id);
+    estado.tratamientos.push({ id: t.id, medicamento: catalogo.nombre, dosis: t.dosis, inicio: t.inicio, fin: t.fin });
+  }
+  descartar(malosTratamientos.length, 'tratamientos', malosTratamientos);
+
+  // El próximo id tiene que ser mayor que todos los que hay, diga lo que diga
+  // lo guardado: un id repetido haría que borrar una toma borre otra.
+  const mayor = Math.max(0, ...idsVistos);
+  const guardadoSiguiente = Number.isInteger(guardado.siguienteId) ? guardado.siguienteId : 1;
+  estado.siguienteId = Math.max(mayor + 1, guardadoSiguiente);
+
+  return { estado, incidencias, descartados };
+}
+
+/** Una lista guardada, o `[]` con aviso si lo que hay no es una lista. */
+function comoLista(valor, nombre, incidencias) {
+  if (valor === undefined) return [];
+  if (!Array.isArray(valor)) {
+    incidencias.push(`La lista de ${nombre} guardada no era una lista y no se pudo leer.`);
+    return [];
+  }
+  return valor;
+}
+
+const primero = (errores) => errores[0] ?? null;
+
+function noEsObjeto(valor) {
+  return valor === null || typeof valor !== 'object' || Array.isArray(valor) ? 'no tiene la forma esperada' : null;
+}
+
+function problemaDeMedicamento(m) {
+  if (noEsObjeto(m)) return noEsObjeto(m);
+  if (typeof m.nombre !== 'string' || normalizar(m.nombre) === '') return 'no tiene nombre';
+  if (!TIPOS_DE_MEDICAMENTO.includes(m.tipo)) return `el tipo "${m.tipo}" no es rescate ni crónico`;
+  if (m.maximoMensual !== null && !(Number.isInteger(m.maximoMensual) && m.maximoMensual >= 1 && m.maximoMensual <= 31)) {
+    return `el máximo mensual "${m.maximoMensual}" no es un número de días`;
+  }
+  return null;
+}
+
+/**
+ * El nombre con que una toma o un tratamiento tiene que nombrar a su
+ * medicamento: el del catálogo, del tipo que corresponde (L-002). Uno que falta
+ * se agrega al catálogo: la toma es el dato, y perderla por un catálogo
+ * incompleto sería al revés.
+ *
+ * Devuelve `{ nombre }` o `{ problema }`.
+ */
+function enElCatalogo(estado, nombre, tipo) {
+  const existente = estado.medicamentos.find((m) => normalizar(m.nombre) === normalizar(nombre));
+  if (!existente) {
+    const limpio = nombre.trim();
+    estado.medicamentos.push({ nombre: limpio, tipo, maximoMensual: null });
+    return { nombre: limpio };
+  }
+  if (existente.tipo !== tipo) return { problema: `"${nombre}" está en el catálogo como ${existente.tipo}, no ${tipo}` };
+  return { nombre: existente.nombre };
+}
