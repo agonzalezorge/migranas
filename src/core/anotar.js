@@ -9,7 +9,7 @@
 // que se tocó —por ejemplo, borrar las horas al marcar "sin dolor"—: un cambio
 // que el usuario no pidió tiene que decirse.
 
-import { anotarDia } from './modelo.js';
+import { anotarDia, agregarToma, borrarToma } from './modelo.js';
 import { SIN_DOLOR } from './escala.js';
 import { sumarDias } from './fechas.js';
 import { normalizar } from './texto.js';
@@ -135,4 +135,62 @@ export function diasSinAnotar(estado, hoy) {
     if (!(fecha in estado.dias)) faltan.push(fecha);
   }
   return faltan;
+}
+
+// ── Tomas de rescate (CU-02) ─────────────────────────────────────────────────
+
+/**
+ * Anota una toma con lo que vino del formulario, que llega como texto: la hora
+ * vacía es **sin hora** (RN-10), y la cantidad tiene que ser un entero.
+ *
+ * El medicamento puede ser uno del catálogo o uno escrito: si es nuevo, entra
+ * al catálogo y queda como botón (lo hace el modelo).
+ */
+export function anotarToma(estado, fecha, { hora, cantidad, medicamento }) {
+  const unidades = Number(cantidad);
+  // `Number('')` es 0: un campo vacío cae acá por ser menor que 1.
+  if (!Number.isInteger(unidades) || unidades < 1) {
+    return rechazo([`La cantidad tiene que ser un número entero, de 1 en adelante, y es "${cantidad}".`]);
+  }
+  if (typeof medicamento !== 'string' || normalizar(medicamento) === '') {
+    return rechazo(['Escribí el medicamento, o tocá uno de la lista.']);
+  }
+  const resultado = agregarToma(estado, { fecha, hora: hora || null, medicamento, cantidad: unidades });
+  if (!resultado.ok) return resultado;
+  return { ok: true, estado: resultado.estado, aviso: null };
+}
+
+/**
+ * Quita una toma, diciendo cuál: quitar algo sin decir qué se quitó deja la
+ * duda de si fue la correcta.
+ */
+export function quitarToma(estado, id) {
+  const resultado = borrarToma(estado, id);
+  if (!resultado.ok) return resultado;
+  return { ok: true, estado: resultado.estado, aviso: `Se quitó la toma: ${describirToma(resultado.toma)}.` };
+}
+
+/** "09:30 · Remedio A × 2", o "sin hora · Remedio A". */
+export function describirToma(toma) {
+  return `${toma.hora ?? 'sin hora'} · ${toma.medicamento}${toma.cantidad > 1 ? ` × ${toma.cantidad}` : ''}`;
+}
+
+/**
+ * Las tomas de un día, por hora. Las que no tienen hora van **al final**: no
+ * se sabe cuándo fueron, y ponerlas primero diría que fueron a la medianoche
+ * (RN-10). Entre iguales, en el orden en que se anotaron: `sort` es estable,
+ * y las tomas están guardadas en ese orden.
+ */
+export function tomasDelDia(estado, fecha) {
+  // "~" va después de cualquier "HH:MM" al comparar texto. Es solo para
+  // ordenar: la toma sigue sin hora.
+  const clave = (t) => t.hora ?? '~';
+  return estado.tomas
+    .filter((t) => t.fecha === fecha)
+    .sort((a, b) => (clave(a) < clave(b) ? -1 : clave(a) > clave(b) ? 1 : 0));
+}
+
+/** Los medicamentos de rescate del catálogo, para los botones. */
+export function medicamentosDeRescate(estado) {
+  return estado.medicamentos.filter((m) => m.tipo === 'rescate').map((m) => m.nombre);
 }

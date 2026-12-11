@@ -4,6 +4,17 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.8.0 — 2026-12-11
+
+### Nuevo
+- **Medicación de rescate**, en la pantalla de cada día. Tocás el medicamento
+  y la toma queda anotada con la hora de ahora; antes podés cambiar la hora o
+  la cantidad (dos pastillas juntas son dos consumos).
+- El primer medicamento se escribe una vez; desde ahí es un botón.
+- En un día pasado la hora viene vacía: si no te acordás, la toma queda
+  "sin hora", sin inventar una.
+- Cada toma se puede **quitar**, y la app dice cuál quitó.
+
 ## 0.7.0 — 2026-12-11
 
 ### Nuevo

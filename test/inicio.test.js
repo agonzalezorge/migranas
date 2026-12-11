@@ -9,7 +9,7 @@ import { estadoVacio, anotarDia, agregarSintoma } from '../src/core/modelo.js';
 const HOY = '2026-12-11';
 const lecturaBuena = { estado: estadoVacio(), incidencias: [], puedeGuardar: true };
 const dibujar = (cambios = {}) => dibujarInicio({
-  version: '9.9.9', hoy: HOY, fecha: HOY, estado: estadoVacio(), lectura: lecturaBuena, guarda: true,
+  version: '9.9.9', hoy: HOY, ahora: '14:20', fecha: HOY, estado: estadoVacio(), lectura: lecturaBuena, guarda: true,
   respaldo: { ultimoRespaldo: null, persistencia: null, carga: null, copias: [] }, ...cambios,
 });
 const con = (fecha, dia, estado = estadoVacio()) => anotarDia(estado, fecha, dia).estado;

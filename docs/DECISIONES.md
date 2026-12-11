@@ -298,3 +298,25 @@ CU-11 no decía cómo; esto lo decidió el agente, y se puede cambiar.
 - **Bajar no sale a internet**: el archivo se arma en la memoria del navegador
   (`URL.createObjectURL`) y queda en Descargas. La guardia de privacidad se
   afinó para no confundir eso con un `url()` de estilos (L-015).
+
+## D-020 · Cómo se anota una toma (agente, 2026-12-11)
+
+CU-02 dejó el qué; esto es el cómo, y se puede cambiar.
+
+- **Un toque en el medicamento anota la toma**, con la hora y la cantidad que
+  estén puestas arriba. El caso común (una pastilla, ahora) es un solo toque.
+  Un medicamento nuevo se escribe una vez y desde ahí es un botón con "+".
+- **La hora viene puesta en la de ahora solo si el día es hoy.** En un día
+  pasado, la hora de ahora sería inventada (RN-10): queda vacía, y una toma
+  sin hora se muestra "sin hora" y va al final de la lista.
+- **Si la hora no se tocó, va la del momento del toque**, no la que quedó
+  escrita al dibujar la pantalla: la app pudo haber estado horas en segundo
+  plano (L-017). Lo que sí se escribió a mano se respeta, incluso después de
+  un error o de otro toque que redibuja la pantalla.
+- **La tarjeta está aunque el día no tenga nivel**: una toma no dice cuánto
+  dolió, y no anota el día (D-015).
+- **Las tomas se pueden quitar ya**, sin esperar a T-007, con un aviso que
+  dice cuál se quitó: una toma anotada por error y que no se puede sacar
+  ensucia la cuenta de consumos del mes. El deshacer llega con T-007.
+- Se muestra **cuántos consumos** hay en el día (la suma de las cantidades,
+  D-016). La cuenta del mes contra el máximo es CU-08 (T-011).

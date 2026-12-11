@@ -14,7 +14,7 @@ import { formatearFechaLarga, formatearFechaCorta, sumarDias, diasEntre } from '
 import { escapar } from '../../core/html.js';
 import { duracionEnMinutos } from '../../core/modelo.js';
 import { SIN_DOLOR, NIVEL_MAXIMO } from '../../core/escala.js';
-import { diasSinAnotar } from '../../core/anotar.js';
+import { diasSinAnotar, tomasDelDia, medicamentosDeRescate, describirToma } from '../../core/anotar.js';
 import { normalizar } from '../../core/texto.js';
 import { dibujarDatos } from './datos.js';
 
@@ -26,11 +26,13 @@ import { dibujarDatos } from './datos.js';
  * @param {object} datos.estado    el estado actual
  * @param {object} datos.lectura   lo que devolvió `leerEstado` al abrir
  * @param {boolean} datos.guarda   si este navegador puede guardar algo
+ * @param {string} datos.ahora     la hora de ahora, HH:MM: la que trae una toma nueva de hoy
+ * @param {object|null} datos.borrador  `{ hora, cantidad }` escritos y todavía sin anotar
  * @param {object} datos.respaldo  `{ ultimoRespaldo, persistencia, carga, copias }`, ver `datos.js`
  * @param {object|null} datos.mensaje  `{ tipo: 'error' | 'aviso', texto, lugar: 'dia' | 'detalle' }`;
  *   va en la tarjeta donde se tocó, para que se lea donde se está mirando
  */
-export function dibujarInicio({ version, hoy, fecha, estado, lectura, guarda, respaldo, mensaje = null }) {
+export function dibujarInicio({ version, hoy, ahora, fecha, estado, lectura, guarda, respaldo, borrador = null, mensaje = null }) {
   // Si la lectura dijo que no se puede guardar sin pisar algo, no se deja
   // tocar nada: anotar algo que no se va a poder guardar es peor que no poder.
   const editable = lectura.puedeGuardar;
@@ -43,6 +45,7 @@ export function dibujarInicio({ version, hoy, fecha, estado, lectura, guarda, re
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
     ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}
     ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, mensaje: mensajePara('detalle', mensaje) }) : ''}
+    ${tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje: mensajePara('tomas', mensaje) })}
     ${tarjetaDeHuecos({ hoy, fecha, estado })}
     ${dibujarDatos({ hoy, ...respaldo, editable, mensaje: mensajePara('respaldo', mensaje) })}`;
 }
@@ -154,6 +157,63 @@ function duracion(dia) {
   const texto = [h > 0 ? `${h} h` : '', m > 0 ? `${m} min` : ''].filter(Boolean).join(' ');
   const cruza = dia.horaFin < dia.horaInicio ? ', pasando la medianoche' : '';
   return `<p class="suave">Duró ${texto}${cruza}.</p>`;
+}
+
+/**
+ * La medicación de rescate del día (CU-02): lo que ya se tomó, y cómo anotar
+ * una toma más. **Un toque en el medicamento la anota**, con la hora y la
+ * cantidad que estén puestas arriba.
+ *
+ * No depende del nivel: una toma no dice cuánto dolió, y se puede anotar en un
+ * día todavía sin anotar.
+ *
+ * La hora viene puesta en la de ahora **solo si el día es hoy**. Para un día
+ * pasado, la hora de ahora sería inventada (RN-10): queda vacía, y una toma
+ * sin hora es "sin hora".
+ *
+ * Lo que el usuario ya escribió en la hora o la cantidad (`borrador`) se
+ * respeta al redibujar: si una toma falla y la hora vuelve sola a la de ahora,
+ * el segundo intento se anota a una hora que nadie eligió.
+ */
+function tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje }) {
+  const apagado = editable ? '' : ' disabled';
+  const tomas = tomasDelDia(estado, fecha);
+  const lista = tomas.length === 0 ? '<p class="suave">Ninguna toma anotada este día.</p>' : `
+      <ul class="tomas">${tomas.map((t) => `
+        <li><span>${escapar(describirToma(t))}</span>
+          <button type="button" class="secundario chico" data-accion="quitar-toma" data-id="${t.id}"
+            aria-label="Quitar la toma ${escapar(describirToma(t))}"${apagado}>Quitar</button></li>`).join('')}
+      </ul>`;
+  const consumos = tomas.reduce((suma, t) => suma + t.cantidad, 0);
+  const resumen = tomas.length === 0 ? ''
+    : `<p class="suave">${consumos === 1 ? '1 consumo' : `${consumos} consumos`} este día.</p>`;
+
+  const botones = medicamentosDeRescate(estado).map((nombre) => `
+          <button type="submit" class="ficha ficha-accion" name="medicamento" value="${escapar(nombre)}"${apagado}>${escapar(nombre)}</button>`).join('');
+
+  return `
+    <section class="tarjeta" id="tomas">
+      <h2>Medicación de rescate</h2>
+      ${dibujarMensaje(mensaje)}
+      ${lista}
+      ${resumen}
+      <fieldset class="nueva-toma">
+        <legend>Anotar una toma</legend>
+        <div class="campos">
+          <label>Hora <input type="time" data-toma="hora" value="${escapar(borrador?.hora ?? (fecha === hoy ? ahora : ''))}"${apagado}></label>
+          <label>Cantidad <input type="number" data-toma="cantidad" value="${escapar(borrador?.cantidad ?? '1')}" min="1" step="1" inputmode="numeric"${apagado}></label>
+        </div>
+        ${fecha === hoy ? '' : '<p class="suave">Si no te acordás la hora, dejala vacía: queda "sin hora".</p>'}
+        ${botones ? `<p class="suave">Tocá el medicamento para anotar la toma.</p>
+        <form class="fichas" data-formulario="toma">${botones}
+        </form>` : ''}
+        <form class="agregar" data-formulario="toma-nueva">
+          <input type="text" name="medicamento" placeholder="${botones ? 'Otro medicamento' : 'Nombre del medicamento'}"
+            aria-label="${botones ? 'Otro medicamento' : 'Nombre del medicamento'}" autocomplete="off" enterkeyhint="done"${apagado}>
+          <button type="submit"${apagado}>Anotar</button>
+        </form>
+      </fieldset>
+    </section>`;
 }
 
 /**

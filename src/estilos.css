@@ -375,3 +375,48 @@ legend { font-weight: 600; padding: 0; margin-bottom: 0.5rem; }
   border-top: 1px solid var(--borde);
   font-variant-numeric: tabular-nums;
 }
+
+/* ── Medicación de rescate (CU-02) ────────────────────────────────────────── */
+
+.tomas { list-style: none; padding: 0; margin: 0 0 0.5rem; }
+
+.tomas li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.375rem 0;
+  border-bottom: 1px solid var(--borde);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.chico { min-height: 2.25rem; padding: 0.25rem 0.75rem; font-size: 0.875rem; }
+
+.nueva-toma { margin-top: 0.75rem; }
+
+.nueva-toma .campos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.nueva-toma .campos label { display: inline-flex; align-items: center; gap: 0.5rem; }
+
+input[type="number"] {
+  width: 4.5rem;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: var(--texto);
+  font-variant-numeric: tabular-nums;
+}
+
+.nueva-toma .fichas { margin-bottom: 0.75rem; }
+
+/* Un botón que anota algo, no uno que se marca y desmarca: el "+" lo dice. */
+.ficha-accion::before { content: "+ "; color: var(--acento); font-weight: 700; }

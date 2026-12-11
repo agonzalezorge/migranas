@@ -63,6 +63,14 @@ export function formatearFechaLarga(iso) {
 }
 
 /**
+ * La hora `HH:MM` de un instante, en la hora del dispositivo. Es la hora que
+ * trae puesta una toma nueva (CU-02).
+ */
+export function horaLocal(instante) {
+  return `${String(instante.getHours()).padStart(2, '0')}:${String(instante.getMinutes()).padStart(2, '0')}`;
+}
+
+/**
  * La fecha en corto, para un botón: "mié 9/12". El año no va: en una lista de
  * días que faltan anotar, son días cercanos.
  */

@@ -6,8 +6,10 @@
 // `ui/pantallas/` devuelve texto—, y por eso este archivo es corto: lo que
 // queda acá solo se puede ver en el recorrido por el navegador.
 
-import { fechaLocalISO, esFecha } from '../core/fechas.js';
-import { elegirNivel, fijarHora, alternarSintoma, escribirSintoma } from '../core/anotar.js';
+import { fechaLocalISO, esFecha, horaLocal } from '../core/fechas.js';
+import {
+  elegirNivel, fijarHora, alternarSintoma, escribirSintoma, anotarToma, quitarToma,
+} from '../core/anotar.js';
 import { nombreDelRespaldo, contenidoDelRespaldo, leerRespaldo, previsualizar } from '../core/respaldo.js';
 import { prepararLaWeb } from '../datos/instalacion.js';
 import {
@@ -24,7 +26,9 @@ function arrancar() {
   const guarda = puedeGuardarAlgo(almacen);
 
   let hoy = fechaLocalISO(new Date());
-  const vista = { estado: lectura.estado, fecha: hoy, mensaje: null };
+  // `borrador`: la hora y la cantidad de una toma, escritas y todavía sin
+  // anotar. Se olvidan al anotarla o al cambiar de día.
+  const vista = { estado: lectura.estado, fecha: hoy, mensaje: null, borrador: null };
   // Lo de la sección del respaldo. `carga` es un respaldo elegido y todavía
   // no confirmado: mientras tanto, nada cambió.
   const respaldo = { ultimoRespaldo: leerUltimoRespaldo(almacen), persistencia: null, carga: null };
@@ -35,7 +39,7 @@ function arrancar() {
     // principio en cada toque.
     const foco = claveDelFoco(document.activeElement);
     raiz.innerHTML = dibujarInicio({
-      version: globalThis.__MIGRANAS_VERSION__, hoy, lectura, guarda, ...vista,
+      version: globalThis.__MIGRANAS_VERSION__, hoy, ahora: horaLocal(new Date()), lectura, guarda, ...vista,
       respaldo: { ...respaldo, copias: clavesDeRescate(almacen) },
     });
     if (foco) raiz.querySelector(foco)?.focus();
@@ -68,6 +72,7 @@ function arrancar() {
     if (!esFecha(fecha) || fecha > hoy) return;
     vista.fecha = fecha;
     vista.mensaje = null;
+    vista.borrador = null;
     dibujar();
   }
 
@@ -78,6 +83,7 @@ function arrancar() {
     if (accion === 'nivel') aplicar(elegirNivel(vista.estado, vista.fecha, Number(boton.dataset.nivel)), 'dia');
     if (accion === 'sintoma') aplicar(alternarSintoma(vista.estado, vista.fecha, boton.dataset.sintoma), 'detalle');
     if (accion === 'ir-a-fecha') irA(boton.dataset.fecha);
+    if (accion === 'quitar-toma') aplicar(quitarToma(vista.estado, Number(boton.dataset.id)), 'tomas');
     if (accion === 'bajar-respaldo') bajarRespaldo();
     if (accion === 'bajar-copia') bajarCopia(boton.dataset.clave);
     if (accion === 'confirmar-carga') confirmarCarga();
@@ -161,9 +167,44 @@ function arrancar() {
   });
 
   raiz.addEventListener('submit', (evento) => {
-    if (!evento.target.matches('[data-formulario="sintoma"]')) return;
+    const formulario = evento.target.dataset.formulario;
+    if (!formulario) return;
     evento.preventDefault();
-    aplicar(escribirSintoma(vista.estado, vista.fecha, evento.target.elements.sintoma.value), 'detalle');
+    if (formulario === 'sintoma') {
+      aplicar(escribirSintoma(vista.estado, vista.fecha, evento.target.elements.sintoma.value), 'detalle');
+    }
+    // Una toma: el medicamento sale del botón tocado (`submitter`) o del campo
+    // escrito; la hora y la cantidad, de los campos de arriba, que están fuera
+    // de los formularios para que Enter en ellos no anote nada.
+    if (formulario === 'toma' || formulario === 'toma-nueva') {
+      const medicamento = formulario === 'toma' ? evento.submitter?.value : evento.target.elements.medicamento.value;
+      // Si la hora no se tocó y el día es hoy, va la hora del toque, no la que
+      // quedó escrita al dibujar: la app pudo haber estado horas en segundo
+      // plano (L-013).
+      const { hora, cantidad } = leerBorrador();
+      const tocada = vista.borrador?.hora !== undefined;
+      const resultado = anotarToma(vista.estado, vista.fecha, {
+        hora: !tocada && vista.fecha === hoy ? horaLocal(new Date()) : hora, cantidad, medicamento,
+      });
+      if (resultado.ok) vista.borrador = null;
+      aplicar(resultado, 'tomas');
+    }
+  });
+
+  function leerBorrador() {
+    return {
+      hora: raiz.querySelector('[data-toma="hora"]').value,
+      cantidad: raiz.querySelector('[data-toma="cantidad"]').value,
+    };
+  }
+
+  // Lo que se escribe en la hora o la cantidad se recuerda al momento, para
+  // que un redibujo (marcar un síntoma, un error) no lo borre.
+  raiz.addEventListener('input', (evento) => {
+    // Solo el campo tocado: si se cambió la cantidad, la hora sigue siendo
+    // "la de ahora", no la que estaba escrita.
+    const campo = evento.target.dataset.toma;
+    if (campo) vista.borrador = { ...vista.borrador, [campo]: evento.target.value };
   });
 
   // Instalada en el teléfono, la app no se cierra: queda en segundo plano y
@@ -172,10 +213,14 @@ function arrancar() {
   // de hoy en la fecha de ayer.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
+    // Se redibuja siempre: aunque siga siendo el mismo día, la hora que trae
+    // puesta una toma nueva tiene que ser la de ahora.
     const nuevoHoy = fechaLocalISO(new Date());
-    if (nuevoHoy === hoy) return;
-    if (vista.fecha === hoy) vista.fecha = nuevoHoy;
-    hoy = nuevoHoy;
+    if (nuevoHoy !== hoy) {
+      if (vista.fecha === hoy) vista.fecha = nuevoHoy;
+      hoy = nuevoHoy;
+      vista.borrador = null;
+    }
     dibujar();
   });
 
@@ -212,7 +257,7 @@ function descargar(nombre, contenido) {
 function claveDelFoco(elemento) {
   const datos = elemento?.dataset;
   if (!datos) return null;
-  for (const [clave, atributo] of [['flecha', 'data-flecha'], ['accion', 'data-accion'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha']]) {
+  for (const [clave, atributo] of [['flecha', 'data-flecha'], ['toma', 'data-toma'], ['accion', 'data-accion'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha']]) {
     if (datos[clave] !== undefined) return `[${atributo}="${CSS.escape(datos[clave])}"]`;
   }
   return null;

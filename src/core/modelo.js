@@ -377,6 +377,13 @@ export function agregarToma(estado, { fecha, hora = null, medicamento, cantidad 
   }, { id });
 }
 
+/** Quita una toma por su id. El medicamento queda en el catálogo. */
+export function borrarToma(estado, id) {
+  const toma = estado.tomas.find((t) => t.id === id);
+  if (!toma) return fallo([`No hay ninguna toma con el id ${id}.`]);
+  return exito({ ...estado, tomas: estado.tomas.filter((t) => t !== toma) }, { toma });
+}
+
 // ── Tratamientos ─────────────────────────────────────────────────────────────
 
 /** Revisa un tratamiento: un medicamento crónico en una dosis, durante un período. */

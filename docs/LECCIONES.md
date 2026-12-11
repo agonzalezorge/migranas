@@ -176,3 +176,25 @@ nunca se habían escrito en `estilos.css`. Los 263 tests pasaban. Es el caso que
 CLAUDE.md pone como ejemplo del recorrido en el navegador, y pasó igual: **cada
 clase nueva en una pantalla es un estilo por escribir**, y solo una captura lo
 confirma.
+
+## L-017 · Un valor por defecto calculado al dibujar envejece con la pantalla
+
+La toma nueva trae puesta la hora de ahora. Pero "ahora" se calculaba al
+dibujar, y una app instalada puede quedar horas en segundo plano con la
+pantalla dibujada: abrirla a las 9, volver a las 14 y tocar el medicamento
+anotaba la toma a las 9. Es la misma familia que L-013. Se arregló de los dos
+lados: al volver a verse, la app redibuja; y si la hora no se tocó, la toma
+lleva la hora del momento del toque.
+
+La regla: **un valor por defecto que depende del reloj se toma en el momento
+de usarlo, no en el de mostrarlo**.
+
+## L-018 · Una regla de orden que "anda" por casualidad
+
+La ronda de mutaciones de T-006 mostró que borrar la regla "las tomas sin hora
+van al final" no rompía nada. La razón: en JavaScript, `null < "15:00"` y
+`null > "15:00"` dan los dos `false`, y la comparación caía justo del lado
+correcto. Funcionaba por un accidente del lenguaje que nadie elegiría a
+propósito. Se reescribió con una clave de orden explícita, y ahora cada
+mutación la rompe. Una mutación que sobrevive no siempre señala código de
+más: a veces señala código que acierta sin saber por qué.

@@ -390,6 +390,51 @@ legend { font-weight: 600; padding: 0; margin-bottom: 0.5rem; }
   border-top: 1px solid var(--borde);
   font-variant-numeric: tabular-nums;
 }
+
+/* ── Medicación de rescate (CU-02) ────────────────────────────────────────── */
+
+.tomas { list-style: none; padding: 0; margin: 0 0 0.5rem; }
+
+.tomas li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.375rem 0;
+  border-bottom: 1px solid var(--borde);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.chico { min-height: 2.25rem; padding: 0.25rem 0.75rem; font-size: 0.875rem; }
+
+.nueva-toma { margin-top: 0.75rem; }
+
+.nueva-toma .campos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.nueva-toma .campos label { display: inline-flex; align-items: center; gap: 0.5rem; }
+
+input[type="number"] {
+  width: 4.5rem;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: var(--texto);
+  font-variant-numeric: tabular-nums;
+}
+
+.nueva-toma .fichas { margin-bottom: 0.75rem; }
+
+/* Un botón que anota algo, no uno que se marca y desmarca: el "+" lo dice. */
+.ficha-accion::before { content: "+ "; color: var(--acento); font-weight: 700; }
 </style>
 </head>
 <body>
@@ -403,7 +448,7 @@ legend { font-weight: 600; padding: 0; margin-bottom: 0.5rem; }
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.7.0";
+globalThis.__MIGRANAS_VERSION__ = "0.8.0";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.
@@ -468,6 +513,14 @@ function diaDeLaSemana(iso) {
 function formatearFechaLarga(iso) {
   const { anio, mes, dia } = partesDeFecha(iso);
   return `${DIAS[diaDeLaSemana(iso)]} ${dia} de ${MESES[mes - 1]} de ${anio}`;
+}
+
+/**
+ * La hora `HH:MM` de un instante, en la hora del dispositivo. Es la hora que
+ * trae puesta una toma nueva (CU-02).
+ */
+function horaLocal(instante) {
+  return `${String(instante.getHours()).padStart(2, '0')}:${String(instante.getMinutes()).padStart(2, '0')}`;
 }
 
 /**
@@ -992,6 +1045,13 @@ function agregarToma(estado, { fecha, hora = null, medicamento, cantidad = 1 }) 
   }, { id });
 }
 
+/** Quita una toma por su id. El medicamento queda en el catálogo. */
+function borrarToma(estado, id) {
+  const toma = estado.tomas.find((t) => t.id === id);
+  if (!toma) return fallo([`No hay ninguna toma con el id ${id}.`]);
+  return exito({ ...estado, tomas: estado.tomas.filter((t) => t !== toma) }, { toma });
+}
+
 // ── Tratamientos ─────────────────────────────────────────────────────────────
 
 /** Revisa un tratamiento: un medicamento crónico en una dosis, durante un período. */
@@ -1402,6 +1462,64 @@ function diasSinAnotar(estado, hoy) {
     if (!(fecha in estado.dias)) faltan.push(fecha);
   }
   return faltan;
+}
+
+// ── Tomas de rescate (CU-02) ─────────────────────────────────────────────────
+
+/**
+ * Anota una toma con lo que vino del formulario, que llega como texto: la hora
+ * vacía es **sin hora** (RN-10), y la cantidad tiene que ser un entero.
+ *
+ * El medicamento puede ser uno del catálogo o uno escrito: si es nuevo, entra
+ * al catálogo y queda como botón (lo hace el modelo).
+ */
+function anotarToma(estado, fecha, { hora, cantidad, medicamento }) {
+  const unidades = Number(cantidad);
+  // `Number('')` es 0: un campo vacío cae acá por ser menor que 1.
+  if (!Number.isInteger(unidades) || unidades < 1) {
+    return rechazo([`La cantidad tiene que ser un número entero, de 1 en adelante, y es "${cantidad}".`]);
+  }
+  if (typeof medicamento !== 'string' || normalizar(medicamento) === '') {
+    return rechazo(['Escribí el medicamento, o tocá uno de la lista.']);
+  }
+  const resultado = agregarToma(estado, { fecha, hora: hora || null, medicamento, cantidad: unidades });
+  if (!resultado.ok) return resultado;
+  return { ok: true, estado: resultado.estado, aviso: null };
+}
+
+/**
+ * Quita una toma, diciendo cuál: quitar algo sin decir qué se quitó deja la
+ * duda de si fue la correcta.
+ */
+function quitarToma(estado, id) {
+  const resultado = borrarToma(estado, id);
+  if (!resultado.ok) return resultado;
+  return { ok: true, estado: resultado.estado, aviso: `Se quitó la toma: ${describirToma(resultado.toma)}.` };
+}
+
+/** "09:30 · Remedio A × 2", o "sin hora · Remedio A". */
+function describirToma(toma) {
+  return `${toma.hora ?? 'sin hora'} · ${toma.medicamento}${toma.cantidad > 1 ? ` × ${toma.cantidad}` : ''}`;
+}
+
+/**
+ * Las tomas de un día, por hora. Las que no tienen hora van **al final**: no
+ * se sabe cuándo fueron, y ponerlas primero diría que fueron a la medianoche
+ * (RN-10). Entre iguales, en el orden en que se anotaron: `sort` es estable,
+ * y las tomas están guardadas en ese orden.
+ */
+function tomasDelDia(estado, fecha) {
+  // "~" va después de cualquier "HH:MM" al comparar texto. Es solo para
+  // ordenar: la toma sigue sin hora.
+  const clave = (t) => t.hora ?? '~';
+  return estado.tomas
+    .filter((t) => t.fecha === fecha)
+    .sort((a, b) => (clave(a) < clave(b) ? -1 : clave(a) > clave(b) ? 1 : 0));
+}
+
+/** Los medicamentos de rescate del catálogo, para los botones. */
+function medicamentosDeRescate(estado) {
+  return estado.medicamentos.filter((m) => m.tipo === 'rescate').map((m) => m.nombre);
 }
 
 // ── src/core/respaldo.js ────────────────────────────────────────
@@ -2084,11 +2202,13 @@ function nombreDeLaCopia(clave) {
  * @param {object} datos.estado    el estado actual
  * @param {object} datos.lectura   lo que devolvió `leerEstado` al abrir
  * @param {boolean} datos.guarda   si este navegador puede guardar algo
+ * @param {string} datos.ahora     la hora de ahora, HH:MM: la que trae una toma nueva de hoy
+ * @param {object|null} datos.borrador  `{ hora, cantidad }` escritos y todavía sin anotar
  * @param {object} datos.respaldo  `{ ultimoRespaldo, persistencia, carga, copias }`, ver `datos.js`
  * @param {object|null} datos.mensaje  `{ tipo: 'error' | 'aviso', texto, lugar: 'dia' | 'detalle' }`;
  *   va en la tarjeta donde se tocó, para que se lea donde se está mirando
  */
-function dibujarInicio({ version, hoy, fecha, estado, lectura, guarda, respaldo, mensaje = null }) {
+function dibujarInicio({ version, hoy, ahora, fecha, estado, lectura, guarda, respaldo, borrador = null, mensaje = null }) {
   // Si la lectura dijo que no se puede guardar sin pisar algo, no se deja
   // tocar nada: anotar algo que no se va a poder guardar es peor que no poder.
   const editable = lectura.puedeGuardar;
@@ -2101,6 +2221,7 @@ function dibujarInicio({ version, hoy, fecha, estado, lectura, guarda, respaldo,
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
     ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}
     ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, mensaje: mensajePara('detalle', mensaje) }) : ''}
+    ${tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje: mensajePara('tomas', mensaje) })}
     ${tarjetaDeHuecos({ hoy, fecha, estado })}
     ${dibujarDatos({ hoy, ...respaldo, editable, mensaje: mensajePara('respaldo', mensaje) })}`;
 }
@@ -2215,6 +2336,63 @@ function duracion(dia) {
 }
 
 /**
+ * La medicación de rescate del día (CU-02): lo que ya se tomó, y cómo anotar
+ * una toma más. **Un toque en el medicamento la anota**, con la hora y la
+ * cantidad que estén puestas arriba.
+ *
+ * No depende del nivel: una toma no dice cuánto dolió, y se puede anotar en un
+ * día todavía sin anotar.
+ *
+ * La hora viene puesta en la de ahora **solo si el día es hoy**. Para un día
+ * pasado, la hora de ahora sería inventada (RN-10): queda vacía, y una toma
+ * sin hora es "sin hora".
+ *
+ * Lo que el usuario ya escribió en la hora o la cantidad (`borrador`) se
+ * respeta al redibujar: si una toma falla y la hora vuelve sola a la de ahora,
+ * el segundo intento se anota a una hora que nadie eligió.
+ */
+function tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje }) {
+  const apagado = editable ? '' : ' disabled';
+  const tomas = tomasDelDia(estado, fecha);
+  const lista = tomas.length === 0 ? '<p class="suave">Ninguna toma anotada este día.</p>' : `
+      <ul class="tomas">${tomas.map((t) => `
+        <li><span>${escapar(describirToma(t))}</span>
+          <button type="button" class="secundario chico" data-accion="quitar-toma" data-id="${t.id}"
+            aria-label="Quitar la toma ${escapar(describirToma(t))}"${apagado}>Quitar</button></li>`).join('')}
+      </ul>`;
+  const consumos = tomas.reduce((suma, t) => suma + t.cantidad, 0);
+  const resumen = tomas.length === 0 ? ''
+    : `<p class="suave">${consumos === 1 ? '1 consumo' : `${consumos} consumos`} este día.</p>`;
+
+  const botones = medicamentosDeRescate(estado).map((nombre) => `
+          <button type="submit" class="ficha ficha-accion" name="medicamento" value="${escapar(nombre)}"${apagado}>${escapar(nombre)}</button>`).join('');
+
+  return `
+    <section class="tarjeta" id="tomas">
+      <h2>Medicación de rescate</h2>
+      ${dibujarMensaje(mensaje)}
+      ${lista}
+      ${resumen}
+      <fieldset class="nueva-toma">
+        <legend>Anotar una toma</legend>
+        <div class="campos">
+          <label>Hora <input type="time" data-toma="hora" value="${escapar(borrador?.hora ?? (fecha === hoy ? ahora : ''))}"${apagado}></label>
+          <label>Cantidad <input type="number" data-toma="cantidad" value="${escapar(borrador?.cantidad ?? '1')}" min="1" step="1" inputmode="numeric"${apagado}></label>
+        </div>
+        ${fecha === hoy ? '' : '<p class="suave">Si no te acordás la hora, dejala vacía: queda "sin hora".</p>'}
+        ${botones ? `<p class="suave">Tocá el medicamento para anotar la toma.</p>
+        <form class="fichas" data-formulario="toma">${botones}
+        </form>` : ''}
+        <form class="agregar" data-formulario="toma-nueva">
+          <input type="text" name="medicamento" placeholder="${botones ? 'Otro medicamento' : 'Nombre del medicamento'}"
+            aria-label="${botones ? 'Otro medicamento' : 'Nombre del medicamento'}" autocomplete="off" enterkeyhint="done"${apagado}>
+          <button type="submit"${apagado}>Anotar</button>
+        </form>
+      </fieldset>
+    </section>`;
+}
+
+/**
  * Los días que faltan anotar, para saltar a cualquiera. **Sin regañar**
  * (CU-01): el día que peor duele es el día que no se anota.
  */
@@ -2284,7 +2462,9 @@ function arrancar() {
   const guarda = puedeGuardarAlgo(almacen);
 
   let hoy = fechaLocalISO(new Date());
-  const vista = { estado: lectura.estado, fecha: hoy, mensaje: null };
+  // `borrador`: la hora y la cantidad de una toma, escritas y todavía sin
+  // anotar. Se olvidan al anotarla o al cambiar de día.
+  const vista = { estado: lectura.estado, fecha: hoy, mensaje: null, borrador: null };
   // Lo de la sección del respaldo. `carga` es un respaldo elegido y todavía
   // no confirmado: mientras tanto, nada cambió.
   const respaldo = { ultimoRespaldo: leerUltimoRespaldo(almacen), persistencia: null, carga: null };
@@ -2295,7 +2475,7 @@ function arrancar() {
     // principio en cada toque.
     const foco = claveDelFoco(document.activeElement);
     raiz.innerHTML = dibujarInicio({
-      version: globalThis.__MIGRANAS_VERSION__, hoy, lectura, guarda, ...vista,
+      version: globalThis.__MIGRANAS_VERSION__, hoy, ahora: horaLocal(new Date()), lectura, guarda, ...vista,
       respaldo: { ...respaldo, copias: clavesDeRescate(almacen) },
     });
     if (foco) raiz.querySelector(foco)?.focus();
@@ -2328,6 +2508,7 @@ function arrancar() {
     if (!esFecha(fecha) || fecha > hoy) return;
     vista.fecha = fecha;
     vista.mensaje = null;
+    vista.borrador = null;
     dibujar();
   }
 
@@ -2338,6 +2519,7 @@ function arrancar() {
     if (accion === 'nivel') aplicar(elegirNivel(vista.estado, vista.fecha, Number(boton.dataset.nivel)), 'dia');
     if (accion === 'sintoma') aplicar(alternarSintoma(vista.estado, vista.fecha, boton.dataset.sintoma), 'detalle');
     if (accion === 'ir-a-fecha') irA(boton.dataset.fecha);
+    if (accion === 'quitar-toma') aplicar(quitarToma(vista.estado, Number(boton.dataset.id)), 'tomas');
     if (accion === 'bajar-respaldo') bajarRespaldo();
     if (accion === 'bajar-copia') bajarCopia(boton.dataset.clave);
     if (accion === 'confirmar-carga') confirmarCarga();
@@ -2421,9 +2603,44 @@ function arrancar() {
   });
 
   raiz.addEventListener('submit', (evento) => {
-    if (!evento.target.matches('[data-formulario="sintoma"]')) return;
+    const formulario = evento.target.dataset.formulario;
+    if (!formulario) return;
     evento.preventDefault();
-    aplicar(escribirSintoma(vista.estado, vista.fecha, evento.target.elements.sintoma.value), 'detalle');
+    if (formulario === 'sintoma') {
+      aplicar(escribirSintoma(vista.estado, vista.fecha, evento.target.elements.sintoma.value), 'detalle');
+    }
+    // Una toma: el medicamento sale del botón tocado (`submitter`) o del campo
+    // escrito; la hora y la cantidad, de los campos de arriba, que están fuera
+    // de los formularios para que Enter en ellos no anote nada.
+    if (formulario === 'toma' || formulario === 'toma-nueva') {
+      const medicamento = formulario === 'toma' ? evento.submitter?.value : evento.target.elements.medicamento.value;
+      // Si la hora no se tocó y el día es hoy, va la hora del toque, no la que
+      // quedó escrita al dibujar: la app pudo haber estado horas en segundo
+      // plano (L-013).
+      const { hora, cantidad } = leerBorrador();
+      const tocada = vista.borrador?.hora !== undefined;
+      const resultado = anotarToma(vista.estado, vista.fecha, {
+        hora: !tocada && vista.fecha === hoy ? horaLocal(new Date()) : hora, cantidad, medicamento,
+      });
+      if (resultado.ok) vista.borrador = null;
+      aplicar(resultado, 'tomas');
+    }
+  });
+
+  function leerBorrador() {
+    return {
+      hora: raiz.querySelector('[data-toma="hora"]').value,
+      cantidad: raiz.querySelector('[data-toma="cantidad"]').value,
+    };
+  }
+
+  // Lo que se escribe en la hora o la cantidad se recuerda al momento, para
+  // que un redibujo (marcar un síntoma, un error) no lo borre.
+  raiz.addEventListener('input', (evento) => {
+    // Solo el campo tocado: si se cambió la cantidad, la hora sigue siendo
+    // "la de ahora", no la que estaba escrita.
+    const campo = evento.target.dataset.toma;
+    if (campo) vista.borrador = { ...vista.borrador, [campo]: evento.target.value };
   });
 
   // Instalada en el teléfono, la app no se cierra: queda en segundo plano y
@@ -2432,10 +2649,14 @@ function arrancar() {
   // de hoy en la fecha de ayer.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
+    // Se redibuja siempre: aunque siga siendo el mismo día, la hora que trae
+    // puesta una toma nueva tiene que ser la de ahora.
     const nuevoHoy = fechaLocalISO(new Date());
-    if (nuevoHoy === hoy) return;
-    if (vista.fecha === hoy) vista.fecha = nuevoHoy;
-    hoy = nuevoHoy;
+    if (nuevoHoy !== hoy) {
+      if (vista.fecha === hoy) vista.fecha = nuevoHoy;
+      hoy = nuevoHoy;
+      vista.borrador = null;
+    }
     dibujar();
   });
 
@@ -2472,7 +2693,7 @@ function descargar(nombre, contenido) {
 function claveDelFoco(elemento) {
   const datos = elemento?.dataset;
   if (!datos) return null;
-  for (const [clave, atributo] of [['flecha', 'data-flecha'], ['accion', 'data-accion'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha']]) {
+  for (const [clave, atributo] of [['flecha', 'data-flecha'], ['toma', 'data-toma'], ['accion', 'data-accion'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha']]) {
     if (datos[clave] !== undefined) return `[${atributo}="${CSS.escape(datos[clave])}"]`;
   }
   return null;

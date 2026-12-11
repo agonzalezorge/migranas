@@ -17,7 +17,7 @@ src/
     html.js        escapar texto para las pantallas
     modelo.js      qué se guarda, con qué forma, y las operaciones sobre eso
     lectura.js     revisar un estado guardado registro por registro (D-017)
-    anotar.js      qué cambia con cada toque del formulario del día (D-018)
+    anotar.js      qué cambia con cada toque del formulario del día y de las tomas (D-018, D-020)
     respaldo.js    armar y leer el archivo del respaldo, y la previa (D-019)
   datos/           lo que toca el navegador sin dibujar
     instalacion.js trabajador de servicio, manifiesto, almacenamiento permanente
