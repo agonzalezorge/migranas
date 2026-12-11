@@ -114,6 +114,201 @@ body {
   /* Un detalle largo con fechas y textos no puede ensanchar la página (L-007). */
   overflow-wrap: anywhere;
 }
+
+/* ── El formulario del día (CU-01) ─────────────────────────────────────────── */
+
+/* La rampa del dolor, medida en PRODUCTO §8. No cambia con el modo oscuro: es
+   el dato, y un 3 tiene que ser el mismo 3 de día y de noche. Hasta el 2, tinta
+   oscura; del 3 en adelante, blanca (contraste mínimo 4,92:1). */
+:root {
+  --nivel-0: #cce3fd;
+  --nivel-1: #9dc8f7;
+  --nivel-2: #6aabf1;
+  --nivel-3: #2370cd;
+  --nivel-4: #1757ac;
+  --nivel-5: #0e3d7e;
+  --tinta-clara: #ffffff;
+  --tinta-oscura: #0b1a2e;
+}
+
+.fechas {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.fecha-actual {
+  flex: 1;
+  min-width: 0; /* sin esto, una fecha larga ensancha la fila (L-007) */
+  text-align: center;
+}
+
+.fecha-actual h2 { margin: 0; font-size: 1.0625rem; }
+.cuando { margin: 0; font-size: 0.8125rem; color: var(--texto-suave); text-transform: uppercase; letter-spacing: 0.04em; }
+
+.flecha {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  border: 1px solid var(--borde);
+  background: var(--superficie);
+  color: var(--texto);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.flecha:disabled { opacity: 0.35; cursor: default; }
+
+.estado-del-dia { font-weight: 600; text-align: center; }
+
+/* Seis botones grandes para el pulgar: tres por fila en un teléfono, seis en
+   una pantalla ancha. Cada uno lleva su número, siempre (PRODUCTO §8, regla 3). */
+.niveles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.625rem;
+  margin: 0.75rem 0;
+}
+
+@media (min-width: 34rem) {
+  .niveles { grid-template-columns: repeat(6, 1fr); }
+}
+
+.nivel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 4.5rem;
+  border: 0;
+  border-radius: var(--radio);
+  font: inherit;
+  cursor: pointer;
+  /* Sin esto, Chrome en Android espera un instante por si es un doble toque. */
+  touch-action: manipulation;
+}
+
+.nivel .numero { font-size: 1.75rem; font-weight: 700; line-height: 1; }
+.nivel .rotulo { font-size: 0.75rem; margin-top: 0.25rem; }
+
+.nivel-0 { background: var(--nivel-0); color: var(--tinta-oscura); }
+.nivel-1 { background: var(--nivel-1); color: var(--tinta-oscura); }
+.nivel-2 { background: var(--nivel-2); color: var(--tinta-oscura); }
+.nivel-3 { background: var(--nivel-3); color: var(--tinta-clara); }
+.nivel-4 { background: var(--nivel-4); color: var(--tinta-clara); }
+.nivel-5 { background: var(--nivel-5); color: var(--tinta-clara); }
+
+/* El elegido: un anillo del color del texto, separado del botón. No un cambio
+   de color, que confundiría el elegido con otro nivel de la rampa. */
+.nivel[aria-pressed="true"] {
+  outline: 3px solid var(--texto);
+  outline-offset: 3px;
+}
+
+.nivel[aria-pressed="true"] .numero::after { content: " ✓"; font-size: 1.125rem; }
+
+.nivel:disabled { opacity: 0.5; cursor: default; }
+
+.mensaje {
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--borde);
+  background: var(--fondo);
+}
+
+.mensaje-error { border-left: 4px solid var(--acento); font-weight: 600; }
+
+.otra-fecha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  font-size: 0.9375rem;
+  color: var(--texto-suave);
+}
+
+input, button { font: inherit; }
+
+input[type="date"], input[type="time"], input[type="text"] {
+  min-height: 2.75rem;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: var(--texto);
+  max-width: 100%;
+}
+
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 1rem;
+  min-width: 0; /* un fieldset no se achica por defecto: ensancharía la página (L-007) */
+}
+
+fieldset:last-child { margin-bottom: 0; }
+
+legend { font-weight: 600; padding: 0; margin-bottom: 0.5rem; }
+
+.horas label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 1rem 0.5rem 0;
+}
+
+.horas input:disabled { opacity: 0.5; }
+
+.fichas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.ficha {
+  min-height: 2.75rem;
+  padding: 0.375rem 0.875rem;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  background: var(--superficie);
+  color: var(--texto);
+  cursor: pointer;
+  touch-action: manipulation;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.ficha[aria-pressed="true"], .ficha[aria-current="date"] {
+  background: var(--acento);
+  border-color: var(--acento);
+  color: var(--superficie);
+}
+
+.ficha[aria-pressed="true"]::before { content: "✓ "; }
+
+.agregar {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.agregar input { flex: 1; min-width: 0; }
+
+.agregar button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--acento);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: var(--acento);
+  font-weight: 600;
+  cursor: pointer;
+}
 </style>
 </head>
 <body>
@@ -127,7 +322,7 @@ body {
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.5.0";
+globalThis.__MIGRANAS_VERSION__ = "0.6.0";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.
@@ -192,6 +387,28 @@ function diaDeLaSemana(iso) {
 function formatearFechaLarga(iso) {
   const { anio, mes, dia } = partesDeFecha(iso);
   return `${DIAS[diaDeLaSemana(iso)]} ${dia} de ${MESES[mes - 1]} de ${anio}`;
+}
+
+/**
+ * La fecha en corto, para un botón: "mié 9/12". El año no va: en una lista de
+ * días que faltan anotar, son días cercanos.
+ */
+function formatearFechaCorta(iso) {
+  const { mes, dia } = partesDeFecha(iso);
+  return `${DIAS[diaDeLaSemana(iso)].slice(0, 3)} ${dia}/${mes}`;
+}
+
+/**
+ * Cuántos días hay de `desde` a `hasta`: positivo si `hasta` es después.
+ * Las dos son fechas de calendario, así que se cuentan en UTC, donde todos los
+ * días duran lo mismo (un cambio de hora no hace que un día "dure" 23 horas).
+ */
+function diasEntre(desde, hasta) {
+  const a = partesDeFecha(desde);
+  const b = partesDeFecha(hasta);
+  // En UTC todos los días duran exactamente 86.400.000 ms: la división da un
+  // entero justo, sin redondear.
+  return (Date.UTC(b.anio, b.mes - 1, b.dia) - Date.UTC(a.anio, a.mes - 1, a.dia)) / 86_400_000;
 }
 
 /**
@@ -968,6 +1185,144 @@ function enElCatalogo(estado, nombre, tipo) {
   return { nombre: existente.nombre };
 }
 
+// ── src/core/anotar.js ──────────────────────────────────────────
+// Lo que pasa cuando el usuario toca algo en el formulario del día (CU-01).
+//
+// Cada función recibe el estado y lo que se tocó, y devuelve
+// `{ ok, estado, aviso }` o `{ ok: false, errores }`, igual que el modelo. La
+// pantalla solo dibuja y escucha toques; todo lo que decide qué cambia vive
+// acá, sin navegador, para poder probarlo con `node --test`.
+//
+// `aviso` es un texto para mostrar cuando el toque cambió **algo más** que lo
+// que se tocó —por ejemplo, borrar las horas al marcar "sin dolor"—: un cambio
+// que el usuario no pidió tiene que decirse.
+
+
+
+
+const rechazo = (errores) => ({ ok: false, errores });
+
+/**
+ * Reemplaza el día entero por `dia`. `anotarDia` mezcla con lo que había, y
+ * así no se puede sacar un campo como `nivelOriginal`; acá el día se arma
+ * completo y se anota sobre un estado sin él.
+ */
+function reemplazarDia(estado, fecha, dia) {
+  const dias = { ...estado.dias };
+  delete dias[fecha];
+  return anotarDia({ ...estado, dias }, fecha, dia);
+}
+
+/**
+ * El toque principal: elegir el nivel. Anota el día si no estaba, o lo corrige.
+ *
+ * - **Sin dolor saca las horas**: un día sin dolor no las lleva (D-016), y el
+ *   modelo lo rechazaría. Se avisa, porque se borró algo que no se tocó.
+ * - **Corregir un día importado de la escala vieja** saca el nivel original:
+ *   ya no es la conversión de aquel número, es lo que el usuario dice ahora.
+ */
+function elegirNivel(estado, fecha, nivel) {
+  const anterior = estado.dias[fecha];
+  if (anterior?.nivel === nivel) return { ok: true, estado, aviso: null };
+
+  const dia = { ...anterior, nivel };
+  const avisos = [];
+  if (nivel === SIN_DOLOR && 'horaInicio' in dia) {
+    avisos.push(`Un día sin dolor no lleva horas: se sacaron (${rango(dia)}).`);
+    delete dia.horaInicio;
+    delete dia.horaFin;
+  }
+  if ('nivelOriginal' in dia) {
+    avisos.push(`El nivel venía de la escala vieja (${dia.nivelOriginal} de 10); ahora queda el que elegiste.`);
+    delete dia.nivelOriginal;
+  }
+
+  const resultado = reemplazarDia(estado, fecha, dia);
+  if (!resultado.ok) return resultado;
+  return { ok: true, estado: resultado.estado, aviso: avisos.length > 0 ? avisos.join(' ') : null };
+}
+
+function rango(dia) {
+  return dia.horaFin ? `de ${dia.horaInicio} a ${dia.horaFin}` : `desde las ${dia.horaInicio}`;
+}
+
+/**
+ * Fija o borra una de las dos horas. `valor` vacío la borra.
+ *
+ * Borrar el inicio borra también el fin, con aviso: un fin sin inicio no se
+ * puede guardar (D-016), y dejarlo trabado obligaría a borrar en un orden.
+ */
+function fijarHora(estado, fecha, campo, valor) {
+  if (campo !== 'horaInicio' && campo !== 'horaFin') return rechazo([`"${campo}" no es una hora del día.`]);
+  const dia = estado.dias[fecha];
+  if (!dia) return rechazo(['Primero elegí el nivel de dolor.']);
+
+  if (campo === 'horaInicio' && !valor && dia.horaFin) {
+    const resultado = anotarDia(estado, fecha, { horaInicio: null, horaFin: null });
+    if (!resultado.ok) return resultado;
+    return { ok: true, estado: resultado.estado, aviso: `Sin hora de inicio no hay hora de fin: se sacó también la de fin (${dia.horaFin}).` };
+  }
+
+  const resultado = anotarDia(estado, fecha, { [campo]: valor });
+  if (!resultado.ok) return resultado;
+  return { ok: true, estado: resultado.estado, aviso: null };
+}
+
+/** Marca o desmarca un síntoma del catálogo en el día. */
+function alternarSintoma(estado, fecha, sintoma) {
+  const dia = estado.dias[fecha];
+  if (!dia) return rechazo(['Primero elegí el nivel de dolor.']);
+  const marcados = dia.sintomas ?? [];
+  const estaba = marcados.some((s) => normalizar(s) === normalizar(sintoma));
+  const sintomas = estaba ? marcados.filter((s) => normalizar(s) !== normalizar(sintoma)) : [...marcados, sintoma];
+  const resultado = anotarDia(estado, fecha, { sintomas });
+  if (!resultado.ok) return resultado;
+  return { ok: true, estado: resultado.estado, aviso: null };
+}
+
+/**
+ * Un síntoma escrito a mano: se marca en el día y, si es nuevo, entra al
+ * catálogo y queda como botón para siempre. Si ya existía escrito de otra
+ * forma, se marca el que estaba (RN-03).
+ */
+function escribirSintoma(estado, fecha, texto) {
+  const dia = estado.dias[fecha];
+  if (!dia) return rechazo(['Primero elegí el nivel de dolor.']);
+  if (typeof texto !== 'string' || normalizar(texto) === '') return rechazo(['Escribí el síntoma antes de agregarlo.']);
+
+  const marcados = dia.sintomas ?? [];
+  const yaMarcado = marcados.find((s) => normalizar(s) === normalizar(texto));
+  if (yaMarcado) return { ok: true, estado, aviso: `"${yaMarcado}" ya estaba marcado.` };
+
+  // `anotarDia` ya recorta el texto y usa la forma del catálogo; acá solo se
+  // busca para avisar que se marcó uno que ya estaba escrito de otra forma.
+  const delCatalogo = estado.sintomas.find((s) => normalizar(s) === normalizar(texto));
+  const resultado = anotarDia(estado, fecha, { sintomas: [...marcados, texto] });
+  if (!resultado.ok) return resultado;
+  return {
+    ok: true,
+    estado: resultado.estado,
+    aviso: delCatalogo && delCatalogo !== texto.trim() ? `Ya estaba en la lista como "${delCatalogo}": se marcó ese.` : null,
+  };
+}
+
+/**
+ * Los días sin anotar entre el primer día anotado y ayer, del más reciente al
+ * más viejo. Antes del primer día anotado no hay registro que completar; hoy
+ * no entra porque es el día que ya está en pantalla.
+ *
+ * Sin tope de días (RN-04): si faltan cuarenta, son cuarenta.
+ */
+function diasSinAnotar(estado, hoy) {
+  // Sin días anotados, `primero` es `undefined` y la vuelta no arranca.
+  const [primero] = Object.keys(estado.dias).sort();
+  const faltan = [];
+  for (let fecha = sumarDias(hoy, -1); fecha > primero; fecha = sumarDias(fecha, -1)) {
+    if (!(fecha in estado.dias)) faltan.push(fecha);
+  }
+  return faltan;
+}
+
 // ── src/datos/instalacion.js ────────────────────────────────────
 // Lo que la app le pide al navegador para portarse como una app. Traído de
 // Viajecor.
@@ -1279,22 +1634,38 @@ function puedeGuardarAlgo(almacen) {
 }
 
 // ── src/ui/pantallas/inicio.js ──────────────────────────────────
-// La pantalla de inicio. Por ahora dice qué día es, cuántos días hay anotados
-// y, si al leer lo guardado pasó algo, qué pasó.
+// La pantalla de inicio: el formulario del día (CU-01).
+//
+// **El caso que define la app**: abrir y anotar en un toque, con el pulgar, un
+// día que duele. Por eso lo primero debajo de la fecha son los seis botones del
+// nivel, grandes, y todo lo demás va debajo y es opcional.
+//
+// Anotar un día viejo no es otra pantalla: es este mismo formulario con otra
+// fecha (T-004). Lo que cambia es la fecha de arriba.
 //
 // Es una función que recibe datos y devuelve texto: no toca el navegador, así
-// que se prueba con `node --test`. Dibujar es cosa de `app.js`.
+// que se prueba con `node --test`. Escuchar los toques es cosa de `app.js`.
+
+
+
+
 
 
 /**
  * @param {object} datos
- * @param {string} datos.version     la versión de la app
- * @param {string} datos.hoy         la fecha de hoy, AAAA-MM-DD
- * @param {object} datos.lectura     lo que devolvió `leerEstado`
- * @param {boolean} datos.guarda     si este navegador puede guardar algo
+ * @param {string} datos.version   la versión de la app
+ * @param {string} datos.hoy       la fecha de hoy, AAAA-MM-DD
+ * @param {string} datos.fecha     el día que se está anotando
+ * @param {object} datos.estado    el estado actual
+ * @param {object} datos.lectura   lo que devolvió `leerEstado` al abrir
+ * @param {boolean} datos.guarda   si este navegador puede guardar algo
+ * @param {object|null} datos.mensaje  `{ tipo: 'error' | 'aviso', texto, lugar: 'dia' | 'detalle' }`;
+ *   va en la tarjeta donde se tocó, para que se lea donde se está mirando
  */
-function dibujarInicio({ version, hoy, lectura, guarda }) {
-  const anotados = Object.keys(lectura.estado.dias).length;
+function dibujarInicio({ version, hoy, fecha, estado, lectura, guarda, mensaje = null }) {
+  // Si la lectura dijo que no se puede guardar sin pisar algo, no se deja
+  // tocar nada: anotar algo que no se va a poder guardar es peor que no poder.
+  const editable = lectura.puedeGuardar;
   return `
     <header class="encabezado">
       <h1>Migrañas</h1>
@@ -1302,11 +1673,130 @@ function dibujarInicio({ version, hoy, lectura, guarda }) {
     </header>
     ${guarda ? '' : avisoSinGuardar()}
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
+    ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensaje?.lugar === 'detalle' ? null : mensaje })}
+    ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, mensaje: mensaje?.lugar === 'detalle' ? mensaje : null }) : ''}
+    ${tarjetaDeHuecos({ hoy, fecha, estado })}`;
+}
+
+function tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje }) {
+  const dia = estado.dias[fecha];
+  const esHoy = fecha === hoy;
+  const botones = [];
+  for (let nivel = SIN_DOLOR; nivel <= NIVEL_MAXIMO; nivel += 1) {
+    const elegido = dia?.nivel === nivel;
+    botones.push(`
+        <button type="button" class="nivel nivel-${nivel}" data-accion="nivel" data-nivel="${nivel}"
+          aria-pressed="${elegido}"${editable ? '' : ' disabled'}
+          aria-label="${nivel === SIN_DOLOR ? 'Sin dolor' : `Nivel ${nivel}`}">
+          <span class="numero">${nivel}</span>${nivel === SIN_DOLOR ? '<span class="rotulo">sin dolor</span>' : ''}
+        </button>`);
+  }
+  return `
+    <section class="tarjeta dia">
+      <nav class="fechas" aria-label="Elegir el día">
+        <button type="button" class="flecha" data-accion="ir-a-fecha" data-flecha="anterior" data-fecha="${sumarDias(fecha, -1)}"
+          aria-label="Día anterior">‹</button>
+        <div class="fecha-actual">
+          <p class="cuando">${escapar(cuando(hoy, fecha))}</p>
+          <h2>${escapar(formatearFechaLarga(fecha))}</h2>
+        </div>
+        <button type="button" class="flecha" data-accion="ir-a-fecha" data-flecha="siguiente" data-fecha="${sumarDias(fecha, 1)}"
+          aria-label="Día siguiente"${esHoy ? ' disabled' : ''}>›</button>
+      </nav>
+      <p class="estado-del-dia">${escapar(estadoEnPalabras(dia, guarda))}</p>
+      <div class="niveles" role="group" aria-label="Nivel de dolor">${botones.join('')}
+      </div>
+      <p class="suave">1 es el dolor más leve que vale la pena anotar; 5, el peor.</p>
+      ${dibujarMensaje(mensaje)}
+      <label class="otra-fecha">Ir a otro día
+        <input type="date" data-cambio="fecha" value="${fecha}" max="${hoy}">
+      </label>
+    </section>`;
+}
+
+function dibujarMensaje(mensaje) {
+  if (!mensaje) return '';
+  const rol = mensaje.tipo === 'error' ? 'alert' : 'status';
+  return `<p class="mensaje mensaje-${mensaje.tipo}" role="${rol}">${escapar(mensaje.texto)}</p>`;
+}
+
+/** "Hoy", "Ayer" o "Hace N días": la fecha larga sola obliga a hacer la cuenta. */
+function cuando(hoy, fecha) {
+  const atras = diasEntre(fecha, hoy);
+  if (atras === 0) return 'Hoy';
+  if (atras === 1) return 'Ayer';
+  return `Hace ${atras} días`;
+}
+
+/**
+ * Los tres estados de un día (regla 3), en palabras. "Sin anotar" no es "sin
+ * dolor", y la pantalla lo dice así.
+ */
+function estadoEnPalabras(dia, guarda) {
+  if (!dia) return 'Sin anotar todavía.';
+  const nivel = dia.nivel === SIN_DOLOR ? 'sin dolor' : `nivel ${dia.nivel}`;
+  return `Anotado: ${nivel}.${guarda ? '' : ' (Este navegador no lo va a guardar.)'}`;
+}
+
+/** Horas y síntomas: aparece cuando el día ya tiene nivel, porque sin nivel no hay día. */
+function tarjetaDeDetalle({ fecha, estado, editable, mensaje }) {
+  const dia = estado.dias[fecha];
+  const apagado = editable ? '' : ' disabled';
+  const horas = dia.nivel === SIN_DOLOR ? '' : `
+      <fieldset class="horas">
+        <legend>Horas del dolor</legend>
+        <label>Empezó <input type="time" data-cambio="horaInicio" value="${escapar(dia.horaInicio ?? '')}"${apagado}></label>
+        <label>Terminó <input type="time" data-cambio="horaFin" value="${escapar(dia.horaFin ?? '')}"${dia.horaInicio ? apagado : ' disabled'}></label>
+        ${duracion(dia)}
+      </fieldset>`;
+
+  const marcados = new Set((dia.sintomas ?? []).map(normalizar));
+  const sintomas = estado.sintomas.map((s) => `
+        <button type="button" class="ficha" data-accion="sintoma" data-sintoma="${escapar(s)}"
+          aria-pressed="${marcados.has(normalizar(s))}"${apagado}>${escapar(s)}</button>`).join('');
+
+  return `
+    <section class="tarjeta detalle">
+      <h2>Si querés, más detalle</h2>
+      ${dibujarMensaje(mensaje)}
+      ${horas}
+      <fieldset class="sintomas">
+        <legend>Síntomas</legend>
+        ${sintomas ? `<div class="fichas">${sintomas}</div>` : '<p class="suave">Todavía no hay ninguno en la lista. El que escribas queda como botón.</p>'}
+        <form class="agregar" data-formulario="sintoma">
+          <input type="text" name="sintoma" placeholder="Otro síntoma" aria-label="Otro síntoma"
+            autocomplete="off" enterkeyhint="done"${apagado}>
+          <button type="submit"${apagado}>Agregar</button>
+        </form>
+      </fieldset>
+    </section>`;
+}
+
+function duracion(dia) {
+  const minutos = duracionEnMinutos(dia);
+  if (minutos === null) return dia.horaInicio ? '<p class="suave">Sin hora de fin: todavía duele, o no te acordás.</p>' : '';
+  const h = Math.floor(minutos / 60);
+  const m = minutos % 60;
+  const texto = [h > 0 ? `${h} h` : '', m > 0 ? `${m} min` : ''].filter(Boolean).join(' ');
+  const cruza = dia.horaFin < dia.horaInicio ? ', pasando la medianoche' : '';
+  return `<p class="suave">Duró ${texto}${cruza}.</p>`;
+}
+
+/**
+ * Los días que faltan anotar, para saltar a cualquiera. **Sin regañar**
+ * (CU-01): el día que peor duele es el día que no se anota.
+ */
+function tarjetaDeHuecos({ hoy, fecha, estado }) {
+  const faltan = diasSinAnotar(estado, hoy);
+  if (faltan.length === 0) return '';
+  const botones = faltan.map((f) => `
+        <button type="button" class="ficha" data-accion="ir-a-fecha" data-fecha="${f}"
+          aria-current="${f === fecha ? 'date' : 'false'}">${escapar(formatearFechaCorta(f))}</button>`).join('');
+  return `
     <section class="tarjeta">
-      <h2>Hoy es ${escapar(formatearFechaLarga(hoy))}</h2>
-      <p>${anotados === 0 ? 'Todavía no hay ningún día anotado.'
-        : `${anotados} ${anotados === 1 ? 'día anotado' : 'días anotados'}.`}</p>
-      <p class="suave">Anotar el dolor del día llega en la próxima versión.</p>
+      <h2>${faltan.length === 1 ? 'Un día sin anotar' : `${faltan.length} días sin anotar`}</h2>
+      <p class="suave">Si te acordás, tocá uno para anotarlo. Si no, quedan en blanco: un día en blanco no cuenta como sin dolor.</p>
+      <div class="fichas">${botones}</div>
     </section>`;
 }
 
@@ -1342,30 +1832,118 @@ function avisoDeLectura(lectura) {
 
 // ── src/ui/app.js ───────────────────────────────────────────────
 // La app: lo único que junta las piezas con el navegador. Lee lo guardado,
-// dibuja la pantalla y pide las comodidades de la versión publicada.
+// dibuja la pantalla, escucha los toques y guarda.
 //
-// Todo lo que se puede probar sin navegador vive en otro lado —`core/`,
-// `datos/` con su almacén de prueba, `ui/pantallas/` que devuelven texto—, y
-// por eso este archivo es corto: lo que queda acá solo se puede ver en el
-// recorrido por el navegador.
+// Todo lo que se puede probar sin navegador vive en otro lado —`core/anotar.js`
+// decide qué cambia con cada toque, `datos/almacenamiento.js` guarda,
+// `ui/pantallas/` devuelve texto—, y por eso este archivo es corto: lo que
+// queda acá solo se puede ver en el recorrido por el navegador.
+
 
 
 
 
 function arrancar() {
+  const raiz = document.getElementById('app');
   const almacen = almacenDelNavegador();
   const lectura = leerEstado(almacen);
+  const guarda = puedeGuardarAlgo(almacen);
 
-  document.getElementById('app').innerHTML = dibujarInicio({
-    version: globalThis.__MIGRANAS_VERSION__,
-    hoy: fechaLocalISO(new Date()),
-    lectura,
-    guarda: puedeGuardarAlgo(almacen),
+  let hoy = fechaLocalISO(new Date());
+  const vista = { estado: lectura.estado, fecha: hoy, mensaje: null };
+
+  function dibujar() {
+    // Redibujar reemplaza los botones: se recuerda cuál tenía el foco para
+    // devolvérselo, y que el teclado o un lector de pantalla no vuelvan al
+    // principio en cada toque.
+    const foco = claveDelFoco(document.activeElement);
+    raiz.innerHTML = dibujarInicio({
+      version: globalThis.__MIGRANAS_VERSION__, hoy, lectura, guarda, ...vista,
+    });
+    if (foco) raiz.querySelector(foco)?.focus();
+  }
+
+  /**
+   * Aplica el resultado de un toque. **Primero se guarda, después se muestra**:
+   * si guardar falla, la pantalla sigue mostrando lo que sí está guardado, y
+   * dice por qué. Mostrar un día como anotado cuando no se guardó es la peor
+   * mentira que esta app puede decir.
+   */
+  function aplicar(resultado, lugar) {
+    if (!resultado.ok) {
+      vista.mensaje = { tipo: 'error', texto: resultado.errores.join(' '), lugar };
+      return dibujar();
+    }
+    if (guarda && resultado.estado !== vista.estado) {
+      const guardado = guardarEstado(almacen, resultado.estado);
+      if (!guardado.ok) {
+        vista.mensaje = { tipo: 'error', texto: guardado.error, lugar };
+        return dibujar();
+      }
+    }
+    vista.estado = resultado.estado;
+    vista.mensaje = resultado.aviso ? { tipo: 'aviso', texto: resultado.aviso, lugar } : null;
+    dibujar();
+  }
+
+  function irA(fecha) {
+    if (!esFecha(fecha) || fecha > hoy) return;
+    vista.fecha = fecha;
+    vista.mensaje = null;
+    dibujar();
+  }
+
+  raiz.addEventListener('click', (evento) => {
+    const boton = evento.target.closest('[data-accion]');
+    if (!boton || boton.disabled) return;
+    const { accion } = boton.dataset;
+    if (accion === 'nivel') aplicar(elegirNivel(vista.estado, vista.fecha, Number(boton.dataset.nivel)), 'dia');
+    if (accion === 'sintoma') aplicar(alternarSintoma(vista.estado, vista.fecha, boton.dataset.sintoma), 'detalle');
+    if (accion === 'ir-a-fecha') irA(boton.dataset.fecha);
   });
+
+  raiz.addEventListener('change', (evento) => {
+    const campo = evento.target.dataset.cambio;
+    if (campo === 'fecha') irA(evento.target.value);
+    if (campo === 'horaInicio' || campo === 'horaFin') {
+      aplicar(fijarHora(vista.estado, vista.fecha, campo, evento.target.value), 'detalle');
+    }
+  });
+
+  raiz.addEventListener('submit', (evento) => {
+    if (!evento.target.matches('[data-formulario="sintoma"]')) return;
+    evento.preventDefault();
+    aplicar(escribirSintoma(vista.estado, vista.fecha, evento.target.elements.sintoma.value), 'detalle');
+  });
+
+  // Instalada en el teléfono, la app no se cierra: queda en segundo plano y
+  // vuelve al día siguiente tal como estaba. Si se dejó en "hoy" y ya es otro
+  // día, "hoy" tiene que pasar a ser el día nuevo; si no, se anotaría el dolor
+  // de hoy en la fecha de ayer.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    const nuevoHoy = fechaLocalISO(new Date());
+    if (nuevoHoy === hoy) return;
+    if (vista.fecha === hoy) vista.fecha = nuevoHoy;
+    hoy = nuevoHoy;
+    dibujar();
+  });
+
+  dibujar();
 
   // Primero la app, después las comodidades de la versión publicada. Ninguna
   // lanza errores, y desde el archivo bajado no hacen nada.
   prepararLaWeb(document, navigator, location.protocol);
+}
+
+/** Un selector que vuelve a encontrar el mismo control después de redibujar. */
+function claveDelFoco(elemento) {
+  const datos = elemento?.dataset;
+  if (!datos) return null;
+  for (const [clave, atributo] of [['flecha', 'data-flecha'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha']]) {
+    if (datos[clave] !== undefined) return `[${atributo}="${CSS.escape(datos[clave])}"]`;
+  }
+  return null;
 }
 
 arrancar();

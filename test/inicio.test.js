@@ -1,42 +1,150 @@
+// La pantalla del día, como texto. Datos inventados (RN-09).
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { dibujarInicio } from '../src/ui/pantallas/inicio.js';
-import { estadoVacio, anotarDia } from '../src/core/modelo.js';
+import { estadoVacio, anotarDia, agregarSintoma } from '../src/core/modelo.js';
 
-const base = { version: '9.9.9', hoy: '2026-12-11', guarda: true };
-const lecturaVacia = { estado: estadoVacio(), incidencias: [], puedeGuardar: true };
+const HOY = '2026-12-11';
+const lecturaBuena = { estado: estadoVacio(), incidencias: [], puedeGuardar: true };
+const dibujar = (cambios = {}) => dibujarInicio({
+  version: '9.9.9', hoy: HOY, fecha: HOY, estado: estadoVacio(), lectura: lecturaBuena, guarda: true, ...cambios,
+});
+const con = (fecha, dia, estado = estadoVacio()) => anotarDia(estado, fecha, dia).estado;
+/** Los botones de nivel, cada uno como texto, del 0 al 5. */
+const niveles = (html) => html.match(/<button type="button" class="nivel [\s\S]*?<\/button>/g);
 
-test('dice qué día es y la versión', () => {
-  const html = dibujarInicio({ ...base, lectura: lecturaVacia });
-  assert.match(html, /Hoy es viernes 11 de diciembre de 2026/);
+test('dice qué día es, cuándo, y la versión', () => {
+  const html = dibujar();
+  assert.match(html, /<p class="cuando">Hoy<\/p>/);
+  assert.match(html, /viernes 11 de diciembre de 2026/);
   assert.match(html, /v9\.9\.9/);
-  assert.match(html, /Todavía no hay ningún día anotado/);
   assert.doesNotMatch(html, /role="alert"/, 'sin problemas, no hay avisos');
 });
 
-test('cuenta los días anotados, en singular y en plural', () => {
-  let estado = anotarDia(estadoVacio(), '2026-12-10', { nivel: 0 }).estado;
-  assert.match(dibujarInicio({ ...base, lectura: { ...lecturaVacia, estado } }), /1 día anotado\./);
-  estado = anotarDia(estado, '2026-12-11', { nivel: 2 }).estado;
-  assert.match(dibujarInicio({ ...base, lectura: { ...lecturaVacia, estado } }), /2 días anotados\./);
+test('ayer y hace varios días se dicen así', () => {
+  assert.match(dibujar({ fecha: '2026-12-10' }), /<p class="cuando">Ayer<\/p>/);
+  assert.match(dibujar({ fecha: '2026-11-28' }), /<p class="cuando">Hace 13 días<\/p>/);
 });
 
-test('si el navegador no guarda, lo dice primero', () => {
-  const html = dibujarInicio({ ...base, guarda: false, lectura: lecturaVacia });
-  assert.match(html, /no está guardando nada/);
-  assert.ok(html.indexOf('no está guardando nada') < html.indexOf('Hoy es'), 'el aviso va antes que todo');
+test('seis botones de nivel, del 0 al 5, cada uno con su número y su color', () => {
+  const botones = niveles(dibujar());
+  assert.equal(botones.length, 6);
+  botones.forEach((b, nivel) => {
+    assert.match(b, new RegExp(`class="nivel nivel-${nivel}" data-accion="nivel" data-nivel="${nivel}"`));
+    assert.match(b, new RegExp(`<span class="numero">${nivel}</span>`));
+    assert.match(b, /aria-pressed="false"/);
+  });
+  assert.match(botones[0], /sin dolor/);
+});
+
+test('un día sin anotar dice "sin anotar", no "sin dolor" (regla 3)', () => {
+  const html = dibujar();
+  assert.match(html, /Sin anotar todavía\./);
+  assert.doesNotMatch(html, /Anotado/);
+  assert.doesNotMatch(html, /más detalle/, 'sin nivel no hay detalle que agregar');
+});
+
+test('un día anotado marca su nivel y lo dice', () => {
+  const html = dibujar({ estado: con(HOY, { nivel: 4 }) });
+  assert.match(html, /Anotado: nivel 4\./);
+  const botones = niveles(html);
+  assert.match(botones[4], /aria-pressed="true"/);
+  assert.equal(botones.filter((b) => b.includes('aria-pressed="true"')).length, 1);
+  assert.match(dibujar({ estado: con(HOY, { nivel: 0 }) }), /Anotado: sin dolor\./);
+});
+
+test('si el navegador no guarda, lo dice primero y también al anotar', () => {
+  const html = dibujar({ guarda: false, estado: con(HOY, { nivel: 1 }) });
+  assert.ok(html.indexOf('no está guardando nada') < html.indexOf('viernes'), 'el aviso va antes que todo');
+  assert.match(html, /Anotado: nivel 1\. \(Este navegador no lo va a guardar\.\)/);
 });
 
 test('cada incidencia de la lectura se muestra, escapada', () => {
-  const lectura = { ...lecturaVacia, incidencias: ['Uno <b>raro</b>', 'Dos'] };
-  const html = dibujarInicio({ ...base, lectura });
+  const html = dibujar({ lectura: { ...lecturaBuena, incidencias: ['Uno <b>raro</b>', 'Dos'] } });
   assert.match(html, /Al leer tus datos pasó algo/);
   assert.match(html, /<li>Uno &lt;b&gt;raro&lt;\/b&gt;<\/li><li>Dos<\/li>/);
   assert.doesNotMatch(html, /no va a guardar cambios/);
 });
 
-test('si la lectura no deja guardar, lo dice', () => {
-  const lectura = { ...lecturaVacia, incidencias: ['Algo'], puedeGuardar: false };
-  assert.match(dibujarInicio({ ...base, lectura }), /la app no va a guardar cambios/);
+test('si la lectura no deja guardar, lo dice y no deja tocar nada', () => {
+  const estado = agregarSintoma(con(HOY, { nivel: 2 }), 'Uno').estado;
+  const html = dibujar({ estado, lectura: { ...lecturaBuena, incidencias: ['Algo'], puedeGuardar: false } });
+  assert.match(html, /la app no va a guardar cambios/);
+  for (const b of niveles(html)) assert.match(b, / disabled/);
+  assert.match(html, /data-cambio="horaInicio" value=""( disabled)/);
+  assert.match(html, /data-sintoma="Uno"\s+aria-pressed="false" disabled/);
+  assert.match(html, /<button type="submit" disabled>/);
+  // Moverse entre días sí se puede: mirar no pisa nada.
+  assert.doesNotMatch(html, /data-flecha="anterior"[^>]*disabled/);
+});
+
+test('la flecha al día siguiente se apaga en hoy: no se anota el futuro', () => {
+  assert.match(dibujar(), /data-flecha="siguiente" data-fecha="2026-12-12"\s+aria-label="Día siguiente" disabled>/);
+  assert.match(dibujar({ fecha: '2026-12-10' }), /data-flecha="siguiente" data-fecha="2026-12-11"\s+aria-label="Día siguiente">/);
+  assert.match(dibujar(), /data-flecha="anterior" data-fecha="2026-12-10"/);
+  assert.match(dibujar(), /type="date" data-cambio="fecha" value="2026-12-11" max="2026-12-11"/);
+});
+
+test('las horas aparecen con nivel, y no en un día sin dolor', () => {
+  const html = dibujar({ estado: con(HOY, { nivel: 3, horaInicio: '09:00', horaFin: '12:30' }) });
+  assert.match(html, /data-cambio="horaInicio" value="09:00">/);
+  assert.match(html, /data-cambio="horaFin" value="12:30">/);
+  assert.match(html, /Duró 3 h 30 min\./);
+  assert.doesNotMatch(dibujar({ estado: con(HOY, { nivel: 0 }) }), /Horas del dolor/);
+});
+
+test('sin hora de inicio, la de fin está apagada', () => {
+  assert.match(dibujar({ estado: con(HOY, { nivel: 3 }) }), /data-cambio="horaFin" value="" disabled>/);
+});
+
+test('la duración se cuenta bien en horas justas, en minutos y pasando la medianoche', () => {
+  const duro = (dia) => dibujar({ estado: con(HOY, { nivel: 3, ...dia }) }).match(/Duró [^<]*/)?.[0];
+  assert.equal(duro({ horaInicio: '09:00', horaFin: '11:00' }), 'Duró 2 h.');
+  assert.equal(duro({ horaInicio: '09:00', horaFin: '09:40' }), 'Duró 40 min.');
+  assert.equal(duro({ horaInicio: '23:00', horaFin: '01:30' }), 'Duró 2 h 30 min, pasando la medianoche.');
+  assert.match(dibujar({ estado: con(HOY, { nivel: 3, horaInicio: '09:00' }) }), /Sin hora de fin/);
+  assert.doesNotMatch(dibujar({ estado: con(HOY, { nivel: 3 }) }), /Duró|Sin hora de fin/);
+});
+
+test('los síntomas son botones, marcados los del día, escapados', () => {
+  let estado = agregarSintoma(con(HOY, { nivel: 2, sintomas: ['Uno'] }), 'Dos <x>').estado;
+  estado = agregarSintoma(estado, 'Tres').estado;
+  const html = dibujar({ estado });
+  assert.match(html, /data-sintoma="Uno"\s+aria-pressed="true">Uno</);
+  assert.match(html, /data-sintoma="Dos &lt;x&gt;"\s+aria-pressed="false">Dos &lt;x&gt;</);
+  assert.match(html, /data-sintoma="Tres"\s+aria-pressed="false">/);
+  assert.doesNotMatch(html, /Todavía no hay ninguno/);
+});
+
+test('sin síntomas en la lista, explica que el que escribas queda', () => {
+  assert.match(dibujar({ estado: con(HOY, { nivel: 2 }) }), /Todavía no hay ninguno en la lista/);
+});
+
+test('los días sin anotar se listan para saltar, sin regañar', () => {
+  const estado = con('2026-12-08', { nivel: 1 });
+  const html = dibujar({ estado, fecha: '2026-12-09' });
+  assert.match(html, /2 días sin anotar/);
+  assert.match(html, /data-fecha="2026-12-10"\s+aria-current="false">jue 10\/12</);
+  assert.match(html, /data-fecha="2026-12-09"\s+aria-current="date">mié 9\/12</);
+  assert.match(html, /un día en blanco no cuenta como sin dolor/);
+  assert.match(dibujar({ estado: con('2026-12-10', { nivel: 1 }, con('2026-12-08', { nivel: 1 })) }), /Un día sin anotar/);
+  assert.doesNotMatch(dibujar({ estado: con('2026-12-10', { nivel: 1 }) }), /sin anotar<\/h2>/);
+});
+
+test('un mensaje se muestra, escapado, como alerta si es error', () => {
+  assert.match(dibujar({ mensaje: { tipo: 'error', texto: 'Mal <b>' } }), /<p class="mensaje mensaje-error" role="alert">Mal &lt;b&gt;<\/p>/);
+  assert.match(dibujar({ mensaje: { tipo: 'aviso', texto: 'Ojo' } }), /<p class="mensaje mensaje-aviso" role="status">Ojo<\/p>/);
+  assert.doesNotMatch(dibujar(), /class="mensaje/);
+});
+
+test('el mensaje va en la tarjeta donde se tocó', () => {
+  const estado = con(HOY, { nivel: 3 });
+  const enDetalle = dibujar({ estado, mensaje: { tipo: 'error', texto: 'Hora mal', lugar: 'detalle' } });
+  assert.match(enDetalle, /más detalle<\/h2>\s*<p class="mensaje mensaje-error" role="alert">Hora mal/);
+  assert.equal(enDetalle.match(/Hora mal/g).length, 1);
+  const enDia = dibujar({ estado, mensaje: { tipo: 'aviso', texto: 'Nivel', lugar: 'dia' } });
+  assert.ok(enDia.indexOf('Nivel</p>') < enDia.indexOf('más detalle'));
+  assert.equal(enDia.match(/Nivel<\/p>/g).length, 1);
 });

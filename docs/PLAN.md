@@ -30,7 +30,15 @@ como catálogo de botones y la cantidad como consumos (D-016).
 registro por registro, y lo que no entiende lo deja afuera **con aviso** y con
 una copia apartada sin tocar (D-017). 189 tests, ronda de mutaciones limpia,
 recorrido con datos rotos, de una versión futura y con el almacenamiento
-bloqueado. **Lo próximo es T-004**: anotar el dolor del día.
+bloqueado.
+
+**2026-12-11 · v0.6.0** — T-004 hecha: la app abre en hoy y se anota el nivel
+en un toque; debajo, horas y síntomas como botones. Los días anteriores se
+anotan con el mismo formulario, y los que faltan se listan para saltar a ellos
+(D-018). 227 tests, ronda de mutaciones limpia, recorrido con guardado que
+falla y con la medianoche pasando con la app abierta. **Lo próximo es T-005**:
+bajar un respaldo y volver a cargarlo — hasta que exista, lo guardado en el
+teléfono es la única copia.
 
 ## El orden, y su motivo
 
@@ -45,7 +53,7 @@ se pierden al recargar no sirve de nada.
 | T-018 | Publicar en Vercel, abrir sin conexión, ícono | **Hecha** (v0.2.0) | T-001 |
 | T-002 | El modelo de datos y sus validaciones (`core/modelo.js`) | **Hecha** (v0.3.0) | T-001 |
 | T-003 | Guardar y leer del dispositivo, con migración e incidencias | **Hecha** (v0.5.0) | T-002 |
-| T-004 | **CU-01**: anotar el dolor del día, en un toque | Pendiente | T-003 |
+| T-004 | **CU-01**: anotar el dolor del día, en un toque | **Hecha** (v0.6.0) | T-003 |
 | T-005 | **CU-11**: bajar un respaldo y volver a cargarlo | Pendiente | T-003 |
 | T-006 | **CU-02**: tomas de rescate | Pendiente | T-004 |
 | T-007 | **CU-13**: corregir y borrar, con deshacer | Pendiente | T-004 |

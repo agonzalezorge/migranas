@@ -4,6 +4,21 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.6.0 — 2026-12-11
+
+### Nuevo
+- **Ya se puede anotar el dolor del día**, en un toque: seis botones grandes,
+  de *sin dolor* (0) al 5, con los colores de la escala. Se guarda en el
+  momento; no hay botón de guardar.
+- **Debajo, si querés**: la hora en que empezó y la que terminó (con la
+  duración calculada), y los síntomas como botones. Uno que escribís queda
+  como botón para siempre.
+- **Los días anteriores** se anotan con el mismo formulario: con las flechas,
+  eligiendo una fecha, o tocando uno de los días que faltan anotar, que la app
+  lista sin regañar.
+- **Si guardar falla, lo dice**, y no muestra como anotado lo que no se
+  guardó.
+
 ## 0.5.0 — 2026-12-11
 
 ### Nuevo

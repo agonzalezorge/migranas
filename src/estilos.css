@@ -99,3 +99,198 @@ body {
   /* Un detalle largo con fechas y textos no puede ensanchar la página (L-007). */
   overflow-wrap: anywhere;
 }
+
+/* ── El formulario del día (CU-01) ─────────────────────────────────────────── */
+
+/* La rampa del dolor, medida en PRODUCTO §8. No cambia con el modo oscuro: es
+   el dato, y un 3 tiene que ser el mismo 3 de día y de noche. Hasta el 2, tinta
+   oscura; del 3 en adelante, blanca (contraste mínimo 4,92:1). */
+:root {
+  --nivel-0: #cce3fd;
+  --nivel-1: #9dc8f7;
+  --nivel-2: #6aabf1;
+  --nivel-3: #2370cd;
+  --nivel-4: #1757ac;
+  --nivel-5: #0e3d7e;
+  --tinta-clara: #ffffff;
+  --tinta-oscura: #0b1a2e;
+}
+
+.fechas {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.fecha-actual {
+  flex: 1;
+  min-width: 0; /* sin esto, una fecha larga ensancha la fila (L-007) */
+  text-align: center;
+}
+
+.fecha-actual h2 { margin: 0; font-size: 1.0625rem; }
+.cuando { margin: 0; font-size: 0.8125rem; color: var(--texto-suave); text-transform: uppercase; letter-spacing: 0.04em; }
+
+.flecha {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  border: 1px solid var(--borde);
+  background: var(--superficie);
+  color: var(--texto);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.flecha:disabled { opacity: 0.35; cursor: default; }
+
+.estado-del-dia { font-weight: 600; text-align: center; }
+
+/* Seis botones grandes para el pulgar: tres por fila en un teléfono, seis en
+   una pantalla ancha. Cada uno lleva su número, siempre (PRODUCTO §8, regla 3). */
+.niveles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.625rem;
+  margin: 0.75rem 0;
+}
+
+@media (min-width: 34rem) {
+  .niveles { grid-template-columns: repeat(6, 1fr); }
+}
+
+.nivel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 4.5rem;
+  border: 0;
+  border-radius: var(--radio);
+  font: inherit;
+  cursor: pointer;
+  /* Sin esto, Chrome en Android espera un instante por si es un doble toque. */
+  touch-action: manipulation;
+}
+
+.nivel .numero { font-size: 1.75rem; font-weight: 700; line-height: 1; }
+.nivel .rotulo { font-size: 0.75rem; margin-top: 0.25rem; }
+
+.nivel-0 { background: var(--nivel-0); color: var(--tinta-oscura); }
+.nivel-1 { background: var(--nivel-1); color: var(--tinta-oscura); }
+.nivel-2 { background: var(--nivel-2); color: var(--tinta-oscura); }
+.nivel-3 { background: var(--nivel-3); color: var(--tinta-clara); }
+.nivel-4 { background: var(--nivel-4); color: var(--tinta-clara); }
+.nivel-5 { background: var(--nivel-5); color: var(--tinta-clara); }
+
+/* El elegido: un anillo del color del texto, separado del botón. No un cambio
+   de color, que confundiría el elegido con otro nivel de la rampa. */
+.nivel[aria-pressed="true"] {
+  outline: 3px solid var(--texto);
+  outline-offset: 3px;
+}
+
+.nivel[aria-pressed="true"] .numero::after { content: " ✓"; font-size: 1.125rem; }
+
+.nivel:disabled { opacity: 0.5; cursor: default; }
+
+.mensaje {
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--borde);
+  background: var(--fondo);
+}
+
+.mensaje-error { border-left: 4px solid var(--acento); font-weight: 600; }
+
+.otra-fecha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  font-size: 0.9375rem;
+  color: var(--texto-suave);
+}
+
+input, button { font: inherit; }
+
+input[type="date"], input[type="time"], input[type="text"] {
+  min-height: 2.75rem;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: var(--texto);
+  max-width: 100%;
+}
+
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 1rem;
+  min-width: 0; /* un fieldset no se achica por defecto: ensancharía la página (L-007) */
+}
+
+fieldset:last-child { margin-bottom: 0; }
+
+legend { font-weight: 600; padding: 0; margin-bottom: 0.5rem; }
+
+.horas label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 1rem 0.5rem 0;
+}
+
+.horas input:disabled { opacity: 0.5; }
+
+.fichas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.ficha {
+  min-height: 2.75rem;
+  padding: 0.375rem 0.875rem;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  background: var(--superficie);
+  color: var(--texto);
+  cursor: pointer;
+  touch-action: manipulation;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.ficha[aria-pressed="true"], .ficha[aria-current="date"] {
+  background: var(--acento);
+  border-color: var(--acento);
+  color: var(--superficie);
+}
+
+.ficha[aria-pressed="true"]::before { content: "✓ "; }
+
+.agregar {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.agregar input { flex: 1; min-width: 0; }
+
+.agregar button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--acento);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: var(--acento);
+  font-weight: 600;
+  cursor: pointer;
+}

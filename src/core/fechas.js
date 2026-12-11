@@ -63,6 +63,28 @@ export function formatearFechaLarga(iso) {
 }
 
 /**
+ * La fecha en corto, para un botón: "mié 9/12". El año no va: en una lista de
+ * días que faltan anotar, son días cercanos.
+ */
+export function formatearFechaCorta(iso) {
+  const { mes, dia } = partesDeFecha(iso);
+  return `${DIAS[diaDeLaSemana(iso)].slice(0, 3)} ${dia}/${mes}`;
+}
+
+/**
+ * Cuántos días hay de `desde` a `hasta`: positivo si `hasta` es después.
+ * Las dos son fechas de calendario, así que se cuentan en UTC, donde todos los
+ * días duran lo mismo (un cambio de hora no hace que un día "dure" 23 horas).
+ */
+export function diasEntre(desde, hasta) {
+  const a = partesDeFecha(desde);
+  const b = partesDeFecha(hasta);
+  // En UTC todos los días duran exactamente 86.400.000 ms: la división da un
+  // entero justo, sin redondear.
+  return (Date.UTC(b.anio, b.mes - 1, b.dia) - Date.UTC(a.anio, a.mes - 1, a.dia)) / 86_400_000;
+}
+
+/**
  * La fecha `n` días después (o antes, con `n` negativo). Hace falta para cerrar
  * un período de tratamiento el día anterior a que empiece el siguiente.
  */

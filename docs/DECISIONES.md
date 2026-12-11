@@ -235,3 +235,38 @@ regla, heredada de Viajecor: **ante la duda, no se escribe**.
 
 La migración de versiones del modelo tiene su lugar (antes de `leerGuardado`),
 pero todavía no hay ninguna: el modelo sigue en la versión 1.
+
+## D-018 · Cómo se anota el día (agente, 2026-12-11)
+
+CU-01 dejó el qué; esto es el cómo. Todo es del agente salvo lo que dice
+CU-01, y se puede cambiar.
+
+- **Un toque guarda.** Tocar un nivel anota el día y lo guarda en el momento,
+  sin botón de "Guardar". Un botón más es un paso más el día que duele, y un
+  formulario sin guardar se pierde si el teléfono cierra la app.
+- **Primero se guarda, después se muestra.** Si guardar falla, la pantalla
+  sigue mostrando lo que sí está guardado y dice por qué. Mostrar un día como
+  anotado cuando no se guardó es la peor mentira posible para esta app.
+- **Horas y síntomas aparecen recién cuando el día tiene nivel.** Sin nivel no
+  hay día (regla 3), y así el primer toque no compite con nada.
+- **"Sin dolor" saca las horas, con aviso.** El modelo no admite horas en un
+  día sin dolor (D-016); preguntar antes sería un paso más en el caso común.
+  El aviso dice qué horas se sacaron. Lo mismo al borrar la hora de inicio
+  con una de fin puesta: se saca también la de fin.
+- **Corregir un día de la escala vieja saca su nivel original**, con aviso: lo
+  que vale ahora es lo que dice el usuario, no la conversión de un número
+  viejo.
+- **No se anota el futuro**: la flecha y el campo de fecha llegan hasta hoy.
+- **Los días que faltan** son los que no tienen registro entre el primer día
+  anotado y ayer. Antes del primer día no hay registro que completar; sin ese
+  límite, el primer día de uso diría que faltan todos los días de la historia.
+  Se listan todos, sin tope (RN-04), y el texto no regaña.
+- **Si la lectura dijo que no se puede guardar** (D-017), los controles se
+  apagan: anotar algo que no se va a guardar es peor que no poder. Moverse
+  entre días sí se puede, porque mirar no pisa nada.
+- **Si el navegador no guarda** (incógnito), sí se deja anotar —se avisa
+  arriba y en cada día anotado—, porque puede servir para probar la app.
+- **El mensaje va en la tarjeta donde se tocó**: un error de horas que
+  aparece arriba de todo no se ve si se está mirando las horas.
+- **La medianoche**: instalada, la app no se cierra; si quedó en "hoy" y al
+  volver ya es otro día, pasa al día nuevo (L-013).

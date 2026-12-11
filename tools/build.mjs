@@ -35,6 +35,7 @@ export const MODULOS = [
   'src/core/html.js',
   'src/core/modelo.js',
   'src/core/lectura.js',
+  'src/core/anotar.js',
   'src/datos/instalacion.js',
   'src/datos/almacenamiento.js',
   'src/ui/pantallas/inicio.js',

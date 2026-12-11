@@ -137,7 +137,7 @@ importación no pueda conocer.
 
 | # | Caso | Estado |
 |---|---|---|
-| CU-01 | Anotar el nivel de dolor del día | Pendiente |
+| CU-01 | Anotar el nivel de dolor del día | **Hecho** (v0.6.0; comentario y etiquetas, con CU-04 y CU-10) |
 | CU-02 | Anotar una toma de medicación de rescate | Pendiente |
 | CU-03 | Marcar un tratamiento crónico por período | Pendiente |
 | CU-04 | Escribir el comentario del día | Pendiente |

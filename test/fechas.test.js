@@ -109,3 +109,20 @@ test('esFecha dice sí o no, sin lanzar', () => {
   assert.equal(esFecha('2026-12-11'), true);
   for (const mala of ['2026-02-30', 'hoy', '', null, undefined, 20261211]) assert.equal(esFecha(mala), false, String(mala));
 });
+
+test('la fecha corta lleva el día de la semana abreviado, el día y el mes', async () => {
+  const { formatearFechaCorta } = await import('../src/core/fechas.js');
+  assert.equal(formatearFechaCorta('2026-12-09'), 'mié 9/12');
+  assert.equal(formatearFechaCorta('2026-12-13'), 'dom 13/12');
+  assert.equal(formatearFechaCorta('2027-01-04'), 'lun 4/1');
+});
+
+test('los días entre dos fechas cruzan meses, años y cambios de hora', async () => {
+  const { diasEntre } = await import('../src/core/fechas.js');
+  assert.equal(diasEntre('2026-12-11', '2026-12-11'), 0);
+  assert.equal(diasEntre('2026-12-10', '2026-12-11'), 1);
+  assert.equal(diasEntre('2026-12-11', '2026-12-10'), -1);
+  assert.equal(diasEntre('2025-12-31', '2026-01-01'), 1);
+  assert.equal(diasEntre('2024-02-28', '2024-03-01'), 2);
+  assert.equal(diasEntre('2026-03-01', '2026-11-01'), 245);
+});

@@ -136,3 +136,23 @@ Ahora, si ya hay una copia apartada idéntica, se reusa esa. La regla: **todo lo
 que la app hace al abrir tiene que poder hacerse mil veces seguidas sin dejar
 rastro nuevo**. Un test que abre una sola vez no lo ve; hay que probar la
 segunda apertura.
+
+## L-013 · Una app instalada no se cierra: "hoy" puede ser ayer
+
+Una página web se piensa como algo que se abre y se cierra. Instalada en el
+teléfono, no: queda en segundo plano y vuelve tal como estaba. Si al abrirla
+se calculó "hoy" una sola vez, la mañana siguiente muestra el día anterior
+como "hoy", y el dolor de hoy se anota en la fecha de ayer sin que nada falle.
+
+En T-004 se recalcula "hoy" cada vez que la app vuelve a verse
+(`visibilitychange`), y si estaba en "hoy" pasa al día nuevo. Se probó en el
+navegador adelantando el reloj de 23:58 a 00:05. La regla: **todo lo que se
+calcula "al abrir" hay que preguntarse si vale también "al volver"**.
+
+## L-014 · En Playwright, `fill` ya dispara el `change`
+
+El primer recorrido de T-004 decía que un error de horas no se mostraba. El
+error estaba en el guión de prueba: después de `fill` (que ya dispara `input`
+y `change`) mandaba otro `change`, y ese segundo cambio —que ningún usuario
+hace— borraba el mensaje. Antes de arreglar la app por lo que dice un
+recorrido, confirmar que el recorrido hace lo mismo que haría una persona.

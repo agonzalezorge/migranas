@@ -1,21 +1,37 @@
-// La pantalla de inicio. Por ahora dice qué día es, cuántos días hay anotados
-// y, si al leer lo guardado pasó algo, qué pasó.
+// La pantalla de inicio: el formulario del día (CU-01).
+//
+// **El caso que define la app**: abrir y anotar en un toque, con el pulgar, un
+// día que duele. Por eso lo primero debajo de la fecha son los seis botones del
+// nivel, grandes, y todo lo demás va debajo y es opcional.
+//
+// Anotar un día viejo no es otra pantalla: es este mismo formulario con otra
+// fecha (T-004). Lo que cambia es la fecha de arriba.
 //
 // Es una función que recibe datos y devuelve texto: no toca el navegador, así
-// que se prueba con `node --test`. Dibujar es cosa de `app.js`.
+// que se prueba con `node --test`. Escuchar los toques es cosa de `app.js`.
 
-import { formatearFechaLarga } from '../../core/fechas.js';
+import { formatearFechaLarga, formatearFechaCorta, sumarDias, diasEntre } from '../../core/fechas.js';
 import { escapar } from '../../core/html.js';
+import { duracionEnMinutos } from '../../core/modelo.js';
+import { SIN_DOLOR, NIVEL_MAXIMO } from '../../core/escala.js';
+import { diasSinAnotar } from '../../core/anotar.js';
+import { normalizar } from '../../core/texto.js';
 
 /**
  * @param {object} datos
- * @param {string} datos.version     la versión de la app
- * @param {string} datos.hoy         la fecha de hoy, AAAA-MM-DD
- * @param {object} datos.lectura     lo que devolvió `leerEstado`
- * @param {boolean} datos.guarda     si este navegador puede guardar algo
+ * @param {string} datos.version   la versión de la app
+ * @param {string} datos.hoy       la fecha de hoy, AAAA-MM-DD
+ * @param {string} datos.fecha     el día que se está anotando
+ * @param {object} datos.estado    el estado actual
+ * @param {object} datos.lectura   lo que devolvió `leerEstado` al abrir
+ * @param {boolean} datos.guarda   si este navegador puede guardar algo
+ * @param {object|null} datos.mensaje  `{ tipo: 'error' | 'aviso', texto, lugar: 'dia' | 'detalle' }`;
+ *   va en la tarjeta donde se tocó, para que se lea donde se está mirando
  */
-export function dibujarInicio({ version, hoy, lectura, guarda }) {
-  const anotados = Object.keys(lectura.estado.dias).length;
+export function dibujarInicio({ version, hoy, fecha, estado, lectura, guarda, mensaje = null }) {
+  // Si la lectura dijo que no se puede guardar sin pisar algo, no se deja
+  // tocar nada: anotar algo que no se va a poder guardar es peor que no poder.
+  const editable = lectura.puedeGuardar;
   return `
     <header class="encabezado">
       <h1>Migrañas</h1>
@@ -23,11 +39,130 @@ export function dibujarInicio({ version, hoy, lectura, guarda }) {
     </header>
     ${guarda ? '' : avisoSinGuardar()}
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
+    ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensaje?.lugar === 'detalle' ? null : mensaje })}
+    ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, mensaje: mensaje?.lugar === 'detalle' ? mensaje : null }) : ''}
+    ${tarjetaDeHuecos({ hoy, fecha, estado })}`;
+}
+
+function tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje }) {
+  const dia = estado.dias[fecha];
+  const esHoy = fecha === hoy;
+  const botones = [];
+  for (let nivel = SIN_DOLOR; nivel <= NIVEL_MAXIMO; nivel += 1) {
+    const elegido = dia?.nivel === nivel;
+    botones.push(`
+        <button type="button" class="nivel nivel-${nivel}" data-accion="nivel" data-nivel="${nivel}"
+          aria-pressed="${elegido}"${editable ? '' : ' disabled'}
+          aria-label="${nivel === SIN_DOLOR ? 'Sin dolor' : `Nivel ${nivel}`}">
+          <span class="numero">${nivel}</span>${nivel === SIN_DOLOR ? '<span class="rotulo">sin dolor</span>' : ''}
+        </button>`);
+  }
+  return `
+    <section class="tarjeta dia">
+      <nav class="fechas" aria-label="Elegir el día">
+        <button type="button" class="flecha" data-accion="ir-a-fecha" data-flecha="anterior" data-fecha="${sumarDias(fecha, -1)}"
+          aria-label="Día anterior">‹</button>
+        <div class="fecha-actual">
+          <p class="cuando">${escapar(cuando(hoy, fecha))}</p>
+          <h2>${escapar(formatearFechaLarga(fecha))}</h2>
+        </div>
+        <button type="button" class="flecha" data-accion="ir-a-fecha" data-flecha="siguiente" data-fecha="${sumarDias(fecha, 1)}"
+          aria-label="Día siguiente"${esHoy ? ' disabled' : ''}>›</button>
+      </nav>
+      <p class="estado-del-dia">${escapar(estadoEnPalabras(dia, guarda))}</p>
+      <div class="niveles" role="group" aria-label="Nivel de dolor">${botones.join('')}
+      </div>
+      <p class="suave">1 es el dolor más leve que vale la pena anotar; 5, el peor.</p>
+      ${dibujarMensaje(mensaje)}
+      <label class="otra-fecha">Ir a otro día
+        <input type="date" data-cambio="fecha" value="${fecha}" max="${hoy}">
+      </label>
+    </section>`;
+}
+
+function dibujarMensaje(mensaje) {
+  if (!mensaje) return '';
+  const rol = mensaje.tipo === 'error' ? 'alert' : 'status';
+  return `<p class="mensaje mensaje-${mensaje.tipo}" role="${rol}">${escapar(mensaje.texto)}</p>`;
+}
+
+/** "Hoy", "Ayer" o "Hace N días": la fecha larga sola obliga a hacer la cuenta. */
+function cuando(hoy, fecha) {
+  const atras = diasEntre(fecha, hoy);
+  if (atras === 0) return 'Hoy';
+  if (atras === 1) return 'Ayer';
+  return `Hace ${atras} días`;
+}
+
+/**
+ * Los tres estados de un día (regla 3), en palabras. "Sin anotar" no es "sin
+ * dolor", y la pantalla lo dice así.
+ */
+function estadoEnPalabras(dia, guarda) {
+  if (!dia) return 'Sin anotar todavía.';
+  const nivel = dia.nivel === SIN_DOLOR ? 'sin dolor' : `nivel ${dia.nivel}`;
+  return `Anotado: ${nivel}.${guarda ? '' : ' (Este navegador no lo va a guardar.)'}`;
+}
+
+/** Horas y síntomas: aparece cuando el día ya tiene nivel, porque sin nivel no hay día. */
+function tarjetaDeDetalle({ fecha, estado, editable, mensaje }) {
+  const dia = estado.dias[fecha];
+  const apagado = editable ? '' : ' disabled';
+  const horas = dia.nivel === SIN_DOLOR ? '' : `
+      <fieldset class="horas">
+        <legend>Horas del dolor</legend>
+        <label>Empezó <input type="time" data-cambio="horaInicio" value="${escapar(dia.horaInicio ?? '')}"${apagado}></label>
+        <label>Terminó <input type="time" data-cambio="horaFin" value="${escapar(dia.horaFin ?? '')}"${dia.horaInicio ? apagado : ' disabled'}></label>
+        ${duracion(dia)}
+      </fieldset>`;
+
+  const marcados = new Set((dia.sintomas ?? []).map(normalizar));
+  const sintomas = estado.sintomas.map((s) => `
+        <button type="button" class="ficha" data-accion="sintoma" data-sintoma="${escapar(s)}"
+          aria-pressed="${marcados.has(normalizar(s))}"${apagado}>${escapar(s)}</button>`).join('');
+
+  return `
+    <section class="tarjeta detalle">
+      <h2>Si querés, más detalle</h2>
+      ${dibujarMensaje(mensaje)}
+      ${horas}
+      <fieldset class="sintomas">
+        <legend>Síntomas</legend>
+        ${sintomas ? `<div class="fichas">${sintomas}</div>` : '<p class="suave">Todavía no hay ninguno en la lista. El que escribas queda como botón.</p>'}
+        <form class="agregar" data-formulario="sintoma">
+          <input type="text" name="sintoma" placeholder="Otro síntoma" aria-label="Otro síntoma"
+            autocomplete="off" enterkeyhint="done"${apagado}>
+          <button type="submit"${apagado}>Agregar</button>
+        </form>
+      </fieldset>
+    </section>`;
+}
+
+function duracion(dia) {
+  const minutos = duracionEnMinutos(dia);
+  if (minutos === null) return dia.horaInicio ? '<p class="suave">Sin hora de fin: todavía duele, o no te acordás.</p>' : '';
+  const h = Math.floor(minutos / 60);
+  const m = minutos % 60;
+  const texto = [h > 0 ? `${h} h` : '', m > 0 ? `${m} min` : ''].filter(Boolean).join(' ');
+  const cruza = dia.horaFin < dia.horaInicio ? ', pasando la medianoche' : '';
+  return `<p class="suave">Duró ${texto}${cruza}.</p>`;
+}
+
+/**
+ * Los días que faltan anotar, para saltar a cualquiera. **Sin regañar**
+ * (CU-01): el día que peor duele es el día que no se anota.
+ */
+function tarjetaDeHuecos({ hoy, fecha, estado }) {
+  const faltan = diasSinAnotar(estado, hoy);
+  if (faltan.length === 0) return '';
+  const botones = faltan.map((f) => `
+        <button type="button" class="ficha" data-accion="ir-a-fecha" data-fecha="${f}"
+          aria-current="${f === fecha ? 'date' : 'false'}">${escapar(formatearFechaCorta(f))}</button>`).join('');
+  return `
     <section class="tarjeta">
-      <h2>Hoy es ${escapar(formatearFechaLarga(hoy))}</h2>
-      <p>${anotados === 0 ? 'Todavía no hay ningún día anotado.'
-        : `${anotados} ${anotados === 1 ? 'día anotado' : 'días anotados'}.`}</p>
-      <p class="suave">Anotar el dolor del día llega en la próxima versión.</p>
+      <h2>${faltan.length === 1 ? 'Un día sin anotar' : `${faltan.length} días sin anotar`}</h2>
+      <p class="suave">Si te acordás, tocá uno para anotarlo. Si no, quedan en blanco: un día en blanco no cuenta como sin dolor.</p>
+      <div class="fichas">${botones}</div>
     </section>`;
 }
 
