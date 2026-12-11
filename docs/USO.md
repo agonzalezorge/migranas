@@ -4,11 +4,10 @@
 
 ## Dónde se abre
 
-La app vive en una dirección web, publicada en Vercel. La dirección queda
-definida al crear el proyecto (ver abajo) y se anota acá:
+La app vive en una dirección web, publicada en Vercel:
 
 ```
-(pendiente: la dirección del proyecto en Vercel)
+https://migranas-three.vercel.app/
 ```
 
 **Lo que se publica es el programa, no tus datos.** Lo que anotás vive solo en
@@ -16,7 +15,10 @@ tu teléfono, y la app no le habla a internet una vez abierta: el navegador
 tiene prohibido conectarse desde ella.
 
 **En Android:** abrila en Chrome, tres puntos → *Agregar a la pantalla de
-inicio*. Queda con su ícono y su nombre, y abre sin la barra del navegador.
+inicio* → **Instalar**, no *Crear acceso directo*. Instalar la trata como una
+app: abre sin la barra del navegador, aparece en la lista de apps del teléfono,
+y Chrome es más propenso a no borrar sus datos cuando falte espacio. Un acceso
+directo es un marcador con ícono que abre una pestaña común.
 
 **Abre sin conexión.** La primera vez necesita señal; después el navegador
 guarda una copia y la app abre igual sin red. Cuando hay señal, siempre trae la
@@ -57,6 +59,10 @@ qué versión estás usando.
 5. **No toques nada más.** *Framework Preset* queda en **Other**; lo demás lo
    decide `vercel.json`, que manda sobre lo que muestre la pantalla.
 6. **Deploy.** Anotá la dirección arriba de todo en este documento.
+7. Comprobá que publique desde `main`: **Settings → Environments → Production
+   → Branch Tracking** tiene que decir `main`. (En versiones viejas de Vercel
+   estaba en *Settings → Git → Production Branch*; ya no.) Al crear el
+   proyecto, Vercel elige `main` solo si existe.
 
 Desde ahí, cada cambio que llegue a `main` se publica solo.
 
