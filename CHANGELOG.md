@@ -4,6 +4,14 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.3.0 — 2026-12-11
+
+### Por dentro
+- **El modelo de datos**: qué se guarda de cada día, de cada toma y de cada
+  tratamiento, y qué no puede pasar. **Todavía no cambia nada en la pantalla**:
+  es la base sobre la que se van a anotar los días. Lo más importante que
+  garantiza: un día que no anotaste nunca se guarda como un día sin dolor.
+
 ## 0.2.0 — 2026-12-11
 
 ### Agregado

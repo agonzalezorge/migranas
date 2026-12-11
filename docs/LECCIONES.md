@@ -108,3 +108,16 @@ antes de construir**. Vale para cualquier archivo generado que no esté en el
 repositorio: si el test no parte de cero, está probando la historia de la
 carpeta.
 
+## L-011 · Una ronda de mutaciones que no reconstruye mata todo, y no prueba nada
+
+En T-002 la primera ronda dio **todas las mutaciones muertas**, y era mentira.
+El script corría los tests sin reconstruir `dist/`, y el test "`dist/` está al
+día con `src/`" se pone en rojo ante **cualquier** cambio de `src/`. Cada
+mutación moría por el motivo equivocado. Repetida reconstruyendo, sobrevivieron
+cinco, entre ellas una que importa: si el nivel 1 contara como "sin dolor",
+ningún test lo veía.
+
+La regla: **una ronda donde no sobrevive nada es sospechosa**. Antes de
+celebrarla, mirar *qué* test mató cada mutación. Y el script de mutaciones
+reconstruye antes de correr los tests, siempre.
+

@@ -8,7 +8,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
 import {
-  fechaLocalISO, partesDeFecha, diaDeLaSemana, formatearFechaLarga,
+  fechaLocalISO, partesDeFecha, diaDeLaSemana, formatearFechaLarga, sumarDias, esFecha,
 } from '../src/core/fechas.js';
 
 test('a las 23:30 en una zona tres horas atrás de UTC, hoy sigue siendo hoy', async () => {
@@ -79,4 +79,33 @@ test('la fecha larga se escribe en español, con setiembre', () => {
   assert.equal(formatearFechaLarga('2026-12-11'), 'viernes 11 de diciembre de 2026');
   assert.equal(formatearFechaLarga('2026-09-06'), 'domingo 6 de setiembre de 2026');
   assert.equal(formatearFechaLarga('2026-06-01'), 'lunes 1 de junio de 2026');
+});
+
+test('sumar días cruza meses, años y febreros', () => {
+  assert.equal(sumarDias('2026-12-01', -1), '2026-11-30');
+  assert.equal(sumarDias('2026-12-31', 1), '2027-01-01');
+  assert.equal(sumarDias('2028-02-28', 1), '2028-02-29');
+  assert.equal(sumarDias('2026-02-28', 1), '2026-03-01');
+  assert.equal(sumarDias('2026-06-15', 0), '2026-06-15');
+  assert.equal(sumarDias('2026-06-15', 30), '2026-07-15');
+});
+
+test('sumar días tampoco depende de la zona horaria', async () => {
+  // Un día de 23 horas por un cambio de hora no puede comerse una fecha.
+  const codigo = `
+    import('${new URL('../src/core/fechas.js', import.meta.url)}').then(({ sumarDias }) => {
+      console.log(sumarDias('2026-03-31', -1), sumarDias('2026-10-03', 1));
+    });`;
+  for (const zona of ['Etc/GMT-14', 'Etc/GMT+12', 'Europe/Madrid', 'America/Santiago']) {
+    const { stdout } = await promisify(execFile)(
+      process.execPath, ['--input-type=module', '-e', codigo],
+      { env: { ...process.env, TZ: zona } },
+    );
+    assert.equal(stdout.trim(), '2026-03-30 2026-10-04', zona);
+  }
+});
+
+test('esFecha dice sí o no, sin lanzar', () => {
+  assert.equal(esFecha('2026-12-11'), true);
+  for (const mala of ['2026-02-30', 'hoy', '', null, undefined, 20261211]) assert.equal(esFecha(mala), false, String(mala));
 });

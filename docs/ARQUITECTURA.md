@@ -11,8 +11,11 @@ src/
   plantilla.html   el HTML con dos huecos: estilos y guión
   estilos.css
   core/            lógica pura, sin navegador. Se prueba con node --test.
-    fechas.js      fechas de calendario, día de la semana, fecha larga
+    fechas.js      fechas de calendario, día de la semana, sumar días
+    texto.js       normalizar texto para comparar (RN-03)
+    escala.js      la escala 0-5 y la recodificación de la escala vieja
     html.js        escapar texto para las pantallas
+    modelo.js      qué se guarda, con qué forma, y las operaciones sobre eso
   datos/           lo que toca el navegador sin dibujar
     instalacion.js trabajador de servicio, manifiesto, almacenamiento permanente
   servicio.js      el trabajador de servicio (va solo en la versión publicada)
@@ -75,3 +78,26 @@ queda la versión anterior— y sirve `public/` con las cabeceras de
   son las guardias.
 - **`package.json` sin dependencias**: existe solo para decirle a Node que los
   `.js` son módulos (`"type": "module"`). No hace falta `npm install`.
+
+## El modelo de datos
+
+```js
+{
+  version: 1,
+  dias: {
+    '2026-12-10': { nivel: 0 },                               // sin dolor
+    '2026-12-11': { nivel: 3, comentario: '…', etiquetas: ['…'] },
+    '2026-06-15': { nivel: 3, nivelOriginal: 5 },              // escala vieja
+    // una fecha que no está es un día sin anotar
+  },
+  tomas:        [{ id, fecha, hora: 'HH:MM' | null, medicamento, cantidad }],
+  tratamientos: [{ id, medicamento, dosis, inicio, fin: fecha | null }],
+  medicamentos: [{ nombre, tipo: 'rescate' | 'crónico', maximoMensual: n | null }],
+  siguienteId:  n,
+}
+```
+
+Las operaciones (`anotarDia`, `agregarToma`, `cambiarDosis`, …) reciben un
+estado y devuelven `{ ok: true, estado }` con uno nuevo, o
+`{ ok: false, errores }`. Nunca modifican el que reciben. Ver D-015.
+

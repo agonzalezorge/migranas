@@ -61,3 +61,27 @@ export function formatearFechaLarga(iso) {
   const { anio, mes, dia } = partesDeFecha(iso);
   return `${DIAS[diaDeLaSemana(iso)]} ${dia} de ${MESES[mes - 1]} de ${anio}`;
 }
+
+/**
+ * La fecha `n` días después (o antes, con `n` negativo). Hace falta para cerrar
+ * un período de tratamiento el día anterior a que empiece el siguiente.
+ */
+export function sumarDias(iso, n) {
+  const { anio, mes, dia } = partesDeFecha(iso);
+  // Acá `toISOString()` sí está bien: la fecha se armó en UTC, así que leerla
+  // en UTC devuelve el mismo día. El problema de `fechaLocalISO` era leer en
+  // UTC un instante armado en hora local.
+  const resultado = new Date(Date.UTC(anio, mes - 1, dia + n));
+  return resultado.toISOString().slice(0, 10);
+}
+
+/** ¿Es un texto `AAAA-MM-DD` que corresponde a un día que existe? */
+export function esFecha(iso) {
+  try {
+    partesDeFecha(iso);
+    return true;
+  } catch {
+    return false;
+  }
+}
+

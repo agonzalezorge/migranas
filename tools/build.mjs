@@ -30,7 +30,10 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 // si te olvidás, la construcción falla y te lo dice.
 export const MODULOS = [
   'src/core/fechas.js',
+  'src/core/texto.js',
+  'src/core/escala.js',
   'src/core/html.js',
+  'src/core/modelo.js',
   'src/datos/instalacion.js',
   'src/ui/app.js',
 ];

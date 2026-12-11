@@ -1,0 +1,366 @@
+// El modelo de datos. Todos los datos de estos tests son inventados (RN-09).
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  estadoVacio, anotarDia, borrarDia, estadoDelDia, validarDia,
+  agregarToma, validarToma, buscarMedicamento, fijarMaximoMensual,
+  agregarTratamiento, cambiarDosis, VERSION_DEL_MODELO,
+} from '../src/core/modelo.js';
+
+/** Corre una operación que tiene que salir bien y devuelve el estado nuevo. */
+function bien(resultado) {
+  assert.equal(resultado.ok, true, `se esperaba éxito y falló: ${resultado.errores?.join(' / ')}`);
+  return resultado.estado;
+}
+
+/** Corre una operación que tiene que fallar y devuelve los errores, unidos. */
+function mal(resultado) {
+  assert.equal(resultado.ok, false, 'se esperaba un error y salió bien');
+  assert.ok(resultado.errores.length > 0);
+  assert.equal(resultado.estado, undefined, 'una operación que falla no devuelve estado');
+  return resultado.errores.join(' / ');
+}
+
+// ── RN-02: un día sin anotar no es un día sin dolor ──────────────────────────
+//
+// Es la regla más importante del proyecto. Si en algún lado se crea un día con
+// 0 por defecto, los promedios dicen que estás mejor de lo que estás, y nada
+// falla. Estos tests son los que tienen que verlo.
+
+test('el estado vacío no tiene ningún día: ni con 0 ni con nada', () => {
+  const estado = estadoVacio();
+  assert.deepEqual(estado.dias, {});
+  assert.equal(estadoDelDia(estado, '2026-12-11').tipo, 'sin anotar');
+});
+
+test('un día sin nivel no se guarda, y no aparece un 0 en su lugar', () => {
+  const estado = estadoVacio();
+  // Sin el campo, el mensaje dice por qué no se guarda: es la regla, explicada.
+  for (const datos of [{}, { comentario: 'algo' }, { etiquetas: ['x'] }]) {
+    assert.match(mal(anotarDia(estado, '2026-12-11', datos)), /Falta el nivel de dolor\. Un día sin nivel es un día sin anotar/);
+  }
+  for (const datos of [{ nivel: undefined }, { nivel: null }]) {
+    assert.match(mal(anotarDia(estado, '2026-12-11', datos)), /entero de 0 a 5/);
+  }
+  assert.deepEqual(estado.dias, {}, 'el estado original no se tocó');
+});
+
+test('el nivel no acepta nada que se parezca a un número sin serlo', () => {
+  // Un "0" de texto, un false o un '' que se cuelan como 0 son la forma más
+  // fácil de romper RN-02 sin que nada falle.
+  for (const nivel of ['0', '3', '', false, true, 0.5, 2.0001, -1, 6, NaN, Infinity, [], {}]) {
+    assert.match(mal(anotarDia(estadoVacio(), '2026-12-11', { nivel })), /entero de 0 a 5/, String(nivel));
+  }
+});
+
+test('anotar una toma no crea el día: tomar un medicamento no dice cuánto dolió', () => {
+  const estado = bien(agregarToma(estadoVacio(), { fecha: '2026-12-11', hora: '10:00', medicamento: 'Remedio A' }));
+  assert.equal(estadoDelDia(estado, '2026-12-11').tipo, 'sin anotar');
+  assert.deepEqual(estado.dias, {});
+});
+
+test('agregar un tratamiento no crea ningún día', () => {
+  const estado = bien(agregarTratamiento(estadoVacio(),
+    { medicamento: 'Crónico B', dosis: '10 mg', inicio: '2026-11-01' }));
+  assert.deepEqual(estado.dias, {});
+});
+
+test('los tres estados se distinguen en el dato', () => {
+  let estado = estadoVacio();
+  for (let nivel = 0; nivel <= 5; nivel += 1) {
+    estado = bien(anotarDia(estado, `2026-11-0${nivel + 1}`, { nivel }));
+  }
+  estado = bien(anotarDia(estado, '2026-12-01', { nivel: 0 }));
+  estado = bien(anotarDia(estado, '2026-12-02', { nivel: 3 }));
+
+  // El 1 es el dolor más leve que vale la pena anotar, y es dolor (RN-01):
+  // cada nivel de 1 a 5 es "con dolor", y solo el 0 es "sin dolor".
+  assert.equal(estadoDelDia(estado, '2026-11-01').tipo, 'sin dolor');
+  for (let nivel = 1; nivel <= 5; nivel += 1) {
+    assert.equal(estadoDelDia(estado, `2026-11-0${nivel + 1}`).tipo, 'con dolor', `nivel ${nivel}`);
+  }
+  assert.equal(estadoDelDia(estado, '2026-12-01').tipo, 'sin dolor');
+  assert.equal(estadoDelDia(estado, '2026-12-02').tipo, 'con dolor');
+  assert.equal(estadoDelDia(estado, '2026-12-03').tipo, 'sin anotar');
+  assert.equal(estadoDelDia(estado, '2026-12-03').dia, undefined);
+  assert.equal(Object.keys(estado.dias).length, 8);
+});
+
+test('el 0 se guarda como 0, que es un dato', () => {
+  const estado = bien(anotarDia(estadoVacio(), '2026-12-11', { nivel: 0 }));
+  assert.deepEqual(estado.dias['2026-12-11'], { nivel: 0 });
+});
+
+test('borrar un día lo devuelve a sin anotar, no a 0', () => {
+  let estado = bien(anotarDia(estadoVacio(), '2026-12-11', { nivel: 4 }));
+  estado = bien(borrarDia(estado, '2026-12-11'));
+  assert.equal(estadoDelDia(estado, '2026-12-11').tipo, 'sin anotar');
+  assert.ok(!('2026-12-11' in estado.dias));
+});
+
+test('borrar un día que no estaba anotado lo dice, en vez de no hacer nada', () => {
+  // L-005: un "no pasó nada" callado no distingue un caso raro de un error.
+  assert.match(mal(borrarDia(estadoVacio(), '2026-12-11')), /no estaba anotado/);
+});
+
+// ── Días ─────────────────────────────────────────────────────────────────────
+
+test('el estado lleva la versión del modelo', () => {
+  assert.equal(estadoVacio().version, VERSION_DEL_MODELO);
+  assert.equal(VERSION_DEL_MODELO, 1);
+});
+
+test('cada nivel de 0 a 5 se acepta', () => {
+  for (let nivel = 0; nivel <= 5; nivel += 1) {
+    assert.equal(bien(anotarDia(estadoVacio(), '2026-12-11', { nivel })).dias['2026-12-11'].nivel, nivel);
+  }
+});
+
+test('una fecha que no existe no se anota', () => {
+  for (const fecha of ['2026-02-30', '11/12/2026', '', undefined]) {
+    assert.match(mal(anotarDia(estadoVacio(), fecha, { nivel: 2 })), /no es una fecha válida/, String(fecha));
+  }
+});
+
+test('corregir el nivel no borra el comentario ni las etiquetas', () => {
+  let estado = bien(anotarDia(estadoVacio(), '2026-12-11', { nivel: 2, comentario: 'Nota', etiquetas: ['uno'] }));
+  estado = bien(anotarDia(estado, '2026-12-11', { nivel: 4 }));
+  assert.deepEqual(estado.dias['2026-12-11'], { nivel: 4, comentario: 'Nota', etiquetas: ['uno'] });
+});
+
+test('un comentario vacío se saca, y uno con texto queda como se escribió', () => {
+  let estado = bien(anotarDia(estadoVacio(), '2026-12-11', { nivel: 2, comentario: '  Así, con Tildes  ' }));
+  assert.equal(estado.dias['2026-12-11'].comentario, '  Así, con Tildes  ');
+  estado = bien(anotarDia(estado, '2026-12-11', { comentario: '   ' }));
+  assert.deepEqual(estado.dias['2026-12-11'], { nivel: 2 });
+});
+
+test('las etiquetas se limpian: bordes, vacías y repetidas al normalizar', () => {
+  // RN-03: "Dormí mal" y "dormi mal " son la misma etiqueta. Gana la primera
+  // forma escrita, sin cambiarle tildes ni mayúsculas.
+  const estado = bien(anotarDia(estadoVacio(), '2026-12-11',
+    { nivel: 1, etiquetas: [' Dormí mal ', 'dormi  MAL', '', '   ', 'Vino'] }));
+  assert.deepEqual(estado.dias['2026-12-11'].etiquetas, ['Dormí mal', 'Vino']);
+});
+
+test('una lista de etiquetas que queda vacía no se guarda', () => {
+  const estado = bien(anotarDia(estadoVacio(), '2026-12-11', { nivel: 1, etiquetas: ['  '] }));
+  assert.deepEqual(estado.dias['2026-12-11'], { nivel: 1 });
+});
+
+test('validarDia rechaza etiquetas que no son una lista de textos, y repetidas', () => {
+  // `anotarDia` limpia antes de validar, así que esto es lo que la lectura de
+  // un respaldo (T-003) va a ver: datos que no pasaron por la limpieza.
+  assert.match(validarDia('2026-12-11', { nivel: 1, etiquetas: 'vino' }).join(), /lista/);
+  assert.match(validarDia('2026-12-11', { nivel: 1, etiquetas: ['vino', 3] }).join(), /vacía/);
+  assert.match(validarDia('2026-12-11', { nivel: 1, etiquetas: ['vino', '   '] }).join(), /vacía/);
+  assert.match(validarDia('2026-12-11', { nivel: 1, etiquetas: ['Vino', 'vino '] }).join(), /repetida/);
+  assert.match(validarDia('2026-12-11', { nivel: 1, comentario: 4 }).join(), /texto/);
+  assert.deepEqual(validarDia('2026-12-11', { nivel: 1, etiquetas: ['Vino', 'Café'] }), []);
+});
+
+test('un campo desconocido se rechaza: un "nivell" no se guarda callado', () => {
+  assert.match(mal(anotarDia(estadoVacio(), '2026-12-11', { nivel: 1, nivell: 3 })), /campo desconocido: "nivell"/);
+});
+
+test('validarDia rechaza lo que no tiene forma de día', () => {
+  for (const malo of [null, 3, 'nivel', [1]]) {
+    assert.match(validarDia('2026-12-11', malo).join(), /forma de día/, String(malo));
+  }
+});
+
+test('anotar no cambia el estado que recibe', () => {
+  const estado = bien(anotarDia(estadoVacio(), '2026-12-10', { nivel: 1 }));
+  const copia = structuredClone(estado);
+  bien(anotarDia(estado, '2026-12-11', { nivel: 2 }));
+  bien(anotarDia(estado, '2026-12-10', { nivel: 5 }));
+  bien(borrarDia(estado, '2026-12-10'));
+  assert.deepEqual(estado, copia);
+});
+
+// ── El nivel original de la escala vieja (RN-08) ─────────────────────────────
+
+test('un día de la escala vieja guarda su nivel original junto al convertido', () => {
+  const estado = bien(anotarDia(estadoVacio(), '2026-06-15', { nivel: 3, nivelOriginal: 5 }));
+  assert.deepEqual(estado.dias['2026-06-15'], { nivel: 3, nivelOriginal: 5 });
+});
+
+test('el nivel original tiene que convertirse en el nivel guardado', () => {
+  assert.match(mal(anotarDia(estadoVacio(), '2026-06-15', { nivel: 4, nivelOriginal: 5 })),
+    /se convierte en 3, no en 4/);
+  assert.match(mal(anotarDia(estadoVacio(), '2026-06-15', { nivel: 3, nivelOriginal: 11 })),
+    /no es un nivel de la escala 1 a 10/);
+});
+
+test('un día de la escala nueva no puede tener nivel original', () => {
+  // Es la regla por fecha (RN-08): desde diciembre no hay nada que convertir.
+  assert.match(mal(anotarDia(estadoVacio(), '2026-12-01', { nivel: 3, nivelOriginal: 5 })), /escala vieja/);
+  bien(anotarDia(estadoVacio(), '2026-11-30', { nivel: 3, nivelOriginal: 5 }));
+});
+
+// ── Tomas ────────────────────────────────────────────────────────────────────
+
+test('una toma lleva id, hora y cantidad, y el medicamento entra al catálogo', () => {
+  const resultado = agregarToma(estadoVacio(), { fecha: '2026-12-11', hora: '08:30', medicamento: ' Remedio A ', cantidad: 2 });
+  const estado = bien(resultado);
+  assert.deepEqual(estado.tomas, [{ id: 1, fecha: '2026-12-11', hora: '08:30', medicamento: 'Remedio A', cantidad: 2 }]);
+  assert.equal(resultado.id, 1);
+  assert.deepEqual(estado.medicamentos, [{ nombre: 'Remedio A', tipo: 'rescate', maximoMensual: null }]);
+  assert.equal(estado.siguienteId, 2);
+});
+
+test('una toma sin hora es válida, y queda sin hora: no se inventa (RN-10)', () => {
+  const estado = bien(agregarToma(estadoVacio(), { fecha: '2026-06-15', medicamento: 'Remedio A' }));
+  assert.equal(estado.tomas[0].hora, null);
+  assert.equal(estado.tomas[0].cantidad, 1);
+});
+
+test('la segunda vez gana la forma del medicamento que ya existe (L-002)', () => {
+  let estado = bien(agregarToma(estadoVacio(), { fecha: '2026-12-10', medicamento: 'Remedio Ácido' }));
+  estado = bien(agregarToma(estado, { fecha: '2026-12-11', medicamento: 'remedio acido  ' }));
+  assert.deepEqual(estado.tomas.map((t) => t.medicamento), ['Remedio Ácido', 'Remedio Ácido']);
+  assert.equal(estado.medicamentos.length, 1);
+  assert.deepEqual(estado.tomas.map((t) => t.id), [1, 2]);
+});
+
+test('una hora mal escrita se rechaza', () => {
+  for (const hora of ['8:30', '24:00', '12:60', '1230', '', 'mañana', 830]) {
+    assert.match(mal(agregarToma(estadoVacio(), { fecha: '2026-12-11', hora, medicamento: 'A' })), /hora HH:MM/, String(hora));
+  }
+  for (const hora of ['00:00', '23:59', '09:05']) {
+    bien(agregarToma(estadoVacio(), { fecha: '2026-12-11', hora, medicamento: 'A' }));
+  }
+});
+
+test('una toma sin medicamento, sin fecha o con cantidad rara se rechaza', () => {
+  assert.match(mal(agregarToma(estadoVacio(), { fecha: '2026-12-11', medicamento: '  ' })), /Falta el medicamento/);
+  assert.match(mal(agregarToma(estadoVacio(), { fecha: '2026-12-11' })), /Falta el medicamento/);
+  assert.match(mal(agregarToma(estadoVacio(), { fecha: '2026-13-11', medicamento: 'A' })), /fecha válida/);
+  for (const cantidad of [0, -1, 1.5, '2', null]) {
+    assert.match(mal(agregarToma(estadoVacio(), { fecha: '2026-12-11', medicamento: 'A', cantidad })), /cantidad/, String(cantidad));
+  }
+});
+
+test('validarToma junta todos los errores, no solo el primero', () => {
+  assert.equal(validarToma({ fecha: 'x', hora: 'y', medicamento: '', cantidad: 0 }).length, 4);
+});
+
+test('un medicamento crónico no se puede anotar como toma de rescate', () => {
+  // Si se pudiera, el conteo de rescate del mes —el número que va a la
+  // consulta— se contaminaría con el crónico (CU-03).
+  const estado = bien(agregarTratamiento(estadoVacio(), { medicamento: 'Crónico B', dosis: '10 mg', inicio: '2026-11-01' }));
+  assert.match(mal(agregarToma(estado, { fecha: '2026-12-11', medicamento: 'cronico b' })), /crónico, no rescate/);
+});
+
+// ── Catálogo ─────────────────────────────────────────────────────────────────
+
+test('el máximo mensual lo fija el usuario, y empieza sin ninguno (RN-07)', () => {
+  let estado = bien(agregarToma(estadoVacio(), { fecha: '2026-12-11', medicamento: 'Remedio A' }));
+  assert.equal(buscarMedicamento(estado, 'remedio a').maximoMensual, null);
+
+  estado = bien(fijarMaximoMensual(estado, 'REMEDIO A', 10));
+  assert.equal(buscarMedicamento(estado, 'Remedio A').maximoMensual, 10);
+
+  estado = bien(fijarMaximoMensual(estado, 'Remedio A', null));
+  assert.equal(buscarMedicamento(estado, 'Remedio A').maximoMensual, null);
+});
+
+test('un máximo raro o de un medicamento que no existe se rechaza', () => {
+  const estado = bien(agregarToma(estadoVacio(), { fecha: '2026-12-11', medicamento: 'Remedio A' }));
+  for (const maximo of [0, 32, 2.5, '10', undefined]) {
+    assert.match(mal(fijarMaximoMensual(estado, 'Remedio A', maximo)), /entre 1 y 31/, String(maximo));
+  }
+  bien(fijarMaximoMensual(estado, 'Remedio A', 31));
+  bien(fijarMaximoMensual(estado, 'Remedio A', 1));
+  assert.match(mal(fijarMaximoMensual(estado, 'Otro', 5)), /no está en el catálogo/);
+});
+
+test('buscar un medicamento que no está devuelve null', () => {
+  assert.equal(buscarMedicamento(estadoVacio(), 'Nada'), null);
+});
+
+// ── Tratamientos ─────────────────────────────────────────────────────────────
+
+test('un tratamiento es un período; abierto si no tiene fin', () => {
+  const resultado = agregarTratamiento(estadoVacio(), { medicamento: 'Crónico B', dosis: ' 10 mg ', inicio: '2026-11-01' });
+  const estado = bien(resultado);
+  assert.deepEqual(estado.tratamientos, [{ id: 1, medicamento: 'Crónico B', dosis: '10 mg', inicio: '2026-11-01', fin: null }]);
+  assert.equal(resultado.id, 1);
+  assert.deepEqual(estado.medicamentos, [{ nombre: 'Crónico B', tipo: 'crónico', maximoMensual: null }]);
+  assert.deepEqual(estado.tomas, [], 'un tratamiento no genera tomas (CU-03)');
+});
+
+test('un tratamiento que termina antes de empezar, o sin dosis, se rechaza', () => {
+  assert.match(mal(agregarTratamiento(estadoVacio(), { medicamento: 'B', dosis: '1', inicio: '2026-11-10', fin: '2026-11-09' })), /antes de empezar/);
+  bien(agregarTratamiento(estadoVacio(), { medicamento: 'B', dosis: '1', inicio: '2026-11-10', fin: '2026-11-10' }));
+  assert.match(mal(agregarTratamiento(estadoVacio(), { medicamento: 'B', dosis: ' ', inicio: '2026-11-10' })), /Falta la dosis/);
+  assert.match(mal(agregarTratamiento(estadoVacio(), { medicamento: '', dosis: '1', inicio: '2026-11-10' })), /Falta el medicamento/);
+  assert.match(mal(agregarTratamiento(estadoVacio(), { medicamento: 'B', dosis: '1', inicio: 'ayer' })), /inicio válida/);
+  assert.match(mal(agregarTratamiento(estadoVacio(), { medicamento: 'B', dosis: '1', inicio: '2026-11-10', fin: 'luego' })), /fin válida/);
+});
+
+test('dos períodos del mismo medicamento no se pueden pisar', () => {
+  let estado = bien(agregarTratamiento(estadoVacio(), { medicamento: 'Crónico B', dosis: '10', inicio: '2026-10-01', fin: '2026-10-31' }));
+
+  // Pisa el último día, empieza adentro, envuelve entero, y uno abierto antes.
+  for (const [inicio, fin] of [['2026-10-31', null], ['2026-10-15', '2026-11-15'], ['2026-09-01', '2026-12-01'], ['2026-09-01', null]]) {
+    assert.match(mal(agregarTratamiento(estado, { medicamento: 'crónico b', dosis: '20', inicio, fin })), /Se pisa/, `${inicio}..${fin}`);
+  }
+  // Al día siguiente, o terminando el día antes, no pisa.
+  estado = bien(agregarTratamiento(estado, { medicamento: 'Crónico B', dosis: '20', inicio: '2026-11-01' }));
+  bien(agregarTratamiento(estado, { medicamento: 'Crónico B', dosis: '5', inicio: '2026-09-01', fin: '2026-09-30' }));
+  // Otro medicamento en el mismo período, sí.
+  bien(agregarTratamiento(estado, { medicamento: 'Crónico C', dosis: '1', inicio: '2026-10-01' }));
+});
+
+test('un período abierto pisa a cualquiera que empiece después', () => {
+  // Abierto quiere decir "sigue hasta hoy": un período nuevo del mismo
+  // medicamento que empiece después es un cambio de dosis mal cargado.
+  const estado = bien(agregarTratamiento(estadoVacio(), { medicamento: 'Crónico B', dosis: '10', inicio: '2026-10-01' }));
+  assert.match(mal(agregarTratamiento(estado, { medicamento: 'Crónico B', dosis: '20', inicio: '2027-03-01', fin: '2027-03-31' })), /Se pisa/);
+  assert.match(mal(agregarTratamiento(estado, { medicamento: 'Crónico B', dosis: '20', inicio: '2027-03-01' })), /Se pisa/);
+  bien(agregarTratamiento(estado, { medicamento: 'Crónico B', dosis: '5', inicio: '2026-09-01', fin: '2026-09-30' }));
+});
+
+test('un medicamento de rescate no se puede cargar como tratamiento', () => {
+  const estado = bien(agregarToma(estadoVacio(), { fecha: '2026-12-11', medicamento: 'Remedio A' }));
+  assert.match(mal(agregarTratamiento(estado, { medicamento: 'Remedio A', dosis: '1', inicio: '2026-12-01' })), /rescate, no crónico/);
+});
+
+test('cambiar la dosis cierra el período el día antes y abre otro (D-005)', () => {
+  let estado = bien(agregarTratamiento(estadoVacio(), { medicamento: 'Crónico B', dosis: '10 mg', inicio: '2026-11-01' }));
+  const resultado = cambiarDosis(estado, 1, { dosis: '20 mg', desde: '2026-12-01' });
+  estado = bien(resultado);
+  assert.equal(resultado.id, 2);
+  assert.deepEqual(estado.tratamientos, [
+    { id: 1, medicamento: 'Crónico B', dosis: '10 mg', inicio: '2026-11-01', fin: '2026-11-30' },
+    { id: 2, medicamento: 'Crónico B', dosis: '20 mg', inicio: '2026-12-01', fin: null },
+  ]);
+  assert.equal(estado.siguienteId, 3);
+});
+
+test('cambiar la dosis de un período cerrado mantiene su fin en el nuevo', () => {
+  let estado = bien(agregarTratamiento(estadoVacio(), { medicamento: 'B', dosis: '1', inicio: '2026-10-01', fin: '2026-10-31' }));
+  estado = bien(cambiarDosis(estado, 1, { dosis: '2', desde: '2026-10-31' }));
+  assert.deepEqual(estado.tratamientos.map((t) => [t.dosis, t.inicio, t.fin]),
+    [['1', '2026-10-01', '2026-10-30'], ['2', '2026-10-31', '2026-10-31']]);
+});
+
+test('cambiar la dosis fuera del período, o sin dosis, se rechaza', () => {
+  const estado = bien(agregarTratamiento(estadoVacio(), { medicamento: 'B', dosis: '1', inicio: '2026-10-01', fin: '2026-10-31' }));
+  assert.match(mal(cambiarDosis(estado, 1, { dosis: '2', desde: '2026-10-01' })), /después del 2026-10-01/);
+  assert.match(mal(cambiarDosis(estado, 1, { dosis: '2', desde: '2026-09-15' })), /después del/);
+  assert.match(mal(cambiarDosis(estado, 1, { dosis: '2', desde: '2026-11-01' })), /terminó el 2026-10-31/);
+  assert.match(mal(cambiarDosis(estado, 1, { dosis: '', desde: '2026-10-10' })), /Falta la dosis/);
+  assert.match(mal(cambiarDosis(estado, 1, { dosis: '2', desde: 'mañana' })), /fecha válida/);
+  assert.match(mal(cambiarDosis(estado, 99, { dosis: '2', desde: '2026-10-10' })), /no existe/);
+});
+
+test('los ids no se repiten entre tomas y tratamientos', () => {
+  let estado = bien(agregarToma(estadoVacio(), { fecha: '2026-12-11', medicamento: 'A' }));
+  estado = bien(agregarTratamiento(estado, { medicamento: 'B', dosis: '1', inicio: '2026-12-01' }));
+  estado = bien(agregarToma(estado, { fecha: '2026-12-11', medicamento: 'A' }));
+  assert.deepEqual([...estado.tomas.map((t) => t.id), ...estado.tratamientos.map((t) => t.id)].sort(), [1, 2, 3]);
+});

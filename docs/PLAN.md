@@ -15,8 +15,14 @@ claro y oscuro.
 
 **2026-12-11 · v0.2.0** — T-018 hecha: la app queda lista para publicarse en
 Vercel, abre sin conexión y se puede agregar a la pantalla de inicio. Falta que
-el usuario cree el proyecto en Vercel (pasos en `docs/USO.md`). **Lo próximo es
-T-002**, el modelo de datos.
+el usuario cree el proyecto en Vercel (pasos en `docs/USO.md`).
+
+**2026-12-11** — Publicada en `https://migranas-three.vercel.app/` y comprobada
+con las cabeceras reales. Desde ahora el agente sube a `main` (D-014).
+
+**2026-12-11 · v0.3.0** — T-002 hecha: `core/modelo.js`, `core/escala.js` y
+`core/texto.js`, 123 tests, ronda de mutaciones limpia. **Lo próximo es T-003**:
+guardar y leer del dispositivo.
 
 ## El orden, y su motivo
 
@@ -29,7 +35,7 @@ se pierden al recargar no sirve de nada.
 | T-000 | Leer el Excel, resolver dudas, escribir los documentos | **Hecha** | — |
 | T-001 | El esqueleto: build, tests, guardia de red, un HTML que abre | **Hecha** (v0.1.0) | — |
 | T-018 | Publicar en Vercel, abrir sin conexión, ícono | **Hecha** (v0.2.0) | T-001 |
-| T-002 | El modelo de datos y sus validaciones (`core/modelo.js`) | Pendiente | T-001 |
+| T-002 | El modelo de datos y sus validaciones (`core/modelo.js`) | **Hecha** (v0.3.0) | T-001 |
 | T-003 | Guardar y leer del dispositivo, con migración e incidencias | Pendiente | T-002 |
 | T-004 | **CU-01**: anotar el dolor del día, en un toque | Pendiente | T-003 |
 | T-005 | **CU-11**: bajar un respaldo y volver a cargarlo | Pendiente | T-003 |
@@ -106,7 +112,7 @@ Lo que queda para otras tareas:
   (`pedirPersistencia` ya lo pregunta y devuelve `sí`, `no` o `no se sabe`), y
   decir con todas las letras que el respaldo es la única red de seguridad.
 
-### T-002 · El modelo de datos
+### T-002 · El modelo de datos — **Hecha** (2026-12-11)
 
 Lo que este modelo tiene que poder decir, y que se decidió antes de escribirlo:
 
@@ -115,6 +121,18 @@ Lo que este modelo tiene que poder decir, y que se decidió antes de escribirlo:
 - Una toma **sin hora** es válida (RN-10).
 - Un tratamiento es un período **por dosis** (CU-03).
 - La recodificación es por **fecha** (mayo a noviembre), no por valor (RN-08).
+
+**Cómo quedó**: ver D-015. Quedan dos preguntas para el usuario, que no
+bloquean nada hasta T-006 y T-014:
+
+- **Duración y síntomas del día.** El vocabulario los nombra, pero ningún caso
+  de uso dice qué son: ¿la duración en horas, en "mañana / tarde / todo el
+  día"…? ¿Los síntomas son una lista fija (náuseas, aura, luz) o texto libre
+  como las etiquetas? No se modelaron hasta saberlo.
+- **La cantidad de una toma.** CU-02 la pide. ¿Los "consumos" de CU-08 suman
+  cantidades (dos pastillas juntas = 2) o cuentan tomas (= 1)? Y en el Excel, un
+  `2` en la celda ¿fueron dos tomas separadas o una de dos? D-004 eligió "dos
+  tomas"; si era una de dos, se importa distinto.
 
 ### T-004 · Anotar el dolor del día
 

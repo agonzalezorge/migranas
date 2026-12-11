@@ -144,3 +144,38 @@ de mutaciones y el recorrido en el navegador. Desde T-003 va a haber datos
 guardados: un cambio que rompa su lectura puede afectarlos, y por eso el
 respaldo (T-005) está antes que casi todo lo demás.
 
+## D-015 · La forma del modelo de datos (agente, 2026-12-11)
+
+Decisiones de T-002, todas en `src/core/modelo.js`:
+
+- **Los días son un objeto con la fecha como clave**, no una lista. "Como mucho
+  un día por fecha" deja de ser una regla que hay que cuidar: es la forma del
+  dato y no se puede romper.
+- **El nivel es obligatorio y no tiene valor por defecto.** Un día sin nivel no
+  se guarda: ni siquiera un día con solo un comentario. Si se aceptara, habría
+  un cuarto estado ("anotado sin nivel") que algún cálculo terminaría tratando
+  como 0. *Si el usuario quiere comentar un día sin decir el nivel, esto se
+  revisa.*
+- **Solo enteros de 0 a 5.** Un `"0"` de texto, un `false` o un `''` no pasan:
+  son la forma más fácil de que se cuele un 0 que nadie anotó.
+- **Los días de la escala vieja guardan su `nivelOriginal`** (1-10) junto al
+  convertido. La recodificación es lo más riesgoso del proyecto (RN-08); así no
+  destruye el dato, y si algún día la tabla se corrige, el historial se vuelve a
+  convertir sin el Excel. Una validación exige que el original se convierta en
+  el guardado, y que solo lo tengan fechas anteriores a diciembre.
+- **Un campo desconocido se rechaza**, en vez de guardarse callado: un `nivell`
+  mal escrito tiene que fallar, no perderse.
+- **Las operaciones no modifican el estado: devuelven uno nuevo**, como
+  `{ ok, estado }` o `{ ok: false, errores }`. Una operación que falla no deja
+  nada a medio cambiar, y deshacer (CU-13) es volver al estado anterior.
+- **Los ids son un contador del estado** (`siguienteId`), no números al azar:
+  los tests pueden decir qué id esperan, y no se repiten entre tomas y
+  tratamientos.
+- **Un medicamento es de rescate o crónico, no las dos cosas.** Anotar como toma
+  uno que está en el catálogo como crónico falla: si no, el conteo de rescate —el
+  número que va a la consulta— se contaminaría.
+- **Dos períodos del mismo medicamento no se pisan.** Un cambio de dosis se hace
+  con `cambiarDosis`, que cierra el anterior el día antes.
+- **Duración y síntomas no se modelaron todavía**: ningún caso de uso dice qué
+  son. Preguntado al usuario (ver PLAN, T-002).
+
