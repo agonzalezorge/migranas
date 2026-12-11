@@ -29,6 +29,8 @@ test('la guardia rechaza cada forma de sacar datos', () => {
     ['una hoja de estilos externa', '<link rel="stylesheet" href="x.css">'],
     ['un @import', '@import "fuente.css";'],
     ['un url() de estilos', 'body { background: url(fondo.png); }'],
+    ['un URL() de estilos en mayúsculas', 'body { background: URL("fondo.png"); }'],
+    ['un url() después de una coma', 'body { background: none,url(fondo.png); }'],
     ['una imagen externa', '<img src="foto.png">'],
     ['un iframe', '<iframe></iframe>'],
     ['un ícono externo', '<link rel="icon" href="/favicon.ico">'],
@@ -43,6 +45,8 @@ test('lo que viaja dentro del archivo sí se acepta', () => {
   assert.equal(buscarFugas('<img src="data:image/png;base64,iVBORw0KGgo=">'), null);
   assert.equal(buscarFugas('<link rel="icon" href="data:,">'), null);
   assert.equal(buscarFugas('body { background: url(data:image/png;base64,AAA); }'), null);
+  // El respaldo se arma en la memoria del teléfono: no es una salida.
+  assert.equal(buscarFugas('enlace.href = URL.createObjectURL(archivo); URL.revokeObjectURL(enlace.href);'), null);
 });
 
 test('la guardia muerde sobre el archivo real, no solo sobre ejemplos inventados', async () => {

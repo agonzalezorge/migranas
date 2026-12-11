@@ -309,6 +309,87 @@ legend { font-weight: 600; padding: 0; margin-bottom: 0.5rem; }
   font-weight: 600;
   cursor: pointer;
 }
+
+/* ── El respaldo (CU-11) ──────────────────────────────────────────────────── */
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin: 0.75rem 0;
+}
+
+.principal, .secundario, .boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  text-align: center;
+}
+
+.principal {
+  border: 1px solid var(--acento);
+  background: var(--acento);
+  color: var(--superficie);
+}
+
+.secundario {
+  border: 1px solid var(--acento);
+  background: var(--superficie);
+  color: var(--acento);
+}
+
+.apagado, .principal:disabled, .secundario:disabled { opacity: 0.5; cursor: default; }
+
+/* El selector de archivo del navegador no se puede pintar: se esconde y la
+   etiqueta que lo envuelve hace de botón. Escondido así, y no con
+   `display: none`, sigue recibiendo el foco del teclado. */
+.oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+
+.boton:focus-within { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+.previa {
+  margin-top: 1rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--borde);
+  border-left: 4px solid var(--acento);
+  border-radius: 8px;
+  background: var(--fondo);
+  overflow-wrap: anywhere;
+}
+
+.previa h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+.previa p { margin: 0 0 0.5rem; }
+.previa .acciones { margin-bottom: 0; }
+
+.fechas-sueltas { font-variant-numeric: tabular-nums; }
+
+.copias { margin-top: 1rem; }
+.copias summary { cursor: pointer; font-weight: 600; min-height: 2.75rem; display: flex; align-items: center; }
+.copias ul { list-style: none; padding: 0; margin: 0.5rem 0 0; }
+
+.copias li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.375rem 0;
+  border-top: 1px solid var(--borde);
+  font-variant-numeric: tabular-nums;
+}
 </style>
 </head>
 <body>
@@ -322,7 +403,7 @@ legend { font-weight: 600; padding: 0; margin-bottom: 0.5rem; }
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.6.0";
+globalThis.__MIGRANAS_VERSION__ = "0.7.0";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.
@@ -1323,6 +1404,128 @@ function diasSinAnotar(estado, hoy) {
   return faltan;
 }
 
+// ── src/core/respaldo.js ────────────────────────────────────────
+// El respaldo (CU-11): bajar los datos a un archivo y volver a cargarlos.
+//
+// Esta no es una función más: **es la única copia que el usuario va a tener
+// fuera del teléfono**. Los datos viven en un solo navegador, sin servidor y
+// sin papelera; borrar los datos del navegador se lleva meses de registro.
+// Patrón traído de Viajecor, con tres reglas:
+//
+//   1. **Se respalda todo**, no lo que se está mirando.
+//   2. **El archivo se lee sin la app**: JSON con sangría y nombres en
+//      castellano. Si dentro de cinco años la app no abre, el registro se
+//      sigue entendiendo con cualquier editor de texto.
+//   3. **Cargar un respaldo primero muestra qué va a pasar**, con números, y
+//      recién después cambia algo.
+//
+// Este archivo no toca el navegador (regla 2 de CLAUDE.md): arma y lee texto.
+// Descargar y guardar es cosa de `ui/app.js` y `datos/almacenamiento.js`.
+
+
+
+/**
+ * `migranas-2026-12-11.json`. La fecha va en formato AAAA-MM-DD para que
+ * varios respaldos en una carpeta queden en orden al ordenarlos por nombre.
+ */
+function nombreDelRespaldo(fecha) {
+  return `migranas-${fecha}.json`;
+}
+
+/**
+ * El contenido del archivo. Lleva, además de los datos, de dónde salió y
+ * cuándo: un archivo encontrado dentro de tres años tiene que explicarse solo.
+ */
+function contenidoDelRespaldo(estado, { fecha, versionApp }) {
+  const respaldo = {
+    // Estos tres campos son para quien lea el archivo; al cargarlo, solo se
+    // muestran en la previa.
+    aplicacion: 'Migrañas',
+    exportado: fecha,
+    versionApp,
+    ...estado,
+  };
+  return `${JSON.stringify(respaldo, null, 2)}\n`;
+}
+
+/**
+ * Lee el texto de un archivo de respaldo. **Nunca lanza un error**: devuelve
+ * `{ error }` con un motivo que se entiende, o lo leído.
+ *
+ * Lo leído pasa por **la misma puerta que lo guardado en el teléfono**
+ * (`leerGuardado`): un archivo editado a mano no puede meter nada que la app no
+ * aceptaría, y lo que no se entiende queda afuera con aviso, igual que al abrir.
+ */
+function leerRespaldo(texto) {
+  if (typeof texto !== 'string' || texto.trim() === '') return { error: 'El archivo está vacío.' };
+
+  let leido;
+  try {
+    leido = JSON.parse(texto);
+  } catch {
+    return { error: 'Este archivo no es un respaldo de Migrañas: no se pudo leer como JSON. ¿Se copió a medias?' };
+  }
+  if (leido === null || typeof leido !== 'object' || Array.isArray(leido)) {
+    return { error: 'Este archivo no tiene la forma de un respaldo de Migrañas.' };
+  }
+  if (leido.dias === undefined || !Number.isInteger(leido.version)) {
+    return {
+      error: 'Este archivo no tiene días ni versión, así que no parece un respaldo de Migrañas. ' +
+        'Los respaldos se llaman migranas-AAAA-MM-DD.json.',
+    };
+  }
+  if (leido.version > VERSION_DEL_MODELO) {
+    return {
+      error: `Este respaldo lo hizo una versión más nueva de la app (formato ${leido.version}; ` +
+        `esta entiende hasta el ${VERSION_DEL_MODELO}). Abrí la app actualizada para cargarlo.`,
+    };
+  }
+
+  // `leerGuardado` arma el estado solo con los campos que conoce: los que el
+  // archivo trae para quien lo lea (`aplicacion`, `exportado`...) no entran.
+  const lectura = leerGuardado(leido);
+  return {
+    estado: lectura.estado,
+    incidencias: lectura.incidencias,
+    exportado: esFecha(leido.exportado) ? leido.exportado : null,
+    versionApp: typeof leido.versionApp === 'string' ? leido.versionApp : null,
+  };
+}
+
+/**
+ * Qué pasaría si se carga el respaldo, **sin cambiar nada**: es lo que se le
+ * muestra al usuario antes de que decida.
+ *
+ * Cargar un respaldo **reemplaza** lo que hay (D-019). Por eso el número que
+ * más importa es `sePierden`: los días que hay ahora en el teléfono y el
+ * archivo no tiene. Es el que nadie mira y el que más duele.
+ */
+function previsualizar(actual, leido) {
+  const ahora = actual.dias;
+  const delArchivo = leido.estado.dias;
+  const fechasAhora = Object.keys(ahora);
+  return {
+    diasEnArchivo: Object.keys(delArchivo).length,
+    diasAhora: fechasAhora.length,
+    sePierden: fechasAhora.filter((f) => !(f in delArchivo)).sort(),
+    cambian: fechasAhora.filter((f) => f in delArchivo && !mismoDia(ahora[f], delArchivo[f])).sort(),
+    tomas: leido.estado.tomas.length,
+    tratamientos: leido.estado.tratamientos.length,
+    exportado: leido.exportado,
+    versionApp: leido.versionApp,
+    incidencias: leido.incidencias,
+  };
+}
+
+/**
+ * ¿Dicen lo mismo dos días? Compara campo por campo y no el texto entero: el
+ * mismo día puede tener los campos en otro orden, y eso no es un cambio.
+ */
+function mismoDia(a, b) {
+  const ordenado = (dia) => JSON.stringify(Object.keys(dia).sort().map((k) => [k, dia[k]]));
+  return ordenado(a) === ordenado(b);
+}
+
 // ── src/datos/instalacion.js ────────────────────────────────────
 // Lo que la app le pide al navegador para portarse como una app. Traído de
 // Viajecor.
@@ -1633,6 +1836,227 @@ function puedeGuardarAlgo(almacen) {
   }
 }
 
+/**
+ * Carga un respaldo **en lugar de** lo que hay (D-019). Antes de escribir,
+ * aparta lo que había, entero: si el archivo era el equivocado, lo anterior
+ * todavía está y se puede bajar desde la sección de respaldo.
+ *
+ * Si hay algo guardado y no se puede apartar, **no reemplaza**: ante la duda,
+ * no se escribe.
+ *
+ * Devuelve `{ ok: true, rescate }` (la clave de lo apartado, o `null` si no
+ * había nada) o `{ ok: false, error }`.
+ */
+function reemplazarConRespaldo(almacen, estado, ahora = new Date()) {
+  let crudo;
+  try {
+    crudo = almacen.getItem(CLAVE_DATOS);
+  } catch (error) {
+    return { ok: false, error: `No se cargó: no se pudo leer lo que hay guardado (${error.message}).` };
+  }
+
+  let rescate = null;
+  if (crudo !== null && crudo !== '') {
+    const problemas = [];
+    rescate = apartar(almacen, crudo, ahora, problemas);
+    if (rescate === null) {
+      return { ok: false, error: 'No se cargó: no se pudo apartar una copia de lo que hay ahora, y reemplazarlo sin copia no tiene vuelta atrás.' };
+    }
+  }
+
+  const guardado = guardarEstado(almacen, estado);
+  if (!guardado.ok) return guardado;
+  return { ok: true, rescate };
+}
+
+/** Dónde se anota el día del último respaldo bajado. Es un dato del teléfono, no del registro: no va dentro del respaldo. */
+const CLAVE_ULTIMO_RESPALDO = 'migranas:ultimo-respaldo';
+
+/**
+ * Anota que hoy se bajó un respaldo. Sin este dato no hay forma de decir
+ * "hace tres semanas que no bajás uno". Si no se puede anotar, no pasa nada
+ * grave: el respaldo ya se bajó.
+ */
+function anotarRespaldo(almacen, fecha) {
+  try {
+    almacen.setItem(CLAVE_ULTIMO_RESPALDO, fecha);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** El día del último respaldo, o `null` si nunca se bajó uno (o no se sabe). */
+function leerUltimoRespaldo(almacen) {
+  try {
+    const fecha = almacen.getItem(CLAVE_ULTIMO_RESPALDO);
+    return /^\d{4}-\d{2}-\d{2}$/.test(fecha ?? '') ? fecha : null;
+  } catch {
+    return null;
+  }
+}
+
+// ── src/ui/pantallas/datos.js ───────────────────────────────────
+// La sección del respaldo (CU-11): bajar los datos, volver a cargarlos, y las
+// copias que la app apartó por las dudas.
+//
+// Dice con todas las letras lo que más importa de esta app y que nadie lee:
+// **lo guardado en el teléfono es la única copia**, y el respaldo es la única
+// red de seguridad (PLAN, T-005).
+//
+// Devuelve texto: no toca el navegador, así que se prueba con `node --test`.
+
+
+
+/**
+ * @param {object} datos
+ * @param {string} datos.hoy
+ * @param {string|null} datos.ultimoRespaldo  AAAA-MM-DD, o `null` si nunca
+ * @param {string|null} datos.persistencia    'sí', 'no', 'no se sabe', o `null` si todavía no contestó
+ * @param {object|null} datos.carga           `{ nombre, error }` o `{ nombre, previa }`, mientras se decide
+ * @param {string[]} datos.copias             claves de las copias apartadas
+ * @param {boolean} datos.editable            si se puede cargar un respaldo
+ * @param {object|null} datos.mensaje
+ */
+function dibujarDatos({ hoy, ultimoRespaldo, persistencia, carga, copias, editable, mensaje = null }) {
+  return `
+    <section class="tarjeta respaldo" id="respaldo">
+      <h2>Tu respaldo</h2>
+      <p>${persistenciaEnPalabras(persistencia)} <strong>El respaldo es la única copia fuera de este teléfono.</strong></p>
+      <p class="suave">${escapar(ultimoEnPalabras(hoy, ultimoRespaldo))}</p>
+      ${mensaje ? `<p class="mensaje mensaje-${mensaje.tipo}" role="${mensaje.tipo === 'error' ? 'alert' : 'status'}">${escapar(mensaje.texto)}</p>` : ''}
+      <div class="acciones">
+        <button type="button" class="principal" data-accion="bajar-respaldo">Bajar un respaldo</button>
+        <label class="boton secundario${editable ? '' : ' apagado'}">Cargar un respaldo
+          <input type="file" accept=".json,application/json" data-cambio="archivo" class="oculto"${editable ? '' : ' disabled'}>
+        </label>
+      </div>
+      <p class="suave">Guardalo fuera del teléfono: en tu computadora, o donde guardes tus documentos.
+      Tiene datos de salud; antes de mandárselo a alguien, pensalo.</p>
+      ${carga ? dibujarCarga(carga) : ''}
+      ${copias.length > 0 ? dibujarCopias(copias) : ''}
+    </section>`;
+}
+
+/** Lo que contestó el navegador cuando se le pidió no borrar los datos. */
+function persistenciaEnPalabras(persistencia) {
+  if (persistencia === 'sí') {
+    return 'El navegador aceptó no borrar estos datos por su cuenta. Igual se pierden si borrás ' +
+      'los datos del navegador, desinstalás la app o perdés el teléfono.';
+  }
+  if (persistencia === 'no') {
+    return 'El navegador <strong>no</strong> prometió conservar estos datos: si se queda sin espacio, ' +
+      'puede borrarlos sin avisar.';
+  }
+  return 'No se sabe si el navegador va a conservar estos datos.';
+}
+
+/** Cuándo fue el último respaldo. Lo dice como un dato, sin alarmas (RN-05). */
+function ultimoEnPalabras(hoy, ultimo) {
+  if (ultimo === null) return 'Todavía no bajaste ningún respaldo desde este teléfono.';
+  const dias = diasEntre(ultimo, hoy);
+  if (dias <= 0) return 'Bajaste un respaldo hoy.';
+  if (dias === 1) return 'El último respaldo lo bajaste ayer.';
+  return `El último respaldo lo bajaste hace ${dias} días (${formatearFechaCorta(ultimo)}).`;
+}
+
+/**
+ * La previa de un respaldo elegido: qué trae y **qué se perdería**. Recién con
+ * esto a la vista se puede decidir (D-019).
+ */
+function dibujarCarga({ nombre, error, previa }) {
+  if (error) {
+    return `
+      <div class="previa" role="alert">
+        <p><strong>${escapar(nombre)}</strong>: ${escapar(error)}</p>
+        <button type="button" class="secundario" data-accion="cancelar-carga">Cerrar</button>
+      </div>`;
+  }
+
+  const de = previa.exportado ? `Es un respaldo del ${formatearFechaLarga(previa.exportado)}` : 'El archivo no dice de qué día es';
+  const app = previa.versionApp ? `, hecho con la versión ${previa.versionApp}` : '';
+  const extras = [
+    previa.tomas > 0 ? `${previa.tomas} ${previa.tomas === 1 ? 'toma' : 'tomas'}` : '',
+    previa.tratamientos > 0 ? `${previa.tratamientos} ${previa.tratamientos === 1 ? 'tratamiento' : 'tratamientos'}` : '',
+  ].filter(Boolean);
+  const trae = `Trae ${contar(previa.diasEnArchivo)}${extras.length > 0 ? `, ${extras.join(' y ')}` : ''}.`;
+
+  const lineas = [
+    `<p>${escapar(`${de}${app}.`)} ${escapar(trae)}</p>`,
+    previa.diasAhora === 0
+      ? '<p>En este teléfono no hay ningún día anotado: se carga lo del archivo.</p>'
+      : `<p>Ahora tenés ${escapar(contar(previa.diasAhora))}. <strong>Cargarlo reemplaza todo lo que hay</strong> por lo del archivo.</p>`,
+  ];
+  if (previa.sePierden.length > 0) {
+    const uno = previa.sePierden.length === 1;
+    lineas.push(`<p><strong>${uno ? 'Se perdería un día anotado' : `Se perderían ${previa.sePierden.length} días anotados`}</strong> que tenés ahora y el archivo no tiene:</p>
+        ${listaDeFechas(previa.sePierden)}`);
+  }
+  if (previa.cambian.length > 0) {
+    lineas.push(`<p>${escapar(contar(previa.cambian.length, 'cambiaría', 'cambiarían'))} por lo que dice el archivo:</p>
+        ${listaDeFechas(previa.cambian)}`);
+  }
+  if (previa.incidencias.length > 0) {
+    lineas.push(`<p>Al leer el archivo:</p>
+        <ul class="incidencias">${previa.incidencias.map((t) => `<li>${escapar(t)}</li>`).join('')}</ul>`);
+  }
+  if (previa.diasAhora > 0) {
+    lineas.push('<p class="suave">Lo que hay ahora no se borra: queda apartado, y se puede volver a bajar desde acá.</p>');
+  }
+
+  return `
+      <div class="previa" role="region" aria-label="Previa del respaldo">
+        <h3>${escapar(nombre)}</h3>
+        ${lineas.join('\n        ')}
+        <div class="acciones">
+          <button type="button" class="principal" data-accion="confirmar-carga">${previa.diasAhora === 0 ? 'Cargar este respaldo' : 'Reemplazar con este respaldo'}</button>
+          <button type="button" class="secundario" data-accion="cancelar-carga">Cancelar</button>
+        </div>
+      </div>`;
+}
+
+function contar(n, singular = null, plural = null) {
+  if (singular) return `${n === 1 ? 'Un día' : `${n} días`} ${n === 1 ? singular : plural}`;
+  return n === 1 ? '1 día anotado' : `${n} días anotados`;
+}
+
+/** Todas las fechas, sin tope (RN-04): si son ochenta, son ochenta. */
+function listaDeFechas(fechas) {
+  return `<p class="fechas-sueltas">${fechas.map((f) => escapar(formatearFechaCorta(f))).join(' · ')}</p>`;
+}
+
+/**
+ * Las copias que la app apartó: al encontrar algo que no entendía, o al cargar
+ * un respaldo encima. Sin esta lista, "quedó apartado" sería una promesa sin
+ * forma de cumplirse.
+ */
+function dibujarCopias(copias) {
+  const filas = [...copias].reverse().map((clave) => `
+          <li><span>${escapar(momentoDeLaCopia(clave))}</span>
+            <button type="button" class="secundario" data-accion="bajar-copia" data-clave="${escapar(clave)}">Bajar</button></li>`).join('');
+  return `
+      <details class="copias">
+        <summary>Copias apartadas (${copias.length})</summary>
+        <p class="suave">Lo que la app guardó aparte antes de reemplazar o descartar algo. Se baja como
+        archivo, y si era un respaldo válido se puede volver a cargar.</p>
+        <ul>${filas}</ul>
+      </details>`;
+}
+
+/** "11/12/2026 12:05", en la hora del teléfono, a partir de la clave de la copia. */
+function momentoDeLaCopia(clave) {
+  const instante = new Date(clave.slice(PREFIJO_RESCATE.length));
+  if (Number.isNaN(instante.getTime())) return clave.slice(PREFIJO_RESCATE.length);
+  const [anio, mes, dia] = fechaLocalISO(instante).split('-');
+  const hora = `${String(instante.getHours()).padStart(2, '0')}:${String(instante.getMinutes()).padStart(2, '0')}`;
+  return `${Number(dia)}/${Number(mes)}/${anio} ${hora}`;
+}
+
+/** El nombre del archivo para bajar una copia apartada. */
+function nombreDeLaCopia(clave) {
+  return `migranas-copia-${clave.slice(PREFIJO_RESCATE.length).replace(/[:.]/g, '-')}.json`;
+}
+
 // ── src/ui/pantallas/inicio.js ──────────────────────────────────
 // La pantalla de inicio: el formulario del día (CU-01).
 //
@@ -1651,6 +2075,7 @@ function puedeGuardarAlgo(almacen) {
 
 
 
+
 /**
  * @param {object} datos
  * @param {string} datos.version   la versión de la app
@@ -1659,10 +2084,11 @@ function puedeGuardarAlgo(almacen) {
  * @param {object} datos.estado    el estado actual
  * @param {object} datos.lectura   lo que devolvió `leerEstado` al abrir
  * @param {boolean} datos.guarda   si este navegador puede guardar algo
+ * @param {object} datos.respaldo  `{ ultimoRespaldo, persistencia, carga, copias }`, ver `datos.js`
  * @param {object|null} datos.mensaje  `{ tipo: 'error' | 'aviso', texto, lugar: 'dia' | 'detalle' }`;
  *   va en la tarjeta donde se tocó, para que se lea donde se está mirando
  */
-function dibujarInicio({ version, hoy, fecha, estado, lectura, guarda, mensaje = null }) {
+function dibujarInicio({ version, hoy, fecha, estado, lectura, guarda, respaldo, mensaje = null }) {
   // Si la lectura dijo que no se puede guardar sin pisar algo, no se deja
   // tocar nada: anotar algo que no se va a poder guardar es peor que no poder.
   const editable = lectura.puedeGuardar;
@@ -1673,9 +2099,15 @@ function dibujarInicio({ version, hoy, fecha, estado, lectura, guarda, mensaje =
     </header>
     ${guarda ? '' : avisoSinGuardar()}
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
-    ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensaje?.lugar === 'detalle' ? null : mensaje })}
-    ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, mensaje: mensaje?.lugar === 'detalle' ? mensaje : null }) : ''}
-    ${tarjetaDeHuecos({ hoy, fecha, estado })}`;
+    ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}
+    ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, mensaje: mensajePara('detalle', mensaje) }) : ''}
+    ${tarjetaDeHuecos({ hoy, fecha, estado })}
+    ${dibujarDatos({ hoy, ...respaldo, editable, mensaje: mensajePara('respaldo', mensaje) })}`;
+}
+
+/** El mensaje, solo en la tarjeta donde se tocó. Sin lugar, va en la del día. */
+function mensajePara(lugar, mensaje) {
+  return (mensaje?.lugar ?? 'dia') === lugar ? mensaje : null;
 }
 
 function tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje }) {
@@ -1843,6 +2275,8 @@ function avisoDeLectura(lectura) {
 
 
 
+
+
 function arrancar() {
   const raiz = document.getElementById('app');
   const almacen = almacenDelNavegador();
@@ -1851,6 +2285,9 @@ function arrancar() {
 
   let hoy = fechaLocalISO(new Date());
   const vista = { estado: lectura.estado, fecha: hoy, mensaje: null };
+  // Lo de la sección del respaldo. `carga` es un respaldo elegido y todavía
+  // no confirmado: mientras tanto, nada cambió.
+  const respaldo = { ultimoRespaldo: leerUltimoRespaldo(almacen), persistencia: null, carga: null };
 
   function dibujar() {
     // Redibujar reemplaza los botones: se recuerda cuál tenía el foco para
@@ -1859,6 +2296,7 @@ function arrancar() {
     const foco = claveDelFoco(document.activeElement);
     raiz.innerHTML = dibujarInicio({
       version: globalThis.__MIGRANAS_VERSION__, hoy, lectura, guarda, ...vista,
+      respaldo: { ...respaldo, copias: clavesDeRescate(almacen) },
     });
     if (foco) raiz.querySelector(foco)?.focus();
   }
@@ -1900,11 +2338,83 @@ function arrancar() {
     if (accion === 'nivel') aplicar(elegirNivel(vista.estado, vista.fecha, Number(boton.dataset.nivel)), 'dia');
     if (accion === 'sintoma') aplicar(alternarSintoma(vista.estado, vista.fecha, boton.dataset.sintoma), 'detalle');
     if (accion === 'ir-a-fecha') irA(boton.dataset.fecha);
+    if (accion === 'bajar-respaldo') bajarRespaldo();
+    if (accion === 'bajar-copia') bajarCopia(boton.dataset.clave);
+    if (accion === 'confirmar-carga') confirmarCarga();
+    if (accion === 'cancelar-carga') { respaldo.carga = null; vista.mensaje = null; dibujar(); }
   });
+
+  function bajarRespaldo() {
+    const contenido = contenidoDelRespaldo(vista.estado, { fecha: hoy, versionApp: globalThis.__MIGRANAS_VERSION__ });
+    descargar(nombreDelRespaldo(hoy), contenido);
+    // Se anota DESPUÉS de pedir la descarga: decir que se respaldó algo que no
+    // se respaldó es peor que no anotar nada.
+    if (anotarRespaldo(almacen, hoy)) respaldo.ultimoRespaldo = hoy;
+    const dias = Object.keys(vista.estado.dias).length;
+    vista.mensaje = {
+      tipo: 'aviso', lugar: 'respaldo',
+      texto: `Se bajó ${nombreDelRespaldo(hoy)}, con ${dias === 1 ? '1 día anotado' : `${dias} días anotados`}. Fijate que esté en Descargas y guardalo fuera del teléfono.`,
+    };
+    dibujar();
+  }
+
+  function bajarCopia(clave) {
+    let contenido = null;
+    try { contenido = almacen.getItem(clave); } catch { contenido = null; }
+    if (contenido === null) {
+      vista.mensaje = { tipo: 'error', lugar: 'respaldo', texto: 'Esa copia ya no está.' };
+      return dibujar();
+    }
+    descargar(nombreDeLaCopia(clave), contenido);
+  }
+
+  async function elegirArchivo(entrada) {
+    const archivo = entrada.files?.[0];
+    if (!archivo) return;
+    let texto;
+    try {
+      texto = await archivo.text();
+    } catch (error) {
+      respaldo.carga = { nombre: archivo.name, error: `No se pudo leer el archivo (${error.message}).` };
+      return dibujar();
+    }
+    const leido = leerRespaldo(texto);
+    respaldo.carga = leido.error
+      ? { nombre: archivo.name, error: leido.error }
+      : { nombre: archivo.name, leido, previa: previsualizar(vista.estado, leido) };
+    vista.mensaje = null;
+    dibujar();
+    document.getElementById('respaldo')?.scrollIntoView({ block: 'start' });
+  }
+
+  /**
+   * Carga el respaldo elegido. Lo que había se aparta antes de escribir
+   * (`reemplazarConRespaldo`); si no se puede apartar, no se carga nada.
+   */
+  function confirmarCarga() {
+    const { leido } = respaldo.carga ?? {};
+    if (!leido) return;
+    if (guarda) {
+      const resultado = reemplazarConRespaldo(almacen, leido.estado);
+      if (!resultado.ok) {
+        vista.mensaje = { tipo: 'error', lugar: 'respaldo', texto: resultado.error };
+        return dibujar();
+      }
+    }
+    const dias = Object.keys(leido.estado.dias).length;
+    vista.estado = leido.estado;
+    respaldo.carga = null;
+    vista.mensaje = {
+      tipo: 'aviso', lugar: 'respaldo',
+      texto: `Listo: se cargó el respaldo, con ${dias === 1 ? '1 día anotado' : `${dias} días anotados`}.`,
+    };
+    dibujar();
+  }
 
   raiz.addEventListener('change', (evento) => {
     const campo = evento.target.dataset.cambio;
     if (campo === 'fecha') irA(evento.target.value);
+    if (campo === 'archivo') elegirArchivo(evento.target);
     if (campo === 'horaInicio' || campo === 'horaFin') {
       aplicar(fijarHora(vista.estado, vista.fecha, campo, evento.target.value), 'detalle');
     }
@@ -1933,14 +2443,36 @@ function arrancar() {
 
   // Primero la app, después las comodidades de la versión publicada. Ninguna
   // lanza errores, y desde el archivo bajado no hacen nada.
-  prepararLaWeb(document, navigator, location.protocol);
+  // La respuesta sobre la persistencia llega después: se muestra en la
+  // sección del respaldo, porque cambia cuánto importa bajarlo.
+  prepararLaWeb(document, navigator, location.protocol).then((respuesta) => {
+    respaldo.persistencia = respuesta;
+    dibujar();
+  });
+}
+
+/**
+ * Baja un archivo armado en el teléfono. No sale nada a internet: el archivo
+ * se arma en la memoria del navegador (`Blob`) y el navegador lo guarda en
+ * Descargas.
+ */
+function descargar(nombre, contenido) {
+  const enlace = document.createElement('a');
+  enlace.href = URL.createObjectURL(new Blob([contenido], { type: 'application/json' }));
+  enlace.download = nombre;
+  document.body.append(enlace);
+  enlace.click();
+  enlace.remove();
+  // Se libera después, no enseguida: hay navegadores que todavía están
+  // leyendo el archivo cuando `click()` ya volvió.
+  setTimeout(() => URL.revokeObjectURL(enlace.href), 60_000);
 }
 
 /** Un selector que vuelve a encontrar el mismo control después de redibujar. */
 function claveDelFoco(elemento) {
   const datos = elemento?.dataset;
   if (!datos) return null;
-  for (const [clave, atributo] of [['flecha', 'data-flecha'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha']]) {
+  for (const [clave, atributo] of [['flecha', 'data-flecha'], ['accion', 'data-accion'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha']]) {
     if (datos[clave] !== undefined) return `[${atributo}="${CSS.escape(datos[clave])}"]`;
   }
   return null;

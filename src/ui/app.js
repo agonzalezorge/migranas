@@ -8,9 +8,14 @@
 
 import { fechaLocalISO, esFecha } from '../core/fechas.js';
 import { elegirNivel, fijarHora, alternarSintoma, escribirSintoma } from '../core/anotar.js';
+import { nombreDelRespaldo, contenidoDelRespaldo, leerRespaldo, previsualizar } from '../core/respaldo.js';
 import { prepararLaWeb } from '../datos/instalacion.js';
-import { almacenDelNavegador, leerEstado, guardarEstado, puedeGuardarAlgo } from '../datos/almacenamiento.js';
+import {
+  almacenDelNavegador, leerEstado, guardarEstado, puedeGuardarAlgo, reemplazarConRespaldo,
+  anotarRespaldo, leerUltimoRespaldo, clavesDeRescate,
+} from '../datos/almacenamiento.js';
 import { dibujarInicio } from './pantallas/inicio.js';
+import { nombreDeLaCopia } from './pantallas/datos.js';
 
 function arrancar() {
   const raiz = document.getElementById('app');
@@ -20,6 +25,9 @@ function arrancar() {
 
   let hoy = fechaLocalISO(new Date());
   const vista = { estado: lectura.estado, fecha: hoy, mensaje: null };
+  // Lo de la sección del respaldo. `carga` es un respaldo elegido y todavía
+  // no confirmado: mientras tanto, nada cambió.
+  const respaldo = { ultimoRespaldo: leerUltimoRespaldo(almacen), persistencia: null, carga: null };
 
   function dibujar() {
     // Redibujar reemplaza los botones: se recuerda cuál tenía el foco para
@@ -28,6 +36,7 @@ function arrancar() {
     const foco = claveDelFoco(document.activeElement);
     raiz.innerHTML = dibujarInicio({
       version: globalThis.__MIGRANAS_VERSION__, hoy, lectura, guarda, ...vista,
+      respaldo: { ...respaldo, copias: clavesDeRescate(almacen) },
     });
     if (foco) raiz.querySelector(foco)?.focus();
   }
@@ -69,11 +78,83 @@ function arrancar() {
     if (accion === 'nivel') aplicar(elegirNivel(vista.estado, vista.fecha, Number(boton.dataset.nivel)), 'dia');
     if (accion === 'sintoma') aplicar(alternarSintoma(vista.estado, vista.fecha, boton.dataset.sintoma), 'detalle');
     if (accion === 'ir-a-fecha') irA(boton.dataset.fecha);
+    if (accion === 'bajar-respaldo') bajarRespaldo();
+    if (accion === 'bajar-copia') bajarCopia(boton.dataset.clave);
+    if (accion === 'confirmar-carga') confirmarCarga();
+    if (accion === 'cancelar-carga') { respaldo.carga = null; vista.mensaje = null; dibujar(); }
   });
+
+  function bajarRespaldo() {
+    const contenido = contenidoDelRespaldo(vista.estado, { fecha: hoy, versionApp: globalThis.__MIGRANAS_VERSION__ });
+    descargar(nombreDelRespaldo(hoy), contenido);
+    // Se anota DESPUÉS de pedir la descarga: decir que se respaldó algo que no
+    // se respaldó es peor que no anotar nada.
+    if (anotarRespaldo(almacen, hoy)) respaldo.ultimoRespaldo = hoy;
+    const dias = Object.keys(vista.estado.dias).length;
+    vista.mensaje = {
+      tipo: 'aviso', lugar: 'respaldo',
+      texto: `Se bajó ${nombreDelRespaldo(hoy)}, con ${dias === 1 ? '1 día anotado' : `${dias} días anotados`}. Fijate que esté en Descargas y guardalo fuera del teléfono.`,
+    };
+    dibujar();
+  }
+
+  function bajarCopia(clave) {
+    let contenido = null;
+    try { contenido = almacen.getItem(clave); } catch { contenido = null; }
+    if (contenido === null) {
+      vista.mensaje = { tipo: 'error', lugar: 'respaldo', texto: 'Esa copia ya no está.' };
+      return dibujar();
+    }
+    descargar(nombreDeLaCopia(clave), contenido);
+  }
+
+  async function elegirArchivo(entrada) {
+    const archivo = entrada.files?.[0];
+    if (!archivo) return;
+    let texto;
+    try {
+      texto = await archivo.text();
+    } catch (error) {
+      respaldo.carga = { nombre: archivo.name, error: `No se pudo leer el archivo (${error.message}).` };
+      return dibujar();
+    }
+    const leido = leerRespaldo(texto);
+    respaldo.carga = leido.error
+      ? { nombre: archivo.name, error: leido.error }
+      : { nombre: archivo.name, leido, previa: previsualizar(vista.estado, leido) };
+    vista.mensaje = null;
+    dibujar();
+    document.getElementById('respaldo')?.scrollIntoView({ block: 'start' });
+  }
+
+  /**
+   * Carga el respaldo elegido. Lo que había se aparta antes de escribir
+   * (`reemplazarConRespaldo`); si no se puede apartar, no se carga nada.
+   */
+  function confirmarCarga() {
+    const { leido } = respaldo.carga ?? {};
+    if (!leido) return;
+    if (guarda) {
+      const resultado = reemplazarConRespaldo(almacen, leido.estado);
+      if (!resultado.ok) {
+        vista.mensaje = { tipo: 'error', lugar: 'respaldo', texto: resultado.error };
+        return dibujar();
+      }
+    }
+    const dias = Object.keys(leido.estado.dias).length;
+    vista.estado = leido.estado;
+    respaldo.carga = null;
+    vista.mensaje = {
+      tipo: 'aviso', lugar: 'respaldo',
+      texto: `Listo: se cargó el respaldo, con ${dias === 1 ? '1 día anotado' : `${dias} días anotados`}.`,
+    };
+    dibujar();
+  }
 
   raiz.addEventListener('change', (evento) => {
     const campo = evento.target.dataset.cambio;
     if (campo === 'fecha') irA(evento.target.value);
+    if (campo === 'archivo') elegirArchivo(evento.target);
     if (campo === 'horaInicio' || campo === 'horaFin') {
       aplicar(fijarHora(vista.estado, vista.fecha, campo, evento.target.value), 'detalle');
     }
@@ -102,14 +183,36 @@ function arrancar() {
 
   // Primero la app, después las comodidades de la versión publicada. Ninguna
   // lanza errores, y desde el archivo bajado no hacen nada.
-  prepararLaWeb(document, navigator, location.protocol);
+  // La respuesta sobre la persistencia llega después: se muestra en la
+  // sección del respaldo, porque cambia cuánto importa bajarlo.
+  prepararLaWeb(document, navigator, location.protocol).then((respuesta) => {
+    respaldo.persistencia = respuesta;
+    dibujar();
+  });
+}
+
+/**
+ * Baja un archivo armado en el teléfono. No sale nada a internet: el archivo
+ * se arma en la memoria del navegador (`Blob`) y el navegador lo guarda en
+ * Descargas.
+ */
+function descargar(nombre, contenido) {
+  const enlace = document.createElement('a');
+  enlace.href = URL.createObjectURL(new Blob([contenido], { type: 'application/json' }));
+  enlace.download = nombre;
+  document.body.append(enlace);
+  enlace.click();
+  enlace.remove();
+  // Se libera después, no enseguida: hay navegadores que todavía están
+  // leyendo el archivo cuando `click()` ya volvió.
+  setTimeout(() => URL.revokeObjectURL(enlace.href), 60_000);
 }
 
 /** Un selector que vuelve a encontrar el mismo control después de redibujar. */
 function claveDelFoco(elemento) {
   const datos = elemento?.dataset;
   if (!datos) return null;
-  for (const [clave, atributo] of [['flecha', 'data-flecha'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha']]) {
+  for (const [clave, atributo] of [['flecha', 'data-flecha'], ['accion', 'data-accion'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha']]) {
     if (datos[clave] !== undefined) return `[${atributo}="${CSS.escape(datos[clave])}"]`;
   }
   return null;

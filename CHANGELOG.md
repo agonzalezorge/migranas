@@ -4,6 +4,18 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.7.0 — 2026-12-11
+
+### Nuevo
+- **Tu respaldo**, al final de la pantalla. **Bajar un respaldo** deja un
+  archivo con todo tu registro en Descargas; guardalo fuera del teléfono.
+- **Cargar un respaldo** te muestra antes qué trae y qué días se perderían, y
+  recién después reemplaza. Lo que había queda apartado.
+- **Copias apartadas**: lo que la app guardó aparte por las dudas ahora se
+  puede bajar como archivo.
+- La app dice si el navegador aceptó no borrar tus datos, y cuándo bajaste el
+  último respaldo.
+
 ## 0.6.0 — 2026-12-11
 
 ### Nuevo

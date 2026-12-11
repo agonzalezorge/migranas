@@ -236,3 +236,84 @@ test('las copias apartadas se listan en orden y sin mezclar otras claves', () =>
   assert.deepEqual(clavesDeRescate(almacen), [`${PREFIJO_RESCATE}2026-12-01T10:00:00.000Z`, `${PREFIJO_RESCATE}2026-12-11T10:00:00.000Z`]);
   assert.deepEqual(clavesDeRescate(ALMACEN_BLOQUEADO), []);
 });
+
+// ── Cargar un respaldo ───────────────────────────────────────────────────────
+
+import { reemplazarConRespaldo, anotarRespaldo, leerUltimoRespaldo, CLAVE_ULTIMO_RESPALDO } from '../src/datos/almacenamiento.js';
+
+test('cargar un respaldo aparta lo que había, entero, antes de reemplazarlo', () => {
+  const antes = JSON.stringify(conUnDia());
+  const almacen = almacenDePrueba({ [CLAVE_DATOS]: antes });
+  const nuevo = anotarDia(estadoVacio(), '2026-12-01', { nivel: 1 }).estado;
+  const r = reemplazarConRespaldo(almacen, nuevo, AHORA);
+  assert.deepEqual(r, { ok: true, rescate: `${PREFIJO_RESCATE}2026-12-11T15:00:00.000Z` });
+  assert.equal(almacen.getItem(r.rescate), antes);
+  assert.deepEqual(leerEstado(almacen, AHORA).estado, nuevo);
+});
+
+test('si no había nada, se carga sin apartar nada', () => {
+  for (const inicial of [{}, { [CLAVE_DATOS]: '' }]) {
+    const almacen = almacenDePrueba(inicial);
+    assert.deepEqual(reemplazarConRespaldo(almacen, conUnDia(), AHORA), { ok: true, rescate: null });
+    assert.deepEqual(clavesDeRescate(almacen), []);
+  }
+});
+
+test('si no se puede apartar lo que había, no se carga nada', () => {
+  const antes = JSON.stringify(conUnDia());
+  const almacen = almacenDePrueba({ [CLAVE_DATOS]: antes });
+  const escribir = almacen.setItem;
+  almacen.setItem = (clave, valor) => {
+    if (clave.startsWith(PREFIJO_RESCATE)) throw new Error('lleno');
+    escribir(clave, valor);
+  };
+  const r = reemplazarConRespaldo(almacen, estadoVacio(), AHORA);
+  assert.equal(r.ok, false);
+  assert.match(r.error, /no se pudo apartar una copia/);
+  assert.equal(almacen.getItem(CLAVE_DATOS), antes, 'lo que había sigue igual');
+});
+
+test('si leer lo que hay falla, no se carga nada', () => {
+  const almacen = almacenDePrueba();
+  almacen.getItem = () => { throw new Error('bloqueado'); };
+  let escrito = false;
+  almacen.setItem = () => { escrito = true; };
+  const r = reemplazarConRespaldo(almacen, conUnDia(), AHORA);
+  assert.match(r.error, /no se pudo leer lo que hay guardado \(bloqueado\)/);
+  assert.equal(escrito, false);
+});
+
+test('si guardar lo nuevo falla, se dice, y lo apartado queda', () => {
+  const almacen = almacenDePrueba({ [CLAVE_DATOS]: JSON.stringify(conUnDia()) });
+  const escribir = almacen.setItem;
+  almacen.setItem = (clave, valor) => {
+    if (clave === CLAVE_DATOS) { const e = new Error('q'); e.name = 'QuotaExceededError'; throw e; }
+    escribir(clave, valor);
+  };
+  const r = reemplazarConRespaldo(almacen, estadoVacio(), AHORA);
+  assert.deepEqual(r, { ok: false, error: 'No se guardó: el almacenamiento del navegador está lleno.' });
+  assert.equal(clavesDeRescate(almacen).length, 1);
+});
+
+test('cargar el mismo respaldo dos veces no aparta dos copias iguales', () => {
+  const almacen = almacenDePrueba({ [CLAVE_DATOS]: JSON.stringify(conUnDia()) });
+  reemplazarConRespaldo(almacen, conUnDia(), AHORA);
+  reemplazarConRespaldo(almacen, conUnDia(), new Date(AHORA.getTime() + 60_000));
+  assert.equal(clavesDeRescate(almacen).length, 1);
+});
+
+test('el día del último respaldo se anota y se lee', () => {
+  const almacen = almacenDePrueba();
+  assert.equal(leerUltimoRespaldo(almacen), null);
+  assert.equal(anotarRespaldo(almacen, '2026-12-11'), true);
+  assert.equal(leerUltimoRespaldo(almacen), '2026-12-11');
+  assert.equal(almacen.getItem(CLAVE_ULTIMO_RESPALDO), '2026-12-11');
+});
+
+test('un último respaldo raro, o un almacén que falla, es "nunca"', () => {
+  assert.equal(leerUltimoRespaldo(almacenDePrueba({ [CLAVE_ULTIMO_RESPALDO]: 'ayer' })), null);
+  const roto = almacenDePrueba();
+  roto.getItem = () => { throw new Error('x'); };
+  assert.equal(leerUltimoRespaldo(roto), null);
+  assert.equal(anotarRespaldo(ALMACEN_BLOQUEADO, '2026-12-11'), false);
+});

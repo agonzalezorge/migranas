@@ -9,7 +9,8 @@ import { estadoVacio, anotarDia, agregarSintoma } from '../src/core/modelo.js';
 const HOY = '2026-12-11';
 const lecturaBuena = { estado: estadoVacio(), incidencias: [], puedeGuardar: true };
 const dibujar = (cambios = {}) => dibujarInicio({
-  version: '9.9.9', hoy: HOY, fecha: HOY, estado: estadoVacio(), lectura: lecturaBuena, guarda: true, ...cambios,
+  version: '9.9.9', hoy: HOY, fecha: HOY, estado: estadoVacio(), lectura: lecturaBuena, guarda: true,
+  respaldo: { ultimoRespaldo: null, persistencia: null, carga: null, copias: [] }, ...cambios,
 });
 const con = (fecha, dia, estado = estadoVacio()) => anotarDia(estado, fecha, dia).estado;
 /** Los botones de nivel, cada uno como texto, del 0 al 5. */
@@ -147,4 +148,17 @@ test('el mensaje va en la tarjeta donde se tocó', () => {
   const enDia = dibujar({ estado, mensaje: { tipo: 'aviso', texto: 'Nivel', lugar: 'dia' } });
   assert.ok(enDia.indexOf('Nivel</p>') < enDia.indexOf('más detalle'));
   assert.equal(enDia.match(/Nivel<\/p>/g).length, 1);
+});
+
+test('la sección del respaldo está al final, y recibe su mensaje', () => {
+  const html = dibujar({ mensaje: { tipo: 'aviso', texto: 'Bajado', lugar: 'respaldo' } });
+  assert.ok(html.indexOf('Tu respaldo') > html.indexOf('Nivel de dolor'));
+  assert.match(html, /Tu respaldo[\s\S]*Bajado/);
+  assert.equal(html.match(/Bajado/g).length, 1);
+  assert.match(dibujar({ lectura: { ...lecturaBuena, puedeGuardar: false } }), /data-cambio="archivo" class="oculto" disabled/);
+});
+
+test('un mensaje sin lugar va en la tarjeta del día', () => {
+  const html = dibujar({ mensaje: { tipo: 'aviso', texto: 'Suelto' } });
+  assert.ok(html.indexOf('Suelto') < html.indexOf('Tu respaldo'));
 });

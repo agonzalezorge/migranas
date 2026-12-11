@@ -156,3 +156,23 @@ error estaba en el guión de prueba: después de `fill` (que ya dispara `input`
 y `change`) mandaba otro `change`, y ese segundo cambio —que ningún usuario
 hace— borraba el mensaje. Antes de arreglar la app por lo que dice un
 recorrido, confirmar que el recorrido hace lo mismo que haría una persona.
+
+## L-015 · Una guardia que frena un cambio legítimo se afina, no se apaga
+
+En T-005 el build se negó a construir: la guardia de privacidad buscaba
+`url(` de CSS sin distinguir mayúsculas, y encontró `URL(` dentro de
+`URL.createObjectURL(`, que arma el respaldo en la memoria del teléfono y no
+sale a ningún lado. La tentación es sacar la regla. Lo que se hizo: que no
+cuente un `url(` pegado a otra palabra, un test por cada lado (sigue frenando
+`URL("x")` y `none,url(x)`; deja pasar `createObjectURL`), y probarla rompiendo
+`estilos.css` de verdad. Una guardia que se apaga la primera vez que molesta
+no estaba guardando nada.
+
+## L-016 · Lo que ningún test ve: botones sin estilo
+
+El primer recorrido de T-005 mostró los botones del respaldo y el selector de
+archivo con el aspecto crudo del navegador: las clases estaban en el HTML pero
+nunca se habían escrito en `estilos.css`. Los 263 tests pasaban. Es el caso que
+CLAUDE.md pone como ejemplo del recorrido en el navegador, y pasó igual: **cada
+clase nueva en una pantalla es un estilo por escribir**, y solo una captura lo
+confirma.

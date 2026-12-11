@@ -294,3 +294,84 @@ legend { font-weight: 600; padding: 0; margin-bottom: 0.5rem; }
   font-weight: 600;
   cursor: pointer;
 }
+
+/* ── El respaldo (CU-11) ──────────────────────────────────────────────────── */
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin: 0.75rem 0;
+}
+
+.principal, .secundario, .boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  text-align: center;
+}
+
+.principal {
+  border: 1px solid var(--acento);
+  background: var(--acento);
+  color: var(--superficie);
+}
+
+.secundario {
+  border: 1px solid var(--acento);
+  background: var(--superficie);
+  color: var(--acento);
+}
+
+.apagado, .principal:disabled, .secundario:disabled { opacity: 0.5; cursor: default; }
+
+/* El selector de archivo del navegador no se puede pintar: se esconde y la
+   etiqueta que lo envuelve hace de botón. Escondido así, y no con
+   `display: none`, sigue recibiendo el foco del teclado. */
+.oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+
+.boton:focus-within { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+.previa {
+  margin-top: 1rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--borde);
+  border-left: 4px solid var(--acento);
+  border-radius: 8px;
+  background: var(--fondo);
+  overflow-wrap: anywhere;
+}
+
+.previa h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+.previa p { margin: 0 0 0.5rem; }
+.previa .acciones { margin-bottom: 0; }
+
+.fechas-sueltas { font-variant-numeric: tabular-nums; }
+
+.copias { margin-top: 1rem; }
+.copias summary { cursor: pointer; font-weight: 600; min-height: 2.75rem; display: flex; align-items: center; }
+.copias ul { list-style: none; padding: 0; margin: 0.5rem 0 0; }
+
+.copias li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.375rem 0;
+  border-top: 1px solid var(--borde);
+  font-variant-numeric: tabular-nums;
+}

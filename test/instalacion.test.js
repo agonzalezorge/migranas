@@ -123,5 +123,5 @@ test('la app las pide al arrancar', async () => {
   // cargarse), así que se lee y se exige la llamada. Que funcione de verdad se
   // ve en el recorrido por el navegador.
   const app = await readFile(new URL('../src/ui/app.js', import.meta.url), 'utf8');
-  assert.match(app, /^\s+prepararLaWeb\(document, navigator, location\.protocol\);/m);
+  assert.match(app, /^\s+prepararLaWeb\(document, navigator, location\.protocol\)\.then\(/m);
 });

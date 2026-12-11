@@ -36,9 +36,14 @@ bloqueado.
 en un toque; debajo, horas y síntomas como botones. Los días anteriores se
 anotan con el mismo formulario, y los que faltan se listan para saltar a ellos
 (D-018). 227 tests, ronda de mutaciones limpia, recorrido con guardado que
-falla y con la medianoche pasando con la app abierta. **Lo próximo es T-005**:
-bajar un respaldo y volver a cargarlo — hasta que exista, lo guardado en el
-teléfono es la única copia.
+falla y con la medianoche pasando con la app abierta.
+
+**2026-12-11 · v0.7.0** — T-005 hecha: bajar el respaldo, cargarlo con previa
+de lo que se perdería, y bajar las copias apartadas (D-019). La sección dice
+lo que contestó el navegador sobre conservar los datos. 263 tests, ronda de
+mutaciones limpia, recorrido con las cabeceras de Vercel. **Lo próximo es
+T-006** (tomas de rescate); T-009 (importar el Excel) ya tiene el respaldo
+que necesitaba antes.
 
 ## El orden, y su motivo
 
@@ -54,7 +59,7 @@ se pierden al recargar no sirve de nada.
 | T-002 | El modelo de datos y sus validaciones (`core/modelo.js`) | **Hecha** (v0.3.0) | T-001 |
 | T-003 | Guardar y leer del dispositivo, con migración e incidencias | **Hecha** (v0.5.0) | T-002 |
 | T-004 | **CU-01**: anotar el dolor del día, en un toque | **Hecha** (v0.6.0) | T-003 |
-| T-005 | **CU-11**: bajar un respaldo y volver a cargarlo | Pendiente | T-003 |
+| T-005 | **CU-11**: bajar un respaldo y volver a cargarlo | **Hecha** (v0.7.0) | T-003 |
 | T-006 | **CU-02**: tomas de rescate | Pendiente | T-004 |
 | T-007 | **CU-13**: corregir y borrar, con deshacer | Pendiente | T-004 |
 | T-008 | **CU-05**: el mes, con calendario | Pendiente | T-004 |

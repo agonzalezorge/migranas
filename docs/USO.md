@@ -45,8 +45,20 @@ qué versión estás usando.
 
 > **El navegador puede borrar los datos de un sitio si le falta espacio.** La app
 > le pide que no lo haga, y Chrome suele aceptar en las apps agregadas a la
-> pantalla de inicio. Igual, **el respaldo es la única garantía**: cuando exista
-> (T-005), bajalo cada tanto y guardalo fuera del teléfono.
+> pantalla de inicio. Igual, **el respaldo es la única garantía**: bajalo cada
+> tanto y guardalo fuera del teléfono.
+
+## El respaldo
+
+Al final de la pantalla, en **Tu respaldo**:
+
+- **Bajar un respaldo** deja un archivo `migranas-AAAA-MM-DD.json` en la carpeta
+  **Descargas** del teléfono. Pasalo a la computadora o a donde guardes tus
+  documentos: un respaldo que queda solo en el teléfono se pierde con el
+  teléfono. Tiene datos de salud; antes de mandárselo a alguien, pensalo.
+- **Cargar un respaldo** (por ejemplo, en un teléfono nuevo) te muestra antes
+  qué trae y qué se perdería. **Reemplaza todo** lo que hay; lo de antes queda
+  en **Copias apartadas**, de donde se puede volver a bajar.
 
 ## Cómo se publica en Vercel (una sola vez)
 

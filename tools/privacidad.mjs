@@ -35,7 +35,9 @@ export const FORMAS_DE_SALIR = [
   ['un script traído de afuera', /<script[^>]*\bsrc\s*=/i],
   ['una hoja de estilos externa', /<link[^>]*\brel\s*=\s*["']?stylesheet/i],
   ['un @import de estilos', /@import\b/i],
-  ['un url() de estilos que no es data:', /url\(\s*["']?(?!data:)/i],
+  // `url(` suelto, no pegado a otra palabra: `URL.createObjectURL(` arma un
+  // archivo en la memoria del teléfono (el respaldo) y no sale a ningún lado.
+  ['un url() de estilos que no es data:', /(?<![\w$.])url\(\s*["']?(?!data:)/i],
   ['una imagen externa', /<img[^>]*\bsrc\s*=\s*["'](?!data:)/i],
   ['un marco que carga otra página', /<iframe\b/i],
   ['un ícono traído de afuera', /<link[^>]*\brel\s*=\s*["']?(?:apple-touch-)?icon[^>]*\bhref\s*=\s*["'](?!data:)/i],

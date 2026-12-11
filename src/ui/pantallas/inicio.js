@@ -16,6 +16,7 @@ import { duracionEnMinutos } from '../../core/modelo.js';
 import { SIN_DOLOR, NIVEL_MAXIMO } from '../../core/escala.js';
 import { diasSinAnotar } from '../../core/anotar.js';
 import { normalizar } from '../../core/texto.js';
+import { dibujarDatos } from './datos.js';
 
 /**
  * @param {object} datos
@@ -25,10 +26,11 @@ import { normalizar } from '../../core/texto.js';
  * @param {object} datos.estado    el estado actual
  * @param {object} datos.lectura   lo que devolvió `leerEstado` al abrir
  * @param {boolean} datos.guarda   si este navegador puede guardar algo
+ * @param {object} datos.respaldo  `{ ultimoRespaldo, persistencia, carga, copias }`, ver `datos.js`
  * @param {object|null} datos.mensaje  `{ tipo: 'error' | 'aviso', texto, lugar: 'dia' | 'detalle' }`;
  *   va en la tarjeta donde se tocó, para que se lea donde se está mirando
  */
-export function dibujarInicio({ version, hoy, fecha, estado, lectura, guarda, mensaje = null }) {
+export function dibujarInicio({ version, hoy, fecha, estado, lectura, guarda, respaldo, mensaje = null }) {
   // Si la lectura dijo que no se puede guardar sin pisar algo, no se deja
   // tocar nada: anotar algo que no se va a poder guardar es peor que no poder.
   const editable = lectura.puedeGuardar;
@@ -39,9 +41,15 @@ export function dibujarInicio({ version, hoy, fecha, estado, lectura, guarda, me
     </header>
     ${guarda ? '' : avisoSinGuardar()}
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
-    ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensaje?.lugar === 'detalle' ? null : mensaje })}
-    ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, mensaje: mensaje?.lugar === 'detalle' ? mensaje : null }) : ''}
-    ${tarjetaDeHuecos({ hoy, fecha, estado })}`;
+    ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}
+    ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, mensaje: mensajePara('detalle', mensaje) }) : ''}
+    ${tarjetaDeHuecos({ hoy, fecha, estado })}
+    ${dibujarDatos({ hoy, ...respaldo, editable, mensaje: mensajePara('respaldo', mensaje) })}`;
+}
+
+/** El mensaje, solo en la tarjeta donde se tocó. Sin lugar, va en la del día. */
+function mensajePara(lugar, mensaje) {
+  return (mensaje?.lugar ?? 'dia') === lugar ? mensaje : null;
 }
 
 function tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje }) {

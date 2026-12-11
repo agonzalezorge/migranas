@@ -147,7 +147,7 @@ importación no pueda conocer.
 | CU-08 | Ver la medicación del mes, por medicamento | Pendiente |
 | CU-09 | Ver si un tratamiento cambió algo | Pendiente |
 | CU-10 | Cruzar etiquetas con el dolor | Pendiente |
-| CU-11 | Bajar un respaldo y volver a cargarlo | Pendiente |
+| CU-11 | Bajar un respaldo y volver a cargarlo | **Hecho** (v0.7.0) |
 | CU-12 | Importar el Excel (una vez) | Pendiente |
 | CU-13 | Corregir y borrar lo anotado | Pendiente |
 | CU-14 | Entender la app sin que nadie la explique | Pendiente |
@@ -299,6 +299,24 @@ cada lado.
 **Y dice, con todas las letras, que esto no prueba causalidad**: pasaron otras
 cosas en el medio, y una migraña cambia sola. Es un número para llevar a la
 consulta, no una conclusión (RN-05).
+
+### CU-11 — Bajar un respaldo y volver a cargarlo
+
+Lo guardado en el teléfono es la única copia: el respaldo es la única red de
+seguridad, y la app lo dice así, junto con lo que contestó el navegador cuando
+se le pidió no borrar los datos.
+
+- **Bajar** arma un archivo `migranas-AAAA-MM-DD.json` con **todo** el
+  registro, legible con cualquier editor de texto, y lo deja en Descargas.
+  La app anota el día y lo muestra ("el último respaldo lo bajaste hace 12
+  días"), como dato, sin alarmas.
+- **Cargar** primero muestra una previa: de qué día es el archivo, cuántos
+  días trae, cuántos hay ahora, **cuáles se perderían** y cuáles cambiarían.
+  Recién después de confirmar, **reemplaza** todo por lo del archivo (D-019).
+- **Lo que había antes no se borra**: queda como copia apartada, y la lista de
+  copias apartadas deja bajar cualquiera como archivo.
+- Un archivo que no es un respaldo, o de una versión más nueva de la app, se
+  rechaza con el motivo, sin tocar nada.
 
 ### CU-12 — Importar el Excel (una vez)
 

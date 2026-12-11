@@ -270,3 +270,31 @@ CU-01, y se puede cambiar.
   aparece arriba de todo no se ve si se está mirando las horas.
 - **La medianoche**: instalada, la app no se cierra; si quedó en "hoy" y al
   volver ya es otro día, pasa al día nuevo (L-013).
+
+## D-019 · El respaldo: bajar todo, cargar reemplazando (agente, 2026-12-11)
+
+CU-11 no decía cómo; esto lo decidió el agente, y se puede cambiar.
+
+- **Cargar un respaldo reemplaza; no mezcla.** Viajecor ofrece las dos cosas.
+  Acá mezclar obliga a decidir qué pasa cuando el mismo día está en los dos
+  lados con niveles distintos, y cualquier respuesta automática puede pisar un
+  dato bueno en silencio. El uso real es pasar a un teléfono nuevo, donde
+  reemplazar es lo que se quiere. Si aparece la necesidad de mezclar (anotar
+  en dos teléfonos), se agrega con una pregunta por cada día en conflicto.
+- **Reemplazar no destruye**: lo que había se aparta entero antes de escribir,
+  y si no se puede apartar, no se carga nada. La previa dice, fecha por fecha,
+  **qué días se perderían** y cuáles cambiarían, sin tope.
+- **Las copias apartadas se pueden bajar.** Hasta T-004, "quedó apartado" era
+  una promesa sin forma de cumplirse desde la app. Una copia bajada es un
+  archivo que, si era un respaldo válido, se vuelve a cargar.
+- **El respaldo pasa por la misma puerta que lo guardado** (`leerGuardado`):
+  un archivo editado a mano no puede meter nada que la app no aceptaría.
+- **El día del último respaldo va en una clave aparte**
+  (`migranas:ultimo-respaldo`), no en el registro: es un dato del teléfono, y
+  así cargar un respaldo viejo no hace decir "el último respaldo es de hace
+  tres meses" justo después de cargarlo.
+- **Se dice lo que contestó el navegador** sobre conservar los datos, y en
+  cualquier caso que el respaldo es la única copia fuera del teléfono.
+- **Bajar no sale a internet**: el archivo se arma en la memoria del navegador
+  (`URL.createObjectURL`) y queda en Descargas. La guardia de privacidad se
+  afinó para no confundir eso con un `url()` de estilos (L-015).

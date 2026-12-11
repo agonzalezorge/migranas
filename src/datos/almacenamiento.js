@@ -198,3 +198,63 @@ export function puedeGuardarAlgo(almacen) {
     return false;
   }
 }
+
+/**
+ * Carga un respaldo **en lugar de** lo que hay (D-019). Antes de escribir,
+ * aparta lo que había, entero: si el archivo era el equivocado, lo anterior
+ * todavía está y se puede bajar desde la sección de respaldo.
+ *
+ * Si hay algo guardado y no se puede apartar, **no reemplaza**: ante la duda,
+ * no se escribe.
+ *
+ * Devuelve `{ ok: true, rescate }` (la clave de lo apartado, o `null` si no
+ * había nada) o `{ ok: false, error }`.
+ */
+export function reemplazarConRespaldo(almacen, estado, ahora = new Date()) {
+  let crudo;
+  try {
+    crudo = almacen.getItem(CLAVE_DATOS);
+  } catch (error) {
+    return { ok: false, error: `No se cargó: no se pudo leer lo que hay guardado (${error.message}).` };
+  }
+
+  let rescate = null;
+  if (crudo !== null && crudo !== '') {
+    const problemas = [];
+    rescate = apartar(almacen, crudo, ahora, problemas);
+    if (rescate === null) {
+      return { ok: false, error: 'No se cargó: no se pudo apartar una copia de lo que hay ahora, y reemplazarlo sin copia no tiene vuelta atrás.' };
+    }
+  }
+
+  const guardado = guardarEstado(almacen, estado);
+  if (!guardado.ok) return guardado;
+  return { ok: true, rescate };
+}
+
+/** Dónde se anota el día del último respaldo bajado. Es un dato del teléfono, no del registro: no va dentro del respaldo. */
+export const CLAVE_ULTIMO_RESPALDO = 'migranas:ultimo-respaldo';
+
+/**
+ * Anota que hoy se bajó un respaldo. Sin este dato no hay forma de decir
+ * "hace tres semanas que no bajás uno". Si no se puede anotar, no pasa nada
+ * grave: el respaldo ya se bajó.
+ */
+export function anotarRespaldo(almacen, fecha) {
+  try {
+    almacen.setItem(CLAVE_ULTIMO_RESPALDO, fecha);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** El día del último respaldo, o `null` si nunca se bajó uno (o no se sabe). */
+export function leerUltimoRespaldo(almacen) {
+  try {
+    const fecha = almacen.getItem(CLAVE_ULTIMO_RESPALDO);
+    return /^\d{4}-\d{2}-\d{2}$/.test(fecha ?? '') ? fecha : null;
+  } catch {
+    return null;
+  }
+}
