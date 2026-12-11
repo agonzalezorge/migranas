@@ -208,3 +208,34 @@ seguido de lo que parece. Se redondea antes con `Math.round(x * 10) / 10`, y
 hay un test con ese caso. Lo encontró la ronda de mutaciones: sacar el
 redondeo no rompía ningún test, porque ninguno usaba un número de los que
 fallan.
+
+## L-020 · "Nunca tira" escrito en un comentario no es una garantía
+
+El lector de ZIP de Viajecor promete en su comentario que nunca tira: ante un
+archivo mal formado devuelve `{ error }` con el motivo. Al escribir los tests de
+T-009 con un ZIP roto a propósito —un desplazamiento que apunta afuera del
+archivo— tiró `RangeError`. Nadie lo había probado con un archivo roto **así**:
+los tests de allá rompían otras partes. Se agregaron dos guardas (el
+encabezado tiene que caer dentro del archivo, y los datos también) y tests que
+rompen cada una. Una promesa sobre el comportamiento ante errores se prueba
+rompiendo el archivo de cada forma que el código lee, no una.
+
+## L-021 · Una guarda que parece de más puede estar cuidando la regla 3
+
+La ronda de mutaciones de T-009 marcó como "sobrevivientes" las líneas que
+dejan como texto una celda de texto y como booleano una de VERDADERO/FALSO:
+sin ellas, el texto se pasaba por `Number()` y los tests seguían en verde. Pero
+`Number(' ')` es `0`: una celda del dolor con un espacio escrito se habría
+leído como **sin dolor**, que es justo lo que la regla 3 prohíbe. Y un
+VERDADERO se habría leído como nivel 1. No eran de más: faltaba el test que lo
+dijera. Ante una mutación que sobrevive, antes de borrar la línea, preguntarse
+qué entrada la necesitaría.
+
+## L-022 · Una captura en la raíz termina en un commit
+
+En T-003, un recorrido guardó siete capturas en la raíz del repositorio y
+entraron en el commit sin que nadie lo notara. Eran de datos inventados, pero
+la regla 7 dice que una captura de datos reales nunca entra, y el día que el
+recorrido use un respaldo real la misma costumbre la sube. Se borraron en
+T-009 y `.gitignore` ahora deja afuera `/*.png`. Las capturas van al
+directorio de trabajo temporal, nunca al repositorio.

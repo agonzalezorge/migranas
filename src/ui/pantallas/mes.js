@@ -9,7 +9,7 @@
 // Devuelve texto: no toca el navegador, así que se prueba con `node --test`.
 
 import { escapar } from '../../core/html.js';
-import { formatearMes, formatearFechaLarga } from '../../core/fechas.js';
+import { formatearMes, formatearFechaLarga, formatearFechaCorta } from '../../core/fechas.js';
 import { resumenDelMes, moverMes, mesDe, formatearDecimal } from '../../core/mes.js';
 
 const DIAS_CORTOS = ['lu', 'ma', 'mi', 'ju', 'vi', 'sá', 'do'];
@@ -76,6 +76,12 @@ function tarjetaDeResumen(r) {
         sobre ${dias(r.anotados)} ${r.anotados === 1 ? 'anotado' : 'anotados'}.</p>`;
   const faltan = r.sinAnotar === 0 ? '' : `<p><strong>${r.sinAnotar === 1 ? 'Falta 1 día' : `Faltan ${r.sinAnotar} días`}</strong>:
         no entran en el promedio, ni como cero ni como nada.</p>`;
+  const cuando = r.recodificadoEl ? ` el ${formatearFechaCorta(r.recodificadoEl)}` : '';
+  // Si se corrigió algún día a mano, ya no es "todo el mes": se dice cuántos.
+  let quien = 'Este mes se anotó';
+  if (r.convertidos < r.anotados) quien = r.convertidos === 1 ? '1 día se anotó' : `${r.convertidos} días se anotaron`;
+  const convertidos = r.convertidos === 0 ? '' : `<p class="suave">${quien} en la escala de 1 a 10 y se
+        convirtió a la de 1 a 5${escapar(cuando)}: el promedio usa los números convertidos.</p>`;
   let estadoDelMes = 'Mes completo: todos los días anotados.';
   if (r.enCurso) estadoDelMes = 'Mes en curso: incompleto.';
   else if (!r.completo) estadoDelMes = 'Mes incompleto.';
@@ -83,6 +89,7 @@ function tarjetaDeResumen(r) {
     <section class="tarjeta resumen">
       <h2>Resumen</h2>
       ${promedio}
+      ${convertidos}
       ${faltan}
       <ul class="cuentas">
         <li><span>Con dolor</span><strong>${r.conDolor}</strong></li>

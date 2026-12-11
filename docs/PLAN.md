@@ -61,6 +61,16 @@ T-011, con el máximo mensual. 318 tests, ronda de mutaciones limpia,
 recorrido a 390 y a 320 px. **Lo próximo es T-009** (importar el Excel): con
 el calendario hecho, los siete meses viejos ya se pueden ver.
 
+**2026-12-11 · v0.11.0** — T-009 hecha: importar el Excel con previa (rango,
+tabla de la recodificación con sus conteos, tomas por categoría, filas
+descartadas con su motivo, contraste con el pie de cada hoja), sin tocar lo
+que ya está en la app (D-023). Lector de `.xlsx` traído de Viajecor, sin la
+parte de escribir; ahora no tira con un archivo dañado (L-020). El mes y el
+día dicen cuándo un nivel viene de la escala vieja (RN-08). Probado con el
+archivo real **en este entorno, sin guardar nada**: todas las hojas se leen y
+coinciden con su resumen. 399 tests, ronda de mutaciones limpia, recorrido a
+390 y 320 px. **Lo próximo es T-010** (tratamientos crónicos por período).
+
 ## El orden, y su motivo
 
 Primero lo que hace que los datos existan y no se pierdan (T-001 a T-005).
@@ -79,7 +89,7 @@ se pierden al recargar no sirve de nada.
 | T-006 | **CU-02**: tomas de rescate | **Hecha** (v0.8.0) | T-004 |
 | T-007 | **CU-13**: corregir y borrar, con deshacer | **Hecha** (v0.9.0) | T-004 |
 | T-008 | **CU-05**: el mes, con calendario | **Hecha** (v0.10.0) | T-004 |
-| T-009 | **CU-12**: importar el Excel, con previa y recodificación | Pendiente | T-005 |
+| T-009 | **CU-12**: importar el Excel, con previa y recodificación | **Hecha** (v0.11.0) | T-005 |
 | T-010 | **CU-03**: tratamientos crónicos por período | Pendiente | T-006 |
 | T-011 | **CU-08**: la medicación del mes, por medicamento | Pendiente | T-006, T-010 |
 | T-012 | **CU-06**: evolución mes a mes | Pendiente | T-008 |
@@ -180,7 +190,7 @@ no se podría juzgar si la alineación elegida sirve.
 Cuidar las tres cosas de CU-15: los tres vacíos distinguibles, la rampa de §8 con
 el número en cada celda, y que la tabla se deslice sin ensanchar la página.
 
-### T-009 · Importar el Excel
+### T-009 · Importar el Excel — **Hecha** (2026-12-11)
 
 Riesgo real: es la única carga masiva del proyecto y **recodifica** datos. Por eso
 va después del respaldo (T-005), no antes: si la importación sale mal, el usuario
@@ -206,3 +216,10 @@ En detalle (el formato del archivo está en PRODUCTO §10):
 7. **Se hace una sola vez**, después de que el respaldo (T-005) funcione.
 8. Los tests del importador usan un `.xlsx` **inventado**, armado por el propio
    test o guardado como fixture sintético; nunca el archivo real (RN-09).
+
+**Cómo quedó**: los ocho pasos, más lo que decidió el agente en D-023 (lo que
+ya está en la app no se toca; una toma por unidad; la fecha de la conversión
+queda guardada). El `.xlsx` de los tests lo arma `test/ayuda-xlsx.js` en
+memoria. El paso 7 ("una sola vez") no se impone con un bloqueo: volver a
+importar el mismo archivo no agrega nada, porque todo ya está, y la previa lo
+dice.

@@ -11,8 +11,10 @@ import {
   elegirNivel, fijarHora, alternarSintoma, escribirSintoma, anotarToma, quitarToma, borrarLoAnotado,
 } from '../core/anotar.js';
 import { mesDe, esMes } from '../core/mes.js';
+import { interpretarLibro, aplicarImportacion } from '../core/importar.js';
 import { nombreDelRespaldo, contenidoDelRespaldo, leerRespaldo, previsualizar } from '../core/respaldo.js';
 import { prepararLaWeb } from '../datos/instalacion.js';
+import { leerLibro } from '../datos/libro.js';
 import {
   almacenDelNavegador, leerEstado, guardarEstado, puedeGuardarAlgo, reemplazarConRespaldo,
   anotarRespaldo, leerUltimoRespaldo, clavesDeRescate,
@@ -36,6 +38,9 @@ function arrancar() {
   // Lo de la sección del respaldo. `carga` es un respaldo elegido y todavía
   // no confirmado: mientras tanto, nada cambió.
   const respaldo = { ultimoRespaldo: leerUltimoRespaldo(almacen), persistencia: null, carga: null };
+  // El Excel elegido y ya interpretado, todavía sin importar. Lo que entraría
+  // se vuelve a calcular en cada dibujo contra el estado de ese momento.
+  let importacion = null;
 
   function dibujar() {
     // Redibujar reemplaza los botones: se recuerda cuál tenía el foco para
@@ -44,7 +49,7 @@ function arrancar() {
     const foco = claveDelFoco(document.activeElement);
     raiz.innerHTML = dibujarInicio({
       version: globalThis.__MIGRANAS_VERSION__, hoy, ahora: horaLocal(new Date()), lectura, guarda, ...vista,
-      respaldo: { ...respaldo, copias: clavesDeRescate(almacen) },
+      respaldo: { ...respaldo, copias: clavesDeRescate(almacen) }, importacion,
     });
     if (foco) raiz.querySelector(foco)?.focus();
   }
@@ -143,13 +148,17 @@ function arrancar() {
     if (accion === 'borrar-dia') aplicar(borrarLoAnotado(vista.estado, vista.fecha), 'dia');
     if (accion === 'deshacer') deshacer();
     if (accion === 'quitar-toma') aplicar(quitarToma(vista.estado, Number(boton.dataset.id)), 'tomas');
-    if (accion === 'bajar-respaldo') bajarRespaldo();
+    // El aviso de la descarga va donde se tocó: la previa del Excel también
+    // ofrece bajar un respaldo antes de importar.
+    if (accion === 'bajar-respaldo') bajarRespaldo(boton.closest('#importar') ? 'importar' : 'respaldo');
     if (accion === 'bajar-copia') bajarCopia(boton.dataset.clave);
     if (accion === 'confirmar-carga') confirmarCarga();
     if (accion === 'cancelar-carga') { respaldo.carga = null; vista.mensaje = null; dibujar(); }
+    if (accion === 'confirmar-importacion') confirmarImportacion();
+    if (accion === 'cancelar-importacion') { importacion = null; vista.mensaje = null; dibujar(); }
   });
 
-  function bajarRespaldo() {
+  function bajarRespaldo(lugar) {
     const contenido = contenidoDelRespaldo(vista.estado, { fecha: hoy, versionApp: globalThis.__MIGRANAS_VERSION__ });
     descargar(nombreDelRespaldo(hoy), contenido);
     // Se anota DESPUÉS de pedir la descarga: decir que se respaldó algo que no
@@ -157,7 +166,7 @@ function arrancar() {
     if (anotarRespaldo(almacen, hoy)) respaldo.ultimoRespaldo = hoy;
     const dias = Object.keys(vista.estado.dias).length;
     vista.mensaje = {
-      tipo: 'aviso', lugar: 'respaldo',
+      tipo: 'aviso', lugar,
       texto: `Se bajó ${nombreDelRespaldo(hoy)}, con ${dias === 1 ? '1 día anotado' : `${dias} días anotados`}. Fijate que esté en Descargas y guardalo fuera del teléfono.`,
     };
     dibujar();
@@ -216,10 +225,63 @@ function arrancar() {
     dibujar();
   }
 
+  async function elegirExcel(entrada) {
+    const archivo = entrada.files?.[0];
+    if (!archivo) return;
+    let libro;
+    try {
+      libro = await leerLibro(new Uint8Array(await archivo.arrayBuffer()));
+    } catch (error) {
+      libro = { error: `No se pudo leer el archivo (${error.message}).` };
+    }
+    importacion = libro.error
+      ? { nombre: archivo.name, error: libro.error }
+      : { nombre: archivo.name, interpretado: interpretarLibro(libro.hojas, hoy) };
+    vista.mensaje = null;
+    dibujar();
+    document.getElementById('importar')?.scrollIntoView({ block: 'start' });
+  }
+
+  /**
+   * Importa lo que muestra la previa. Lo que había se aparta antes de escribir
+   * (`reemplazarConRespaldo`); si no se puede apartar, no se importa nada. Y
+   * queda "Deshacer", como en todo cambio grande (D-021).
+   */
+  function confirmarImportacion() {
+    const { interpretado } = importacion ?? {};
+    if (!interpretado) return;
+    const resultado = aplicarImportacion(vista.estado, interpretado, hoy);
+    if (!resultado.ok) {
+      vista.mensaje = { tipo: 'error', lugar: 'importar', texto: resultado.errores.join(' ') };
+      return dibujar();
+    }
+    let apartado = false;
+    if (guarda) {
+      const guardado = reemplazarConRespaldo(almacen, resultado.estado);
+      if (!guardado.ok) {
+        vista.mensaje = { tipo: 'error', lugar: 'importar', texto: guardado.error };
+        return dibujar();
+      }
+      apartado = Boolean(guardado.rescate);
+    }
+    importacion = null;
+    vista.antes = vista.estado;
+    vista.estado = resultado.estado;
+    vista.mensaje = {
+      tipo: 'aviso', lugar: 'importar', deshacer: true,
+      texto: `${resultado.aviso}${apartado ? ' Lo que había antes quedó también en «Copias apartadas».' : ''}`,
+    };
+    dibujar();
+    // El botón tocado ya no está: el foco va a "Deshacer", que es lo único que
+    // se puede querer hacer ahí mismo, en vez de perderse al principio.
+    raiz.querySelector('#importar [data-accion="deshacer"]')?.focus();
+  }
+
   raiz.addEventListener('change', (evento) => {
     const campo = evento.target.dataset.cambio;
     if (campo === 'fecha') irA(evento.target.value);
     if (campo === 'archivo') elegirArchivo(evento.target);
+    if (campo === 'excel') elegirExcel(evento.target);
     if (campo === 'horaInicio' || campo === 'horaFin') {
       aplicar(fijarHora(vista.estado, vista.fecha, campo, evento.target.value), 'detalle');
     }

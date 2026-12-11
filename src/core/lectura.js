@@ -19,6 +19,7 @@ import {
   estadoVacio, validarDia, validarToma, validarTratamiento, sePisan, TIPOS_DE_MEDICAMENTO,
 } from './modelo.js';
 import { normalizar } from './texto.js';
+import { esFecha } from './fechas.js';
 
 /**
  * Revisa un estado guardado y devuelve uno limpio.
@@ -133,6 +134,14 @@ export function leerGuardado(guardado) {
     estado.tratamientos.push({ id: t.id, medicamento: catalogo.nombre, dosis: t.dosis, inicio: t.inicio, fin: t.fin });
   }
   descartar(malosTratamientos.length, 'tratamientos', malosTratamientos);
+
+  // La fecha de la recodificación: si no es una fecha, se dice y queda sin
+  // fecha. Los días convertidos siguen teniendo su `nivelOriginal`, que es el
+  // dato; esto es solo cuándo pasó.
+  if (guardado.recodificadoEl !== undefined && guardado.recodificadoEl !== null) {
+    if (esFecha(guardado.recodificadoEl)) estado.recodificadoEl = guardado.recodificadoEl;
+    else incidencias.push(`La fecha de la conversión de la escala vieja ("${guardado.recodificadoEl}") no es una fecha; quedó sin fecha.`);
+  }
 
   // El próximo id tiene que ser mayor que todos los que hay, diga lo que diga
   // lo guardado: un id repetido haría que borrar una toma borre otra.

@@ -607,6 +607,38 @@ input[type="number"] {
 
 /* Cada muestra con su texto: que no se corten por separado. */
 .leyenda .item { display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
+
+/* ── Importar el Excel (CU-12) ───────────────────────────────────────────── */
+
+/* La tabla de la recodificación: tres columnas angostas, que en 320 px entran
+   sin deslizarse. Los números se alinean para compararlos de un vistazo. */
+.recodificacion {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+  font-variant-numeric: tabular-nums;
+}
+.recodificacion caption {
+  text-align: left;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+.recodificacion th,
+.recodificacion td {
+  text-align: left;
+  padding: 0.375rem 0.5rem 0.375rem 0;
+  border-bottom: 1px solid var(--borde);
+  vertical-align: top;
+}
+.recodificacion th { font-size: 0.875rem; color: var(--texto-suave); font-weight: 600; }
+.recodificacion td:last-child { width: 55%; }
+
+/* Que lo leído coincida con el Excel es un dato, no un festejo (RN-05). */
+.contraste-bien { border-left: 4px solid var(--borde); padding-left: 0.5rem; }
+
+.previa .mensaje ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }
+.previa details.fechas { margin: 0 0 0.5rem; }
+.previa details.fechas summary { cursor: pointer; color: var(--acento); }
 </style>
 </head>
 <body>
@@ -620,7 +652,7 @@ input[type="number"] {
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.10.0";
+globalThis.__MIGRANAS_VERSION__ = "0.11.0";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.
@@ -898,6 +930,10 @@ function estadoVacio() {
     medicamentos: [],
     sintomas: [],
     siguienteId: 1,
+    // La fecha en que se convirtieron los días de la escala vieja (RN-08), o
+    // `null` si nunca. Que quede escrito es lo que permite decir, al lado de un
+    // promedio de junio, que ese número viene de una conversión.
+    recodificadoEl: null,
   };
 }
 
@@ -1336,6 +1372,7 @@ function cambiarDosis(estado, id, { dosis, desde }) {
 // cosa de `datos/almacenamiento.js`.
 
 
+
 /**
  * Revisa un estado guardado y devuelve uno limpio.
  *
@@ -1449,6 +1486,14 @@ function leerGuardado(guardado) {
     estado.tratamientos.push({ id: t.id, medicamento: catalogo.nombre, dosis: t.dosis, inicio: t.inicio, fin: t.fin });
   }
   descartar(malosTratamientos.length, 'tratamientos', malosTratamientos);
+
+  // La fecha de la recodificación: si no es una fecha, se dice y queda sin
+  // fecha. Los días convertidos siguen teniendo su `nivelOriginal`, que es el
+  // dato; esto es solo cuándo pasó.
+  if (guardado.recodificadoEl !== undefined && guardado.recodificadoEl !== null) {
+    if (esFecha(guardado.recodificadoEl)) estado.recodificadoEl = guardado.recodificadoEl;
+    else incidencias.push(`La fecha de la conversión de la escala vieja ("${guardado.recodificadoEl}") no es una fecha; quedó sin fecha.`);
+  }
 
   // El próximo id tiene que ser mayor que todos los que hay, diga lo que diga
   // lo guardado: un id repetido haría que borrar una toma borre otra.
@@ -1907,7 +1952,8 @@ function resumenDelMes(estado, mes, hoy) {
     const base = { fecha, conTomas: conTomas.has(fecha) };
     if (fecha > hoy) return { ...base, tipo: 'futuro' };
     if (!dia) return { ...base, tipo: 'sin anotar' };
-    return { ...base, tipo: dia.nivel === SIN_DOLOR ? 'sin dolor' : 'con dolor', nivel: dia.nivel };
+    const tipo = dia.nivel === SIN_DOLOR ? 'sin dolor' : 'con dolor';
+    return { ...base, tipo, nivel: dia.nivel, convertido: 'nivelOriginal' in dia };
   });
 
   const anotados = dias.filter((d) => d.nivel !== undefined);
@@ -1923,6 +1969,10 @@ function resumenDelMes(estado, mes, hoy) {
     conDolor: contar('con dolor'),
     sinDolor: contar('sin dolor'),
     sinAnotar,
+    // Los días que vinieron de la escala vieja (RN-08): el promedio de un mes
+    // así es de números convertidos, y la pantalla lo tiene que decir.
+    convertidos: anotados.filter((d) => d.convertido).length,
+    recodificadoEl: estado.recodificadoEl ?? null,
     promedio: anotados.length === 0 ? null : suma / anotados.length,
     // Completo: ya terminó y no le falta ningún día. Un mes en curso o con
     // huecos se marca como incompleto (RN-02).
@@ -1942,6 +1992,404 @@ function resumenDelMes(estado, mes, hoy) {
  */
 function formatearDecimal(numero) {
   return (Math.round(numero * 10) / 10).toFixed(1).replace('.', ',');
+}
+
+// ── src/core/importar.js ────────────────────────────────────────
+// Importar el Excel viejo — T-009, CU-12, PRODUCTO §10.
+//
+// Es la única carga masiva del proyecto y **recodifica** datos (RN-08). Por eso
+// va en tres pasos que no se mezclan:
+//
+//   1. `interpretarLibro`: de celdas a filas con sentido. Cada fila se revisa
+//      sola; una ilegible se descarta **con su nombre y su motivo**, y las demás
+//      siguen (L-008). Acá todavía no se mira lo que hay en la app.
+//   2. `planDeImportacion`: qué de todo eso entraría en la app tal como está
+//      ahora, y los números para la previa. No cambia nada.
+//   3. `aplicarImportacion`: recién acá se escribe, y por las mismas funciones
+//      del modelo que usa la pantalla del día, con sus mismas validaciones.
+//
+// El paso 2 se vuelve a calcular cada vez que se dibuja la previa, y el 3 sale
+// del mismo cálculo: si mientras la previa está abierta se anota un día, lo que
+// se confirma es lo que se ve, no una foto vieja.
+//
+// Este archivo no toca el navegador (regla 2): recibe las hojas ya leídas por
+// `datos/libro.js`.
+
+
+
+
+/**
+ * El año de todas las hojas. El Excel no tiene columna de año (PRODUCTO §10):
+ * se anotó de mayo a diciembre de 2026, y el día de la semana escrito en cada
+ * fila es lo que confirma que el año es este y no otro.
+ */
+const ANIO_DEL_EXCEL = 2026;
+
+/** Los meses por su nombre normalizado. Setiembre se escribe de las dos formas. */
+const MESES_DE_HOJA = new Map([
+  ['enero', 1], ['febrero', 2], ['marzo', 3], ['abril', 4], ['mayo', 5], ['junio', 6],
+  ['julio', 7], ['agosto', 8], ['setiembre', 9], ['septiembre', 9], ['octubre', 10],
+  ['noviembre', 11], ['diciembre', 12],
+]);
+
+const DIAS_DE_LA_SEMANA = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
+
+/** Las columnas de medicamentos: cada una es una categoría de rescate. */
+const COLUMNAS_DE_TOMAS = ['E', 'F', 'G'];
+
+/** Las filas del pie de cada hoja, por lo que dice su columna B. */
+const PIE = { promedio: 'promedio', 'total dias': 'dias', 'total consumos': 'consumos' };
+
+/** Los tramos de la recodificación, para mostrar la tabla de §7 con sus conteos. */
+const TRAMOS = [[1], [2, 3], [4, 5], [6, 7], [8, 9, 10]];
+
+/** `2026-06-04` → `4/6/2026`: la fecha de un motivo, como la escribe una persona. */
+function enTexto(fecha) {
+  const [anio, mes, dia] = fecha.split('-').map(Number);
+  return `${dia}/${mes}/${anio}`;
+}
+
+const texto = (valor) => (valor === undefined || valor === null ? '' : String(valor).trim());
+
+/**
+ * Un entero escrito en una celda, o `null` si no lo es. Acepta el número
+ * guardado como texto (`'7`), que en Excel pasa sin que nadie lo note; no
+ * acepta `7,5` ni `siete`.
+ */
+function entero(valor) {
+  if (typeof valor === 'number') return Number.isInteger(valor) ? valor : null;
+  if (typeof valor === 'string' && /^\s*\d+\s*$/.test(valor)) return Number(valor);
+  return null;
+}
+
+// ── 1. De celdas a filas ─────────────────────────────────────────────────────
+
+/**
+ * Lee las hojas de un libro y devuelve lo que se entendió:
+ *
+ *   {
+ *     filas:       [{ hoja, fila, fecha, nivel, cantidades, tomas: [{ medicamento, cantidad }], comentario }],
+ *     descartadas: [{ hoja, fila, motivo }],
+ *     avisos:      [texto],
+ *     contraste:   [{ hoja, diferencias: [texto] }],
+ *     hojasLeidas: número,
+ *   }
+ *
+ * `nivel` es el número **tal como se anotó**, sin recodificar, o `null` si la
+ * celda estaba vacía: un blanco es un día sin anotar, nunca un cero (RN-02).
+ */
+function interpretarLibro(hojas, hoy) {
+  const resultado = { filas: [], descartadas: [], avisos: [], contraste: [], hojasLeidas: 0 };
+  const vistas = new Map();
+
+  for (const hoja of hojas) {
+    const mes = MESES_DE_HOJA.get(normalizar(hoja.nombre));
+    if (mes === undefined) {
+      resultado.avisos.push(`La hoja "${hoja.nombre}" no es el nombre de un mes y no se leyó.`);
+      continue;
+    }
+
+    const encabezado = hoja.filas.get(1) ?? new Map();
+    const problema = problemaDeEncabezado(encabezado);
+    if (problema) {
+      resultado.avisos.push(`La hoja "${hoja.nombre}" no se leyó: ${problema}`);
+      continue;
+    }
+    resultado.hojasLeidas += 1;
+
+    const medicamentos = COLUMNAS_DE_TOMAS.map((c) => texto(encabezado.get(c)));
+    const pie = {};
+    const deLaHoja = [];
+    const numeros = [...hoja.filas.keys()].filter((n) => n > 1).sort((a, b) => a - b);
+
+    for (const numero of numeros) {
+      const celdas = hoja.filas.get(numero);
+      const descartar = (motivo) => resultado.descartadas.push({ hoja: hoja.nombre, fila: numero, motivo });
+
+      if (texto(celdas.get('C')) === '') {
+        const cual = PIE[normalizar(celdas.get('B'))];
+        if (cual) pie[cual] = celdas;
+        else if (tieneDatos(celdas)) descartar('no tiene número de día, y sin él no hay fecha.');
+        continue;
+      }
+      // Una fila sin nada anotado es un día sin anotar: no entra como nada, ni
+      // hace falta comprobar su fecha, porque no hay nada que ubicar.
+      if (!tieneDatos(celdas)) continue;
+
+      const leida = leerFila(celdas, hoja.nombre, mes, medicamentos, hoy);
+      if (leida.motivo) { descartar(leida.motivo); continue; }
+
+      const anterior = vistas.get(leida.fecha);
+      if (anterior) {
+        descartar(`el ${enTexto(leida.fecha)} ya apareció en la hoja "${anterior.hoja}", fila ${anterior.fila}.`);
+        continue;
+      }
+      vistas.set(leida.fecha, { hoja: hoja.nombre, fila: numero });
+
+      const fila = { hoja: hoja.nombre, fila: numero, ...leida };
+      if (fila.nivel === null && fila.comentario) {
+        resultado.avisos.push(
+          `${hoja.nombre}, fila ${numero}: el comentario no entra, porque el día no tiene nivel ` +
+          'y un día sin nivel es un día sin anotar.',
+        );
+      }
+      deLaHoja.push(fila);
+      resultado.filas.push(fila);
+    }
+
+    resultado.contraste.push({ hoja: hoja.nombre, diferencias: contrastar(pie, deLaHoja, medicamentos) });
+  }
+
+  if (resultado.hojasLeidas === 0 && resultado.avisos.length === 0) {
+    resultado.avisos.push('El archivo no tiene ninguna hoja.');
+  }
+  return resultado;
+}
+
+/** ¿Las columnas son las del Excel de origen? Si no, leerlo correría todo. */
+function problemaDeEncabezado(encabezado) {
+  const esperados = [['A', 'mes'], ['B', 'dia'], ['C', 'dia #'], ['D', 'dolor']];
+  for (const [columna, empieza] of esperados) {
+    if (!normalizar(encabezado.get(columna)).startsWith(empieza)) {
+      return `la columna ${columna} tendría que decir "${empieza}…" y dice "${texto(encabezado.get(columna))}".`;
+    }
+  }
+  const sinNombre = COLUMNAS_DE_TOMAS.find((c) => texto(encabezado.get(c)) === '');
+  if (sinNombre) return `la columna ${sinNombre} tendría que tener el nombre de un medicamento, y está vacía.`;
+  return null;
+}
+
+/** ¿La fila tiene algo anotado, de la D a la H? */
+function tieneDatos(celdas) {
+  return ['D', ...COLUMNAS_DE_TOMAS, 'H'].some((c) => texto(celdas.get(c)) !== '');
+}
+
+/** Una fila de día: `{ fecha, nivel, tomas, comentario }` o `{ motivo }`. */
+function leerFila(celdas, nombreDeHoja, mes, medicamentos, hoy) {
+  const dia = entero(celdas.get('C'));
+  const fecha = `${ANIO_DEL_EXCEL}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+  if (dia === null || !esFecha(fecha)) {
+    return { motivo: `el día "${texto(celdas.get('C'))}" no existe en ${nombreDeHoja}.` };
+  }
+
+  // La columna A repite el mes. Si dice otro, la fila está en la hoja
+  // equivocada, y armar la fecha con la hoja la pondría en otro mes.
+  const mesEscrito = MESES_DE_HOJA.get(normalizar(celdas.get('A')));
+  if (texto(celdas.get('A')) !== '' && mesEscrito !== mes) {
+    return { motivo: `dice "${texto(celdas.get('A'))}" y está en la hoja ${nombreDeHoja}.` };
+  }
+
+  // El día de la semana es el control de la fecha: no se usa para armarla, y
+  // una fila que no coincide se rechaza en vez de adivinar cuál de los dos
+  // datos está mal (PLAN, T-009, paso 2).
+  const esperado = DIAS_DE_LA_SEMANA[diaDeLaSemana(fecha)];
+  if (normalizar(celdas.get('B')) !== esperado) {
+    const escrito = texto(celdas.get('B'));
+    return {
+      motivo: escrito === ''
+        ? `no dice el día de la semana, y sin él no se puede comprobar la fecha (${enTexto(fecha)}).`
+        : `dice "${escrito}", pero el ${enTexto(fecha)} fue ${esperado}.`,
+    };
+  }
+
+  if (fecha > hoy) return { motivo: `el ${enTexto(fecha)} todavía no pasó, y tiene algo anotado.` };
+
+  let nivel = null;
+  if (texto(celdas.get('D')) !== '') {
+    nivel = entero(celdas.get('D'));
+    const viejo = esEscalaVieja(fecha);
+    // `null` (no es un entero) no pasa ninguna de las dos comparaciones.
+    const valido = viejo ? nivel >= 1 && nivel <= 10 : esNivel(nivel);
+    if (!valido) {
+      return {
+        motivo: `el dolor "${texto(celdas.get('D'))}" no es un nivel de la escala ` +
+          `${viejo ? '1 a 10, que es la que se usaba antes de diciembre' : '0 a 5, que es la de desde diciembre'}.`,
+      };
+    }
+  }
+
+  // Las tres cantidades tal como están, `null` si la celda está vacía. Se
+  // guardan así, y no solo las tomas, para poder contar igual que el pie del
+  // Excel: su `CONTAR` cuenta un 0 escrito como un día, y un 0 no es una toma.
+  const cantidades = [];
+  for (const [i, columna] of COLUMNAS_DE_TOMAS.entries()) {
+    if (texto(celdas.get(columna)) === '') { cantidades.push(null); continue; }
+    const cantidad = entero(celdas.get(columna));
+    if (cantidad === null || cantidad < 0) {
+      return { motivo: `"${texto(celdas.get(columna))}" en ${medicamentos[i]} no es una cantidad de tomas.` };
+    }
+    cantidades.push(cantidad);
+  }
+  const tomas = cantidades
+    .map((cantidad, i) => ({ medicamento: medicamentos[i], cantidad }))
+    .filter((t) => t.cantidad > 0);
+
+  return { fecha, nivel, cantidades, tomas, comentario: texto(celdas.get('H')) };
+}
+
+/**
+ * Compara lo leído con las filas de resumen del pie de la hoja (L-008): el
+ * promedio, y los días y consumos de cada medicamento. Devuelve las
+ * diferencias, en palabras; una lista vacía es que coincide todo.
+ *
+ * El promedio se compara **antes de recodificar**, que es en lo que lo calculó
+ * el Excel.
+ */
+function contrastar(pie, filas, medicamentos) {
+  if (!pie.promedio && !pie.dias && !pie.consumos) return ['no tiene filas de resumen contra las cuales comparar.'];
+
+  const diferencias = [];
+  const niveles = filas.filter((f) => f.nivel !== null).map((f) => f.nivel);
+
+  if (pie.promedio) {
+    const delExcel = pie.promedio.get('D');
+    const leido = niveles.length === 0 ? null : niveles.reduce((a, b) => a + b, 0) / niveles.length;
+    const coincide = typeof delExcel === 'number'
+      ? leido !== null && Math.abs(delExcel - leido) < 1e-9
+      : leido === null;
+    if (!coincide) {
+      diferencias.push(`el promedio del Excel es ${redondo(delExcel)} y el de lo leído es ${redondo(leido)}.`);
+    }
+  }
+
+  for (const [i, columna] of COLUMNAS_DE_TOMAS.entries()) {
+    const escritas = filas.map((f) => f.cantidades[i]).filter((c) => c !== null);
+    const leidos = { dias: escritas.length, consumos: escritas.reduce((suma, c) => suma + c, 0) };
+    for (const cual of ['dias', 'consumos']) {
+      if (!pie[cual]) continue;
+      const delExcel = pie[cual].get(columna);
+      if (typeof delExcel === 'number' && delExcel === leidos[cual]) continue;
+      diferencias.push(
+        `${medicamentos[i]}: el Excel dice ${typeof delExcel === 'number' ? delExcel : 'nada'} ` +
+        `${cual === 'dias' ? 'días' : 'consumos'} y se leyeron ${leidos[cual]}.`,
+      );
+    }
+  }
+  return diferencias;
+}
+
+function redondo(numero) {
+  if (typeof numero !== 'number') return 'ninguno';
+  return String(Math.round(numero * 100) / 100).replace('.', ',');
+}
+
+// ── 2. Qué entraría ──────────────────────────────────────────────────────────
+
+/**
+ * Qué de lo interpretado entraría en la app **tal como está ahora**, y los
+ * números para la previa. No cambia nada.
+ *
+ * **Lo que ya está en la app no se toca** (D-023): un día ya anotado se deja
+ * como está, y si una fecha ya tiene tomas anotadas, las del Excel para esa
+ * fecha no entran. Las de la app tienen hora y medicamento con nombre; las del
+ * Excel son una cuenta por categoría, y sumar las dos contaría dos veces la
+ * misma pastilla.
+ */
+function planDeImportacion(estado, interpretado) {
+  const dias = [];
+  const tomas = [];
+  const yaAnotados = [];
+  const yaConTomas = [];
+  const conTomasEnLaApp = new Set(estado.tomas.map((t) => t.fecha));
+
+  for (const fila of interpretado.filas) {
+    if (fila.nivel !== null) {
+      if (fila.fecha in estado.dias) {
+        yaAnotados.push(fila.fecha);
+      } else {
+        const dia = esEscalaVieja(fila.fecha)
+          ? { nivel: recodificar(fila.nivel), nivelOriginal: fila.nivel }
+          : { nivel: fila.nivel };
+        if (fila.comentario) dia.comentario = fila.comentario;
+        dias.push({ fecha: fila.fecha, dia });
+      }
+    }
+    if (fila.tomas.length > 0) {
+      if (conTomasEnLaApp.has(fila.fecha)) {
+        yaConTomas.push(fila.fecha);
+      } else {
+        // Una toma por unidad, sin hora (PRODUCTO §10, RN-10): la columna dice
+        // cuántas veces se tomó ese día, y el Excel nunca dijo a qué hora.
+        for (const { medicamento, cantidad } of fila.tomas) {
+          for (let i = 0; i < cantidad; i += 1) tomas.push({ fecha: fila.fecha, medicamento });
+        }
+      }
+    }
+  }
+
+  const fechas = [...dias.map((d) => d.fecha), ...tomas.map((t) => t.fecha)].sort();
+  return {
+    dias,
+    tomas,
+    yaAnotados,
+    yaConTomas,
+    desde: fechas[0] ?? null,
+    hasta: fechas.at(-1) ?? null,
+    recodificacion: TRAMOS.map((tramo) => ({
+      antes: tramo,
+      ahora: recodificar(tramo[0]),
+      porValor: tramo.map((v) => dias.filter((d) => d.dia.nivelOriginal === v).length),
+    })),
+    escalaNueva: [0, 1, 2, 3, 4, 5].map((nivel) => dias.filter((d) => !('nivelOriginal' in d.dia) && d.dia.nivel === nivel).length),
+    porMedicamento: porMedicamento(tomas),
+    comentarios: dias.filter((d) => d.dia.comentario).length,
+  };
+}
+
+function porMedicamento(tomas) {
+  const cuentas = new Map();
+  for (const t of tomas) {
+    const cuenta = cuentas.get(t.medicamento) ?? { medicamento: t.medicamento, tomas: 0, fechas: new Set() };
+    cuenta.tomas += 1;
+    cuenta.fechas.add(t.fecha);
+    cuentas.set(t.medicamento, cuenta);
+  }
+  return [...cuentas.values()].map(({ medicamento, tomas: cuantas, fechas }) => ({ medicamento, tomas: cuantas, dias: fechas.size }));
+}
+
+// ── 3. Escribir ──────────────────────────────────────────────────────────────
+
+/**
+ * Aplica la importación al estado. Devuelve `{ ok, estado, aviso, deshacer }` o
+ * `{ ok: false, errores }`; si una sola cosa no entra, no entra nada: una
+ * importación a medias es peor que ninguna, porque no se sabe qué falta.
+ *
+ * Anota en `recodificadoEl` la fecha en que se convirtió la escala vieja
+ * (RN-08), si es que entró algún día de antes de diciembre y no estaba anotada
+ * ya: la fecha que importa es la de la primera vez.
+ */
+function aplicarImportacion(estado, interpretado, hoy) {
+  const plan = planDeImportacion(estado, interpretado);
+  if (plan.dias.length === 0 && plan.tomas.length === 0) {
+    return { ok: false, errores: ['No hay nada nuevo para importar: lo que tiene el archivo ya está en la app.'] };
+  }
+
+  let nuevo = estado;
+  for (const { fecha, dia } of plan.dias) {
+    const resultado = anotarDia(nuevo, fecha, dia);
+    if (!resultado.ok) return { ok: false, errores: [`No se importó nada. El ${enTexto(fecha)}: ${resultado.errores.join(' ')}`] };
+    nuevo = resultado.estado;
+  }
+  for (const toma of plan.tomas) {
+    const resultado = agregarToma(nuevo, { ...toma, hora: null, cantidad: 1 });
+    if (!resultado.ok) return { ok: false, errores: [`No se importó nada. Una toma del ${enTexto(toma.fecha)}: ${resultado.errores.join(' ')}`] };
+    nuevo = resultado.estado;
+  }
+
+  const recodifico = plan.dias.some((d) => 'nivelOriginal' in d.dia);
+  if (recodifico && !estado.recodificadoEl) nuevo = { ...nuevo, recodificadoEl: hoy };
+
+  return {
+    ok: true,
+    estado: nuevo,
+    aviso: `Se importaron ${cuantos(plan.dias.length, 'día', 'días')} y ${cuantos(plan.tomas.length, 'toma', 'tomas')} del Excel.`,
+    deshacer: true,
+  };
+}
+
+/** `1 día`, `3 días`. */
+function cuantos(n, uno, varios) {
+  return `${n} ${n === 1 ? uno : varios}`;
 }
 
 // ── src/datos/instalacion.js ────────────────────────────────────
@@ -2314,6 +2762,482 @@ function leerUltimoRespaldo(almacen) {
   }
 }
 
+// ── src/datos/xml.js ────────────────────────────────────────────
+// Un lector de XML mínimo — T-009, traído de Viajecor.
+//
+// ── Por qué no se usa el del navegador ───────────────────────────────────────
+//
+// El navegador trae `DOMParser`, pero usarlo tiene dos problemas:
+//
+//   1. **`DOMParser` es del navegador**, y entonces el importador **no se
+//      podría probar con `node --test`**. El importador es lo que va a cargar
+//      siete meses de datos que no están en ningún otro lado: un módulo que
+//      solo se puede probar abriendo un navegador se prueba menos.
+//   2. Un `.xlsx` de Excel trae megabytes de XML con cosas que no interesan.
+//      Construir un árbol entero para leer las celdas de una hoja es trabajo y
+//      memoria por nada, en un teléfono.
+//
+// Así que se lee a mano. **No es un parser de XML de propósito general** y no
+// pretende serlo: entiende exactamente lo que un `.xlsx` usa —etiquetas,
+// atributos, texto y las cinco entidades del formato— y nada más. No hay
+// espacios de nombres, ni DTD, ni CDATA, ni entidades definidas por el
+// documento, porque un `.xlsx` no los tiene.
+
+/** Las cinco entidades que XML define, y las numéricas. */
+function desescapar(texto) {
+  if (!texto.includes('&')) return texto;
+
+  return texto.replace(/&(#x?[0-9a-fA-F]+|amp|lt|gt|quot|apos);/g, (entera, cuerpo) => {
+    if (cuerpo === 'amp') return '&';
+    if (cuerpo === 'lt') return '<';
+    if (cuerpo === 'gt') return '>';
+    if (cuerpo === 'quot') return '"';
+    if (cuerpo === 'apos') return "'";
+    if (cuerpo.startsWith('#x') || cuerpo.startsWith('#X')) {
+      return String.fromCodePoint(parseInt(cuerpo.slice(2), 16));
+    }
+    if (cuerpo.startsWith('#')) return String.fromCodePoint(parseInt(cuerpo.slice(1), 10));
+    return entera;
+  });
+}
+
+/**
+ * Recorre el XML y avisa de cada etiqueta y de cada texto.
+ *
+ * Es un recorrido y no un árbol: una hoja de Excel con 30 000 celdas no tiene
+ * por qué entrar entera en memoria para leer sus filas. Quien llama arma lo que
+ * necesita a medida que pasa.
+ *
+ * `alAbrir(nombre, atributos, vacia)`, `alCerrar(nombre)` y `alTexto(texto)`.
+ */
+function recorrerXml(xml, { alAbrir, alCerrar, alTexto } = {}) {
+  let i = 0;
+  const largo = xml.length;
+
+  while (i < largo) {
+    const abre = xml.indexOf('<', i);
+
+    if (abre === -1) {
+      if (alTexto && i < largo) alTexto(desescapar(xml.slice(i)));
+      return;
+    }
+
+    if (abre > i && alTexto) alTexto(desescapar(xml.slice(i, abre)));
+
+    // Comentarios, declaraciones y CDATA: se saltean enteros. No aparecen en las
+    // hojas, pero un archivo de otro programa puede traerlos y no son un error.
+    if (xml.startsWith('<!--', abre)) { i = saltar(xml, abre, '-->'); continue; }
+    if (xml.startsWith('<![CDATA[', abre)) {
+      const fin = xml.indexOf(']]>', abre);
+      if (alTexto) alTexto(xml.slice(abre + 9, fin === -1 ? largo : fin));
+      i = fin === -1 ? largo : fin + 3;
+      continue;
+    }
+    if (xml.startsWith('<?', abre)) { i = saltar(xml, abre, '?>'); continue; }
+    if (xml.startsWith('<!', abre)) { i = saltar(xml, abre, '>'); continue; }
+
+    const cierra = buscarFinDeEtiqueta(xml, abre);
+    if (cierra === -1) return;  // etiqueta sin cerrar: se termina, no se adivina
+
+    const cuerpo = xml.slice(abre + 1, cierra);
+    i = cierra + 1;
+
+    if (cuerpo.startsWith('/')) {
+      if (alCerrar) alCerrar(cuerpo.slice(1).trim());
+      continue;
+    }
+
+    const vacia = cuerpo.endsWith('/');
+    const sinBarra = vacia ? cuerpo.slice(0, -1) : cuerpo;
+    const espacio = sinBarra.search(/[\s]/);
+    const nombre = espacio === -1 ? sinBarra : sinBarra.slice(0, espacio);
+
+    if (alAbrir) {
+      alAbrir(nombre, espacio === -1 ? {} : leerAtributos(sinBarra.slice(espacio)), vacia);
+    }
+    if (vacia && alCerrar) alCerrar(nombre);
+  }
+}
+
+function saltar(xml, desde, hasta) {
+  const fin = xml.indexOf(hasta, desde);
+  return fin === -1 ? xml.length : fin + hasta.length;
+}
+
+/**
+ * Busca el `>` que cierra la etiqueta, **sin contar los que están dentro de un
+ * valor entre comillas**.
+ *
+ * Un atributo puede contener `>`: `<c r="A1" t="x>y">`. Buscar el primer `>` a
+ * secas parte la etiqueta al medio y todo lo que sigue se lee corrido.
+ */
+function buscarFinDeEtiqueta(xml, desde) {
+  let comilla = '';
+  for (let i = desde + 1; i < xml.length; i += 1) {
+    const c = xml[i];
+    if (comilla) {
+      if (c === comilla) comilla = '';
+    } else if (c === '"' || c === "'") {
+      comilla = c;
+    } else if (c === '>') {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function leerAtributos(texto) {
+  const atributos = {};
+  const patron = /([\w:.-]+)\s*=\s*("([^"]*)"|'([^']*)')/g;
+  let coincidencia;
+
+  while ((coincidencia = patron.exec(texto)) !== null) {
+    atributos[coincidencia[1]] = desescapar(coincidencia[3] ?? coincidencia[4] ?? '');
+  }
+  return atributos;
+}
+
+// ── src/datos/zip.js ────────────────────────────────────────────
+// Leer un ZIP — la mitad de abajo de un `.xlsx` (T-009, CU-12).
+//
+// Un `.xlsx` es un ZIP con archivos XML adentro. Para leerlo hace falta abrir el
+// ZIP, y el navegador no trae ninguna función para eso: trae
+// `DecompressionStream` para descomprimir, pero recorrer el contenedor es
+// cuenta propia. Traído de Viajecor, donde ya leyó planillas reales, sin la
+// parte de escribir: acá nunca se arma un `.xlsx`, y código que nadie llama es
+// código que nadie prueba.
+//
+// Son unas cien líneas y no cambian nunca: el formato ZIP está congelado desde
+// 1989. Es menos código que la línea de `<script src>` que haría falta para
+// traer una librería, y esa línea rompería la regla 1 (cero red).
+//
+// La descompresión la hace `DecompressionStream('deflate-raw')`, que también
+// está en Node: el lector se prueba con `node --test`, sin abrir un navegador.
+//
+// **Se lee de atrás para adelante**, que es como se lee un ZIP: al final del
+// archivo hay un índice que dice dónde empieza cada entrada. Recorrerlo desde el
+// principio también "funciona", y es lo que hace que un ZIP con algo pegado
+// adelante se lea mal.
+
+/** La firma del cierre: "PK\5\6". Marca el final del índice. */
+const FIRMA_CIERRE = 0x06054b50;
+const FIRMA_ENTRADA = 0x02014b50;
+
+/**
+ * Abre un ZIP y devuelve sus entradas como texto: `Map` de nombre a contenido.
+ *
+ * Es asíncrona porque descomprimir lo es. **Nunca tira por un archivo mal
+ * formado**: devuelve `{ error }` con el motivo, porque quien la llama es alguien
+ * eligiendo un archivo de su teléfono y puede haber elegido cualquier cosa.
+ */
+async function leerZip(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 22) {
+    return { error: 'El archivo está vacío o es demasiado chico para ser un .xlsx.' };
+  }
+
+  const vista = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const cierre = buscarCierre(vista, bytes.length);
+  if (cierre === -1) {
+    return {
+      error: 'Este archivo no es un .xlsx: no tiene la estructura de un archivo comprimido. ' +
+        '¿Puede ser que sea un .xls viejo, o un archivo de otro programa?',
+    };
+  }
+
+  const cuantas = vista.getUint16(cierre + 10, true);
+  const tamanoCentral = vista.getUint32(cierre + 12, true);
+  const inicioCentral = vista.getUint32(cierre + 16, true);
+
+  // Los desplazamientos que guarda un ZIP son desde el principio **del ZIP**, no
+  // del archivo. Si hay algo pegado adelante —un ejecutable autoextraíble, o
+  // basura—, todos quedan corridos por ese tanto. La diferencia entre dónde
+  // debería empezar el índice y dónde empieza de verdad es exactamente ese
+  // corrimiento, y se lo suma a todo.
+  const corrimiento = (cierre - tamanoCentral) - inicioCentral;
+  let donde = inicioCentral + corrimiento;
+  const entradas = new Map();
+
+  for (let i = 0; i < cuantas; i += 1) {
+    if (donde + 46 > bytes.length || vista.getUint32(donde, true) !== FIRMA_ENTRADA) {
+      return { error: 'El archivo está incompleto o dañado: su índice interno no cierra.' };
+    }
+
+    const metodo = vista.getUint16(donde + 10, true);
+    const comprimido = vista.getUint32(donde + 20, true);
+    const largoNombre = vista.getUint16(donde + 28, true);
+    const largoExtra = vista.getUint16(donde + 30, true);
+    const largoComentario = vista.getUint16(donde + 32, true);
+    const local = vista.getUint32(donde + 42, true) + corrimiento;
+    const nombre = new TextDecoder().decode(bytes.subarray(donde + 46, donde + 46 + largoNombre));
+
+    // Los tamaños del encabezado local pueden mentir (hay programas que los
+    // dejan en cero y los ponen después de los datos), así que los que valen son
+    // los del índice. Del encabezado local solo se usa dónde empiezan los datos.
+    // Un desplazamiento que cae fuera del archivo es un archivo cortado o
+    // dañado. Sin esta guarda, leer ahí no devuelve un error: lo tira, y esta
+    // función promete no tirar nunca.
+    if (local < 0 || local + 30 > bytes.length) {
+      return { error: 'El archivo está incompleto o dañado: una de sus partes apunta afuera del archivo.' };
+    }
+    const largoNombreLocal = vista.getUint16(local + 26, true);
+    const largoExtraLocal = vista.getUint16(local + 28, true);
+    const empiezan = local + 30 + largoNombreLocal + largoExtraLocal;
+    // `subarray` no se queja si se pide de más: devuelve lo que hay. Un archivo
+    // cortado se leería entonces a medias y en silencio, y no es lo mismo.
+    if (empiezan + comprimido > bytes.length) {
+      return { error: `El archivo está incompleto: "${nombre}" termina después del final del archivo.` };
+    }
+    const datos = bytes.subarray(empiezan, empiezan + comprimido);
+
+    try {
+      entradas.set(nombre, await descomprimir(datos, metodo));
+    } catch (error) {
+      return { error: `No se pudo leer "${nombre}" de adentro del archivo: ${error.message}` };
+    }
+
+    donde += 46 + largoNombre + largoExtra + largoComentario;
+  }
+
+  return { entradas };
+}
+
+/**
+ * Busca el cierre desde el final.
+ *
+ * No se busca la firma desde el principio: un ZIP puede tener datos adelante
+ * —hay instaladores que son un ejecutable con un ZIP pegado atrás— y la primera
+ * coincidencia sería basura. Se retrocede hasta 64 kB, que es lo máximo que
+ * puede ocupar el comentario final del formato.
+ */
+function buscarCierre(vista, largo) {
+  const hasta = Math.max(0, largo - 22 - 0xffff);
+  for (let i = largo - 22; i >= hasta; i -= 1) {
+    if (vista.getUint32(i, true) === FIRMA_CIERRE) return i;
+  }
+  return -1;
+}
+
+/** Descomprime una entrada según su método. Solo los dos que existen de verdad. */
+async function descomprimir(datos, metodo) {
+  if (metodo === 0) return new TextDecoder().decode(datos);  // guardada tal cual
+  if (metodo !== 8) throw new Error(`está comprimida de una forma que no se conoce (método ${metodo})`);
+
+  const flujo = new Blob([datos]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Response(flujo).text();
+}
+
+// ── src/datos/libro.js ──────────────────────────────────────────
+// Leer las hojas de un `.xlsx` — T-009, CU-12. Traído de Viajecor.
+//
+// Devuelve las celdas de cada hoja, con su fila, su columna y su valor ya
+// interpretado. No sabe nada de dolores ni de tomas: eso lo decide
+// `core/importar.js`. Acá termina el formato y empieza el significado.
+//
+// ── Las tres cosas que un .xlsx esconde ─────────────────────────────────────
+//
+//   1. **El texto no está en la hoja.** Excel guarda cada texto una sola vez en
+//      `xl/sharedStrings.xml` y en la celda pone un número que es su posición en
+//      esa lista. Una celda con `t="s"` y `<v>4</v>` no dice «4»: dice «el
+//      cuarto texto». Sin resolver eso, el día de la semana de cada fila se
+//      leería como un número.
+//   2. **Las pestañas no están en orden de archivo.** El nombre que se ve
+//      ("Junio") está en `workbook.xml`, y el archivo con las celdas se busca
+//      cruzando con `workbook.xml.rels`. Que `sheet2.xml` sea la segunda
+//      pestaña es una casualidad que ningún programa promete.
+//   3. **Las celdas vacías no existen.** Si la fila 7 no tiene nada en la
+//      columna E, no hay ninguna celda E7: hay un hueco. Por eso cada celda se
+//      guarda con su letra de columna, y no por su posición en la fila.
+//
+// Lo que se sacó de la versión de Viajecor: las fechas como número de serie.
+// Este Excel no tiene ninguna celda de fecha (la fecha se arma con la hoja y el
+// número de día, PRODUCTO §10), y código que nadie usa es código que nadie
+// prueba.
+
+
+/**
+ * Abre un libro y devuelve todas sus hojas, en el orden de las pestañas:
+ * `{ hojas: [{ nombre, filas }] }`, o `{ error }` con un motivo en castellano.
+ *
+ * `filas` es un `Map` de número de fila a `Map` de letra de columna a valor
+ * (número, texto o booleano).
+ *
+ * **Nunca tira**: quien la llama es alguien que eligió un archivo en su
+ * teléfono, y pudo haber elegido cualquier cosa.
+ */
+async function leerLibro(bytes) {
+  const zip = await leerZip(bytes);
+  if (zip.error) return { error: zip.error };
+
+  const hojas = hojasDelLibro(zip.entradas).filter((h) => zip.entradas.has(h.ruta));
+  if (hojas.length === 0) {
+    return {
+      error: 'Este archivo no tiene ninguna hoja de cálculo adentro. ' +
+        '¿Puede ser que sea un documento de otro programa, o un .xlsx dañado?',
+    };
+  }
+
+  const textos = leerTextosCompartidos(zip.entradas.get('xl/sharedStrings.xml'));
+  return {
+    hojas: hojas.map((h) => ({ nombre: h.nombre, filas: leerCeldas(zip.entradas.get(h.ruta), textos) })),
+  };
+}
+
+/**
+ * Las hojas del libro, con su nombre y dónde está cada una. Ver el punto 2 de
+ * arriba: son dos archivos y hay que cruzarlos. `workbook.xml` dice
+ * nombre → `r:id`, y `workbook.xml.rels` dice `r:id` → archivo.
+ */
+function hojasDelLibro(entradas) {
+  const libro = entradas.get('xl/workbook.xml');
+  const relaciones = entradas.get('xl/_rels/workbook.xml.rels');
+  if (!libro || !relaciones) return [];
+
+  const porId = new Map();
+  recorrerXml(relaciones, {
+    alAbrir(nombre, atributos) {
+      if (nombre !== 'Relationship') return;
+      const destino = String(atributos.Target ?? '');
+      // El destino puede venir relativo (`worksheets/sheet1.xml`) o absoluto
+      // (`/xl/worksheets/sheet1.xml`): las dos formas son válidas y las
+      // escriben programas distintos.
+      const ruta = destino.startsWith('/') ? destino.slice(1) : `xl/${destino.replace(/^\.?\//, '')}`;
+      porId.set(atributos.Id, ruta);
+    },
+  });
+
+  const hojas = [];
+  recorrerXml(libro, {
+    alAbrir(nombre, atributos) {
+      if (nombre !== 'sheet') return;
+      const ruta = porId.get(atributos['r:id']);
+      if (ruta) hojas.push({ nombre: String(atributos.name ?? ''), ruta });
+    },
+  });
+  return hojas;
+}
+
+/** La lista de textos compartidos, en orden. Ver el punto 1 de arriba. */
+function leerTextosCompartidos(xml) {
+  const textos = [];
+  if (!xml) return textos;
+
+  let enFonetica = false;
+  let juntando = '';
+
+  recorrerXml(xml, {
+    alAbrir(nombre) {
+      if (nombre === 'si') juntando = '';
+      if (nombre === 'rPh') enFonetica = true;
+    },
+    alTexto(texto) {
+      // Se acumula: un mismo texto puede venir partido en varios `<t>` cuando
+      // tiene partes con formatos distintos —una palabra en negrita—, y quedarse
+      // con el último trozo perdería el resto. Menos la guía fonética
+      // (`<rPh>`), que trae su propio `<t>` y no es el texto de la celda.
+      if (!enFonetica) juntando += texto;
+    },
+    alCerrar(nombre) {
+      if (nombre === 'rPh') enFonetica = false;
+      if (nombre === 'si') textos.push(juntando);
+    },
+  });
+
+  return textos;
+}
+
+/** La letra de columna de una referencia: `AN17` → `AN`. */
+function columnaDe(referencia) {
+  return /^([A-Z]+)/.exec(referencia)?.[1] ?? '';
+}
+
+/** El número de fila de una referencia: `AN17` → `17`. */
+function filaDe(referencia) {
+  return Number(/(\d+)$/.exec(referencia)?.[1] ?? 0);
+}
+
+/** Recorre las celdas de la hoja y las agrupa por fila. */
+function leerCeldas(xml, textos) {
+  const filas = new Map();
+
+  let referencia = '';
+  let tipo = '';
+  let juntando = '';
+  let dentroDeValor = false;
+
+  recorrerXml(xml, {
+    alAbrir(nombre, at) {
+      if (nombre === 'c') {
+        referencia = at.r ?? '';
+        tipo = at.t ?? 'n';
+        juntando = '';
+        return;
+      }
+      // Solo `<v>` (el valor) y `<t>` (el texto de una celda `inlineStr`). La
+      // fórmula, `<f>`, también trae texto, y no es el valor: `SUM(E2:E15)` no
+      // es un consumo.
+      if (nombre === 'v' || nombre === 't') dentroDeValor = true;
+    },
+    alTexto(texto) {
+      if (dentroDeValor) juntando += texto;
+    },
+    alCerrar(nombre) {
+      if (nombre === 'v' || nombre === 't') { dentroDeValor = false; return; }
+      // Una celda sin valor (`<c r="E3" s="2"/>`) existe para llevar un borde o
+      // un color, no un dato: es un hueco, como si no estuviera.
+      if (nombre !== 'c' || referencia === '' || juntando === '') return;
+
+      const valor = interpretar(juntando, tipo, textos);
+      if (valor === null) return;
+
+      const fila = filaDe(referencia);
+      if (!filas.has(fila)) filas.set(fila, new Map());
+      filas.get(fila).set(columnaDe(referencia), valor);
+    },
+  });
+
+  return filas;
+}
+
+/**
+ * Qué es lo que hay adentro de una celda.
+ *
+ * `t="s"` es un índice a la lista de textos compartidos; `t="inlineStr"` y
+ * `t="str"` son texto tal cual; `t="b"` es un booleano escrito como 0 o 1; sin
+ * `t`, es un número.
+ */
+function interpretar(crudo, tipo, textos) {
+  if (tipo === 's') return textos[Number(crudo)] ?? '';
+  // El texto queda texto aunque parezca un número: un `' '` escrito en la
+  // celda del dolor, leído como número, sería un 0, y un blanco no es un día
+  // sin dolor (RN-02). Por lo mismo, un VERDADERO no es un 1.
+  if (tipo === 'inlineStr' || tipo === 'str') return crudo;
+  if (tipo === 'b') return crudo === '1';
+  // `t="e"` es un error de fórmula (#¡DIV/0!). No es un dato: la celda queda
+  // como si estuviera vacía, que es lo que efectivamente es.
+  if (tipo === 'e') return null;
+
+  const numero = Number(crudo);
+  return Number.isFinite(numero) ? numero : crudo;
+}
+
+// ── src/ui/pantallas/mensaje.js ─────────────────────────────────
+// Un mensaje de la app, en la tarjeta donde se tocó. Aparte porque lo usan
+// varias pantallas, y el botón "Deshacer" tiene que verse igual en todas.
+
+/**
+ * Un mensaje, con "Deshacer" si lo que dice es algo que se sacó (D-021). El
+ * botón va pegado al aviso: se deshace lo que se está leyendo, no otra cosa.
+ */
+function dibujarMensaje(mensaje) {
+  if (!mensaje) return '';
+  const rol = mensaje.tipo === 'error' ? 'alert' : 'status';
+  if (!mensaje.deshacer) return `<p class="mensaje mensaje-${mensaje.tipo}" role="${rol}">${escapar(mensaje.texto)}</p>`;
+  return `<div class="mensaje mensaje-${mensaje.tipo} con-deshacer" role="${rol}">
+        <p>${escapar(mensaje.texto)}</p>
+        <button type="button" class="secundario chico" data-accion="deshacer">Deshacer</button>
+      </div>`;
+}
+
 // ── src/ui/pantallas/datos.js ───────────────────────────────────
 // La sección del respaldo (CU-11): bajar los datos, volver a cargarlos, y las
 // copias que la app apartó por las dudas.
@@ -2552,6 +3476,12 @@ function tarjetaDeResumen(r) {
         sobre ${dias(r.anotados)} ${r.anotados === 1 ? 'anotado' : 'anotados'}.</p>`;
   const faltan = r.sinAnotar === 0 ? '' : `<p><strong>${r.sinAnotar === 1 ? 'Falta 1 día' : `Faltan ${r.sinAnotar} días`}</strong>:
         no entran en el promedio, ni como cero ni como nada.</p>`;
+  const cuando = r.recodificadoEl ? ` el ${formatearFechaCorta(r.recodificadoEl)}` : '';
+  // Si se corrigió algún día a mano, ya no es "todo el mes": se dice cuántos.
+  let quien = 'Este mes se anotó';
+  if (r.convertidos < r.anotados) quien = r.convertidos === 1 ? '1 día se anotó' : `${r.convertidos} días se anotaron`;
+  const convertidos = r.convertidos === 0 ? '' : `<p class="suave">${quien} en la escala de 1 a 10 y se
+        convirtió a la de 1 a 5${escapar(cuando)}: el promedio usa los números convertidos.</p>`;
   let estadoDelMes = 'Mes completo: todos los días anotados.';
   if (r.enCurso) estadoDelMes = 'Mes en curso: incompleto.';
   else if (!r.completo) estadoDelMes = 'Mes incompleto.';
@@ -2559,6 +3489,7 @@ function tarjetaDeResumen(r) {
     <section class="tarjeta resumen">
       <h2>Resumen</h2>
       ${promedio}
+      ${convertidos}
       ${faltan}
       <ul class="cuentas">
         <li><span>Con dolor</span><strong>${r.conDolor}</strong></li>
@@ -2570,6 +3501,185 @@ function tarjetaDeResumen(r) {
 }
 
 const capitalizar = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
+
+// ── src/ui/pantallas/importar.js ────────────────────────────────
+// La sección para importar el Excel viejo (CU-12), con su previa.
+//
+// Antes de escribir nada muestra **qué va a entrar**: cuántos días, de qué
+// fecha a qué fecha, la tabla de la recodificación con cuántos días caen en
+// cada tramo, las tomas por categoría, qué no se pudo leer y por qué, y si lo
+// leído coincide con las filas de resumen del propio Excel (PLAN, T-009).
+//
+// Devuelve texto: no toca el navegador, así que se prueba con `node --test`.
+
+
+
+
+/**
+ * @param {object} datos
+ * @param {object} datos.estado
+ * @param {object|null} datos.importacion  `{ nombre, error }` o `{ nombre, interpretado }`, mientras se decide
+ * @param {boolean} datos.editable
+ * @param {object|null} datos.mensaje
+ */
+function dibujarImportacion({ estado, importacion, editable, mensaje = null }) {
+  const yaSeHizo = estado.recodificadoEl
+    ? `<p>Ya importaste el Excel el ${escapar(formatearFechaLarga(estado.recodificadoEl))}. Los días de antes de
+      diciembre se convirtieron de la escala 1 a 10 a la de 1 a 5, y cada uno guarda también su número viejo.</p>`
+    : `<p>Para cargar <strong>una sola vez</strong> el Excel donde anotabas antes, de mayo en adelante. Antes de
+      guardar nada te muestra qué va a entrar, y lo que ya anotaste acá no se toca.</p>`;
+  return `
+    <section class="tarjeta importar" id="importar">
+      <h2>Importar el Excel</h2>
+      ${yaSeHizo}
+      ${dibujarMensaje(mensaje)}
+      ${importacion ? dibujarPrevia(estado, importacion) : `
+      <div class="acciones">
+        <label class="boton secundario${editable ? '' : ' apagado'}">Elegir el Excel
+          <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            data-cambio="excel" class="oculto"${editable ? '' : ' disabled'}>
+        </label>
+      </div>`}
+    </section>`;
+}
+
+function dibujarPrevia(estado, { nombre, error, interpretado }) {
+  if (error) {
+    return `
+      <div class="previa" role="alert">
+        <p><strong>${escapar(nombre)}</strong>: ${escapar(error)}</p>
+        <button type="button" class="secundario" data-accion="cancelar-importacion">Cerrar</button>
+      </div>`;
+  }
+
+  // Un libro en el que ninguna hoja se pudo leer no es "nada nuevo": es otro
+  // archivo, o este con otra forma. Se dice eso, con el motivo de cada hoja.
+  if (interpretado.hojasLeidas === 0) {
+    return `
+      <div class="previa" role="alert">
+        <p><strong>${escapar(nombre)}</strong> no parece el Excel de las migrañas: ninguna hoja tiene el nombre
+        de un mes con las columnas de siempre.</p>
+        <ul class="incidencias">${interpretado.avisos.map((a) => `<li>${escapar(a)}</li>`).join('')}</ul>
+        <button type="button" class="secundario" data-accion="cancelar-importacion">Cerrar</button>
+      </div>`;
+  }
+
+  const plan = planDeImportacion(estado, interpretado);
+  const hayAlgo = plan.dias.length > 0 || plan.tomas.length > 0;
+  const partes = [];
+
+  if (hayAlgo) {
+    const tomas = plan.tomas.length > 0
+      ? ` y <strong>${escapar(cuantos(plan.tomas.length, 'toma', 'tomas'))}</strong> de rescate, sin hora porque el Excel no la tenía`
+      : '';
+    partes.push(`<p>Entran <strong>${escapar(cuantos(plan.dias.length, 'día anotado', 'días anotados'))}</strong>${tomas},
+        del ${escapar(formatearFechaCorta(plan.desde))} al ${escapar(formatearFechaCorta(plan.hasta))}.</p>`);
+  } else {
+    partes.push('<p><strong>No hay nada nuevo para importar</strong>: lo que tiene el archivo ya está en la app.</p>');
+  }
+
+  if (plan.recodificacion.some((t) => t.porValor.some((n) => n > 0))) partes.push(tablaDeRecodificacion(plan));
+  if (plan.escalaNueva.some((n) => n > 0)) partes.push(escalaNueva(plan.escalaNueva));
+  if (plan.porMedicamento.length > 0) {
+    partes.push(`<p>Las tomas entran una por cada unidad anotada, con el nombre de su columna:</p>
+        <ul class="cuentas">${plan.porMedicamento.map((m) => `<li>${escapar(m.medicamento)}: ${escapar(cuantos(m.tomas, 'toma', 'tomas'))}
+          en ${escapar(cuantos(m.dias, 'día', 'días'))}</li>`).join('')}</ul>`);
+  }
+  if (plan.comentarios > 0) {
+    partes.push(`<p>${escapar(cuantos(plan.comentarios, 'comentario entra', 'comentarios entran'))} tal cual, como comentario de su día.</p>`);
+  }
+  if (plan.yaAnotados.length > 0) {
+    partes.push(`<p>${escapar(cuantos(plan.yaAnotados.length, 'día ya está anotado', 'días ya están anotados'))} en la app
+        y se deja${plan.yaAnotados.length === 1 ? '' : 'n'} como está${plan.yaAnotados.length === 1 ? '' : 'n'}:</p>
+        ${fechasSueltas(plan.yaAnotados)}`);
+  }
+  if (plan.yaConTomas.length > 0) {
+    partes.push(`<p>${plan.yaConTomas.length === 1 ? 'Un día ya tiene' : `${plan.yaConTomas.length} días ya tienen`} tomas anotadas en la app;
+        las del Excel para ${plan.yaConTomas.length === 1 ? 'ese día' : 'esos días'} no entran, para no contarlas dos veces:</p>
+        ${fechasSueltas(plan.yaConTomas)}`);
+  }
+
+  partes.push(contraste(interpretado));
+  if (interpretado.descartadas.length > 0) {
+    const n = interpretado.descartadas.length;
+    partes.push(`<p><strong>${n === 1 ? 'Una fila no se pudo leer y no entra' : `${n} filas no se pudieron leer y no entran`}:</strong></p>
+        <ul class="incidencias">${interpretado.descartadas.map((d) => `<li>${escapar(`${d.hoja}, fila ${d.fila}: ${d.motivo}`)}</li>`).join('')}</ul>`);
+  }
+  if (interpretado.avisos.length > 0) {
+    partes.push(`<ul class="incidencias">${interpretado.avisos.map((a) => `<li>${escapar(a)}</li>`).join('')}</ul>`);
+  }
+
+  if (hayAlgo) {
+    partes.push(`<p class="suave">Lo que hay ahora queda apartado antes de importar, y después vas a poder
+        deshacerlo. Igual conviene bajar un respaldo antes.</p>`);
+  }
+
+  return `
+      <div class="previa" role="region" aria-label="Previa de la importación">
+        <h3>${escapar(nombre)}</h3>
+        ${partes.join('\n        ')}
+        <div class="acciones">
+          ${hayAlgo ? `<button type="button" class="principal" data-accion="confirmar-importacion">Importar</button>
+          <button type="button" class="secundario" data-accion="bajar-respaldo">Bajar un respaldo antes</button>` : ''}
+          <button type="button" class="secundario" data-accion="cancelar-importacion">${hayAlgo ? 'Cancelar' : 'Cerrar'}</button>
+        </div>
+      </div>`;
+}
+
+/**
+ * La tabla de §7 con cuántos días caen en cada tramo (CU-12): la
+ * recodificación se ve antes de confirmarla, no se descubre después.
+ */
+function tablaDeRecodificacion(plan) {
+  const filas = plan.recodificacion.map(({ antes, ahora, porValor }) => {
+    const total = porValor.reduce((a, b) => a + b, 0);
+    const detalle = antes.length > 1 && total > 0
+      ? ` <span class="suave">(${antes.map((v, i) => `${porValor[i]} con ${v}`).join(', ')})</span>`
+      : '';
+    return `<tr><td>${antes.join(', ')}</td><td>${ahora}</td><td>${total}${detalle}</td></tr>`;
+  }).join('');
+  return `<table class="recodificacion">
+          <caption>Antes de diciembre: de la escala 1 a 10 a la de 1 a 5</caption>
+          <thead><tr><th scope="col">Era</th><th scope="col">Queda</th><th scope="col">Días</th></tr></thead>
+          <tbody>${filas}</tbody>
+        </table>
+        <p class="suave">El 1 viejo es dolor leve: queda en 1, no en sin dolor. Cada día guarda también su número viejo.</p>`;
+}
+
+function escalaNueva(porNivel) {
+  const partes = porNivel
+    .map((n, nivel) => (n > 0 ? `${nivel === 0 ? 'sin dolor' : `nivel ${nivel}`}: ${n}` : ''))
+    .filter(Boolean);
+  const total = porNivel.reduce((a, b) => a + b, 0);
+  return `<p>Desde diciembre ya se anotaba de 1 a 5, y entra${total === 1 ? '' : 'n'} sin convertir
+        ${escapar(cuantos(total, 'día', 'días'))} (${escapar(partes.join(' · '))}).</p>`;
+}
+
+/** Lo leído contra las filas de resumen del Excel, hoja por hoja (L-008). */
+function contraste(interpretado) {
+  const conDiferencias = interpretado.contraste.filter((c) => c.diferencias.length > 0);
+  if (conDiferencias.length === 0) {
+    const n = interpretado.contraste.length;
+    return `<p class="contraste-bien">Coincide con las filas de resumen del Excel en ${n === 1 ? 'la hoja' : `las ${n} hojas`}:
+        el promedio, y los días y consumos de cada columna.</p>`;
+  }
+  return `<div class="mensaje mensaje-error" role="alert">
+          <p><strong>Lo leído no coincide con el resumen del propio Excel.</strong> Revisalo antes de importar:</p>
+          <ul>${conDiferencias.flatMap((c) => c.diferencias.map((d) => `<li>${escapar(`${c.hoja}: ${d}`)}</li>`)).join('')}</ul>
+        </div>`;
+}
+
+/**
+ * Todas las fechas, sin tope (RN-04). Si son muchas —volver a elegir el mismo
+ * archivo da una por día importado— van en un desplegable: siguen estando
+ * todas, pero no tapan lo que importa de la previa.
+ */
+const MUCHAS_FECHAS = 10;
+function fechasSueltas(fechas) {
+  const lista = `<p class="fechas-sueltas">${fechas.map((f) => escapar(formatearFechaCorta(f))).join(' · ')}</p>`;
+  if (fechas.length <= MUCHAS_FECHAS) return lista;
+  return `<details class="fechas"><summary>Ver las ${fechas.length} fechas</summary>${lista}</details>`;
+}
 
 // ── src/ui/pantallas/inicio.js ──────────────────────────────────
 // La pantalla de inicio: el formulario del día (CU-01).
@@ -2583,6 +3693,8 @@ const capitalizar = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
 //
 // Es una función que recibe datos y devuelve texto: no toca el navegador, así
 // que se prueba con `node --test`. Escuchar los toques es cosa de `app.js`.
+
+
 
 
 
@@ -2610,7 +3722,7 @@ const capitalizar = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
  */
 function dibujarInicio({
   version, hoy, ahora, fecha, estado, lectura, guarda, respaldo, borrador = null, mensaje = null,
-  pantalla = 'dia', mes = mesDe(fecha),
+  pantalla = 'dia', mes = mesDe(fecha), importacion = null,
 }) {
   // Si la lectura dijo que no se puede guardar sin pisar algo, no se deja
   // tocar nada: anotar algo que no se va a poder guardar es peor que no poder.
@@ -2628,7 +3740,8 @@ function dibujarInicio({
     ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, mensaje: mensajePara('detalle', mensaje) }) : ''}
     ${tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje: mensajePara('tomas', mensaje) })}
     ${tarjetaDeHuecos({ hoy, fecha, estado })}
-    ${dibujarDatos({ hoy, ...respaldo, editable, mensaje: mensajePara('respaldo', mensaje) })}`}`;
+    ${dibujarDatos({ hoy, ...respaldo, editable, mensaje: mensajePara('respaldo', mensaje) })}
+    ${dibujarImportacion({ estado, importacion, editable, mensaje: mensajePara('importar', mensaje) })}`}`;
 }
 
 /**
@@ -2686,20 +3799,6 @@ function tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje }) {
     </section>`;
 }
 
-/**
- * Un mensaje, con "Deshacer" si lo que dice es algo que se sacó (D-021). El
- * botón va pegado al aviso: se deshace lo que se está leyendo, no otra cosa.
- */
-function dibujarMensaje(mensaje) {
-  if (!mensaje) return '';
-  const rol = mensaje.tipo === 'error' ? 'alert' : 'status';
-  if (!mensaje.deshacer) return `<p class="mensaje mensaje-${mensaje.tipo}" role="${rol}">${escapar(mensaje.texto)}</p>`;
-  return `<div class="mensaje mensaje-${mensaje.tipo} con-deshacer" role="${rol}">
-        <p>${escapar(mensaje.texto)}</p>
-        <button type="button" class="secundario chico" data-accion="deshacer">Deshacer</button>
-      </div>`;
-}
-
 /** "Hoy", "Ayer" o "Hace N días": la fecha larga sola obliga a hacer la cuenta. */
 function cuando(hoy, fecha) {
   const atras = diasEntre(fecha, hoy);
@@ -2715,7 +3814,10 @@ function cuando(hoy, fecha) {
 function estadoEnPalabras(dia, guarda) {
   if (!dia) return 'Sin anotar todavía.';
   const nivel = dia.nivel === SIN_DOLOR ? 'sin dolor' : `nivel ${dia.nivel}`;
-  return `Anotado: ${nivel}.${guarda ? '' : ' (Este navegador no lo va a guardar.)'}`;
+  // Un día convertido de la escala vieja lo dice, con su número de entonces
+  // (RN-08): un 3 que fue un 5 de 10 no es lo mismo que un 3 elegido hoy.
+  const viejo = 'nivelOriginal' in dia ? ` Era ${dia.nivelOriginal} en la escala de 1 a 10.` : '';
+  return `Anotado: ${nivel}.${viejo}${guarda ? '' : ' (Este navegador no lo va a guardar.)'}`;
 }
 
 /** Horas y síntomas: aparece cuando el día ya tiene nivel, porque sin nivel no hay día. */
@@ -2883,6 +3985,8 @@ function avisoDeLectura(lectura) {
 
 
 
+
+
 function arrancar() {
   const raiz = document.getElementById('app');
   const almacen = almacenDelNavegador();
@@ -2899,6 +4003,9 @@ function arrancar() {
   // Lo de la sección del respaldo. `carga` es un respaldo elegido y todavía
   // no confirmado: mientras tanto, nada cambió.
   const respaldo = { ultimoRespaldo: leerUltimoRespaldo(almacen), persistencia: null, carga: null };
+  // El Excel elegido y ya interpretado, todavía sin importar. Lo que entraría
+  // se vuelve a calcular en cada dibujo contra el estado de ese momento.
+  let importacion = null;
 
   function dibujar() {
     // Redibujar reemplaza los botones: se recuerda cuál tenía el foco para
@@ -2907,7 +4014,7 @@ function arrancar() {
     const foco = claveDelFoco(document.activeElement);
     raiz.innerHTML = dibujarInicio({
       version: globalThis.__MIGRANAS_VERSION__, hoy, ahora: horaLocal(new Date()), lectura, guarda, ...vista,
-      respaldo: { ...respaldo, copias: clavesDeRescate(almacen) },
+      respaldo: { ...respaldo, copias: clavesDeRescate(almacen) }, importacion,
     });
     if (foco) raiz.querySelector(foco)?.focus();
   }
@@ -3006,13 +4113,17 @@ function arrancar() {
     if (accion === 'borrar-dia') aplicar(borrarLoAnotado(vista.estado, vista.fecha), 'dia');
     if (accion === 'deshacer') deshacer();
     if (accion === 'quitar-toma') aplicar(quitarToma(vista.estado, Number(boton.dataset.id)), 'tomas');
-    if (accion === 'bajar-respaldo') bajarRespaldo();
+    // El aviso de la descarga va donde se tocó: la previa del Excel también
+    // ofrece bajar un respaldo antes de importar.
+    if (accion === 'bajar-respaldo') bajarRespaldo(boton.closest('#importar') ? 'importar' : 'respaldo');
     if (accion === 'bajar-copia') bajarCopia(boton.dataset.clave);
     if (accion === 'confirmar-carga') confirmarCarga();
     if (accion === 'cancelar-carga') { respaldo.carga = null; vista.mensaje = null; dibujar(); }
+    if (accion === 'confirmar-importacion') confirmarImportacion();
+    if (accion === 'cancelar-importacion') { importacion = null; vista.mensaje = null; dibujar(); }
   });
 
-  function bajarRespaldo() {
+  function bajarRespaldo(lugar) {
     const contenido = contenidoDelRespaldo(vista.estado, { fecha: hoy, versionApp: globalThis.__MIGRANAS_VERSION__ });
     descargar(nombreDelRespaldo(hoy), contenido);
     // Se anota DESPUÉS de pedir la descarga: decir que se respaldó algo que no
@@ -3020,7 +4131,7 @@ function arrancar() {
     if (anotarRespaldo(almacen, hoy)) respaldo.ultimoRespaldo = hoy;
     const dias = Object.keys(vista.estado.dias).length;
     vista.mensaje = {
-      tipo: 'aviso', lugar: 'respaldo',
+      tipo: 'aviso', lugar,
       texto: `Se bajó ${nombreDelRespaldo(hoy)}, con ${dias === 1 ? '1 día anotado' : `${dias} días anotados`}. Fijate que esté en Descargas y guardalo fuera del teléfono.`,
     };
     dibujar();
@@ -3079,10 +4190,63 @@ function arrancar() {
     dibujar();
   }
 
+  async function elegirExcel(entrada) {
+    const archivo = entrada.files?.[0];
+    if (!archivo) return;
+    let libro;
+    try {
+      libro = await leerLibro(new Uint8Array(await archivo.arrayBuffer()));
+    } catch (error) {
+      libro = { error: `No se pudo leer el archivo (${error.message}).` };
+    }
+    importacion = libro.error
+      ? { nombre: archivo.name, error: libro.error }
+      : { nombre: archivo.name, interpretado: interpretarLibro(libro.hojas, hoy) };
+    vista.mensaje = null;
+    dibujar();
+    document.getElementById('importar')?.scrollIntoView({ block: 'start' });
+  }
+
+  /**
+   * Importa lo que muestra la previa. Lo que había se aparta antes de escribir
+   * (`reemplazarConRespaldo`); si no se puede apartar, no se importa nada. Y
+   * queda "Deshacer", como en todo cambio grande (D-021).
+   */
+  function confirmarImportacion() {
+    const { interpretado } = importacion ?? {};
+    if (!interpretado) return;
+    const resultado = aplicarImportacion(vista.estado, interpretado, hoy);
+    if (!resultado.ok) {
+      vista.mensaje = { tipo: 'error', lugar: 'importar', texto: resultado.errores.join(' ') };
+      return dibujar();
+    }
+    let apartado = false;
+    if (guarda) {
+      const guardado = reemplazarConRespaldo(almacen, resultado.estado);
+      if (!guardado.ok) {
+        vista.mensaje = { tipo: 'error', lugar: 'importar', texto: guardado.error };
+        return dibujar();
+      }
+      apartado = Boolean(guardado.rescate);
+    }
+    importacion = null;
+    vista.antes = vista.estado;
+    vista.estado = resultado.estado;
+    vista.mensaje = {
+      tipo: 'aviso', lugar: 'importar', deshacer: true,
+      texto: `${resultado.aviso}${apartado ? ' Lo que había antes quedó también en «Copias apartadas».' : ''}`,
+    };
+    dibujar();
+    // El botón tocado ya no está: el foco va a "Deshacer", que es lo único que
+    // se puede querer hacer ahí mismo, en vez de perderse al principio.
+    raiz.querySelector('#importar [data-accion="deshacer"]')?.focus();
+  }
+
   raiz.addEventListener('change', (evento) => {
     const campo = evento.target.dataset.cambio;
     if (campo === 'fecha') irA(evento.target.value);
     if (campo === 'archivo') elegirArchivo(evento.target);
+    if (campo === 'excel') elegirExcel(evento.target);
     if (campo === 'horaInicio' || campo === 'horaFin') {
       aplicar(fijarHora(vista.estado, vista.fecha, campo, evento.target.value), 'detalle');
     }

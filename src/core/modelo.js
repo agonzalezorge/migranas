@@ -52,6 +52,10 @@ export function estadoVacio() {
     medicamentos: [],
     sintomas: [],
     siguienteId: 1,
+    // La fecha en que se convirtieron los días de la escala vieja (RN-08), o
+    // `null` si nunca. Que quede escrito es lo que permite decir, al lado de un
+    // promedio de junio, que ese número viene de una conversión.
+    recodificadoEl: null,
   };
 }
 

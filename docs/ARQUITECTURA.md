@@ -20,15 +20,21 @@ src/
     anotar.js      qué cambia con cada toque del formulario del día y de las tomas (D-018, D-020)
     respaldo.js    armar y leer el archivo del respaldo, y la previa (D-019)
     mes.js         las cuentas de un mes: cada día y el resumen (D-022)
+    importar.js    del Excel viejo a días y tomas: filas, contraste, plan y escritura (D-023)
   datos/           lo que toca el navegador sin dibujar
     instalacion.js trabajador de servicio, manifiesto, almacenamiento permanente
     almacenamiento.js  la única puerta a localStorage: leer, guardar, apartar
+    xml.js         un lector de XML mínimo, lo justo para un .xlsx (de Viajecor)
+    zip.js         abrir un ZIP con DecompressionStream (de Viajecor, solo leer)
+    libro.js       las hojas de un .xlsx, con sus celdas
   servicio.js      el trabajador de servicio (va solo en la versión publicada)
   ui/
     app.js         arranca la app y dibuja la pantalla
     pantallas/
       inicio.js    el formulario del día, como texto (se prueba sin navegador)
+      mensaje.js   un aviso, con "Deshacer" si corresponde; lo usan varias pantallas
       datos.js     la sección del respaldo, como texto
+      importar.js  la sección para importar el Excel, con su previa
       mes.js       el calendario del mes y su resumen
 tools/
   build.mjs        concatena src/ en dist/migranas.html, con las guardias
@@ -39,6 +45,7 @@ tools/
   icono.mjs        dibuja el ícono (PNG armado a mano)
   manifiesto.mjs   el manifiesto de la app publicada
 test/              node --test
+  ayuda-xlsx.js    arma .xlsx inventados en memoria (la app nunca escribe uno)
 dist/
   migranas.html    la app en un solo archivo (se commitea)
 public/            lo que publica Vercel (NO se commitea; lo arma el build)

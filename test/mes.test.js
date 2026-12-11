@@ -67,8 +67,8 @@ test('cada día dice su tipo, su nivel y si tuvo tomas', () => {
   e = agregarToma(e, { fecha: '2026-11-02', medicamento: 'A' }).estado;
   e = agregarToma(e, { fecha: '2026-11-05', medicamento: 'A' }).estado;
   const [uno, dos, tres, , cinco] = resumenDelMes(e, '2026-11', HOY).dias;
-  assert.deepEqual(uno, { fecha: '2026-11-01', conTomas: false, tipo: 'con dolor', nivel: 3 });
-  assert.deepEqual(dos, { fecha: '2026-11-02', conTomas: true, tipo: 'sin dolor', nivel: 0 });
+  assert.deepEqual(uno, { fecha: '2026-11-01', conTomas: false, tipo: 'con dolor', nivel: 3, convertido: false });
+  assert.deepEqual(dos, { fecha: '2026-11-02', conTomas: true, tipo: 'sin dolor', nivel: 0, convertido: false });
   assert.deepEqual(tres, { fecha: '2026-11-03', conTomas: false, tipo: 'sin anotar' });
   assert.deepEqual(cinco, { fecha: '2026-11-05', conTomas: true, tipo: 'sin anotar' }, 'una toma no anota el día');
 });
@@ -202,4 +202,25 @@ test('las pestañas cambian de pantalla y marcan la actual', () => {
   assert.match(mes, /Noviembre de 2026/);
   assert.doesNotMatch(mes, /Nivel de dolor|Tu respaldo/);
   assert.match(dibujarInicio({ ...base, pantalla: 'mes', fecha: '2026-10-05' }), /Octubre de 2026/, 'sin mes, el del día');
+});
+
+test('un mes convertido de la escala vieja lo dice, con la fecha de la conversión (RN-08)', () => {
+  const sinTexto = (html) => html.replace(/\s+/g, ' ');
+  let e = estadoVacio();
+  e = anotarDia(e, '2026-06-01', { nivel: 3, nivelOriginal: 5 }).estado;
+  e = anotarDia(e, '2026-06-02', { nivel: 1, nivelOriginal: 1 }).estado;
+  assert.equal(resumenDelMes(e, '2026-06', HOY).convertidos, 2);
+  assert.match(sinTexto(dibujarMes({ hoy: HOY, mes: '2026-06', estado: e })),
+    /Este mes se anotó en la escala de 1 a 10 y se convirtió a la de 1 a 5: el promedio usa los números convertidos\./);
+  const conFecha = { ...e, recodificadoEl: '2026-12-10' };
+  assert.match(sinTexto(dibujarMes({ hoy: HOY, mes: '2026-06', estado: conFecha })), /se convirtió a la de 1 a 5 el jue 10\/12:/);
+
+  // Si se corrigió un día a mano, ya no es "todo el mes".
+  const corregido = anotarDia(e, '2026-06-03', { nivel: 2 }).estado;
+  assert.match(sinTexto(dibujarMes({ hoy: HOY, mes: '2026-06', estado: corregido })), /2 días se anotaron en la escala de 1 a 10/);
+  let uno = anotarDia(estadoVacio(), '2026-06-01', { nivel: 3, nivelOriginal: 5 }).estado;
+  uno = anotarDia(uno, '2026-06-02', { nivel: 2 }).estado;
+  assert.match(sinTexto(dibujarMes({ hoy: HOY, mes: '2026-06', estado: uno })), /1 día se anotó en la escala de 1 a 10/);
+
+  assert.doesNotMatch(dibujarMes({ hoy: HOY, mes: '2026-12', estado: conDias({ '2026-12-01': 3 }) }), /escala de 1 a 10/);
 });

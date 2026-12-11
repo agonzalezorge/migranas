@@ -4,6 +4,23 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.11.0 — 2026-12-11
+
+### Nuevo
+- **Importar el Excel**, al pie de la pantalla del día. Antes de guardar nada
+  muestra qué va a entrar: cuántos días y tomas, de qué fecha a cuál, **la
+  tabla de la conversión de la escala 1–10 a la 1–5 con cuántos días caen en
+  cada tramo**, las filas que no se pudieron leer y por qué, y si lo leído
+  coincide con el resumen del pie de cada hoja. Lo que ya anotaste en la app
+  no se toca, y después se puede deshacer.
+- Un día que vino de la escala vieja dice su número de entonces ("Era 7 en la
+  escala de 1 a 10"), y el resumen de un mes viejo dice que su promedio es de
+  números convertidos, y desde cuándo.
+
+### Arreglado
+- Se sacaron del repositorio siete capturas de prueba que habían entrado por
+  error en la 0.5.0 (eran de datos inventados).
+
 ## 0.10.0 — 2026-12-11
 
 ### Nuevo

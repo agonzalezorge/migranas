@@ -60,6 +60,23 @@ Al final de la pantalla, en **Tu respaldo**:
   qué trae y qué se perdería. **Reemplaza todo** lo que hay; lo de antes queda
   en **Copias apartadas**, de donde se puede volver a bajar.
 
+## Importar el Excel viejo (una vez)
+
+Debajo del respaldo, en **Importar el Excel**:
+
+1. Pasá el Excel al teléfono (por ejemplo, desde el mail o el Drive, a
+   **Descargas**). Conviene **bajar un respaldo antes**.
+2. Tocá **Elegir el Excel** y elegilo. **Todavía no se guarda nada**: la app
+   te muestra qué va a entrar —cuántos días, de qué fecha a cuál, la tabla de
+   la conversión de 1–10 a 1–5 con cuántos días caen en cada tramo, las tomas
+   por columna— y si lo que leyó coincide con las filas de resumen del pie de
+   cada hoja. Si una fila no se pudo leer, dice cuál y por qué.
+3. Si está bien, **Importar**. Lo que ya anotaste en la app no se toca. Si algo
+   no te cierra, **Deshacer**; lo de antes queda también en **Copias
+   apartadas**.
+
+El archivo no sale del teléfono: se lee ahí mismo, sin internet.
+
 ## Cómo se publica en Vercel (una sola vez)
 
 1. Entrá a **vercel.com** con la misma cuenta que usás para Viajecor.

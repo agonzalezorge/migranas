@@ -364,3 +364,41 @@ CU-05 dejó el qué; esto es el cómo, y se puede cambiar.
 - **La semana empieza el lunes**, como la rejilla (CU-15).
 - **El bloque de medicación por medicamento (CU-08) no está todavía**: va con
   T-011, que trae el máximo mensual. Por ahora, la marca en el calendario.
+
+## D-023 · Cómo entra el Excel (agente, 2026-12-11)
+
+PRODUCTO §10 y el plan de T-009 dejaron el qué; esto es lo que el agente tuvo
+que decidir al escribirlo. Se puede cambiar.
+
+- **Lo que ya está en la app no se toca.** Un día ya anotado queda como está,
+  aunque el Excel diga otra cosa: lo anotado en la app es más nuevo y más
+  completo. Si una fecha ya tiene tomas en la app, **las del Excel para esa
+  fecha no entran**: las de la app tienen hora y medicamento con nombre, las
+  del Excel son una cuenta por categoría, y sumar las dos contaría dos veces
+  la misma pastilla. Las dos cosas se miran por separado: un día con tomas en
+  la app y sin nivel recibe el nivel del Excel. La previa nombra cada fecha.
+- **"Una sola vez" sin bloqueo.** Por la regla anterior, volver a importar el
+  mismo archivo no agrega nada, y la previa lo dice. No hizo falta prohibirlo,
+  y prohibirlo impediría completar después lo que faltó la primera vez.
+- **Una toma por unidad**, sin hora (§10, RN-10): un 2 en la columna son dos
+  tomas de cantidad 1. Los consumos dan lo mismo (D-016); los días también.
+- **Una fila con una celda ilegible se descarta entera**, con su hoja, su fila
+  y el motivo. Importar el nivel y descartar la toma de la misma fila sería
+  una fila a medias que nadie ve.
+- **Si una sola cosa no entra al escribir, no entra nada.** Una importación a
+  medias es peor que ninguna: no se sabe qué falta.
+- **El contraste se hace como lo hace el Excel**: el promedio antes de
+  convertir, y los días con `CONTAR` (que cuenta un 0 escrito como día). Si no
+  coincide, la previa lo dice en rojo, antes del botón; no se impide importar,
+  porque la diferencia puede ser una fila descartada que ya está nombrada.
+- **La fecha de la conversión queda guardada** en `recodificadoEl` (RN-08). Es
+  un campo nuevo y opcional: lo guardado antes lo lee como "nunca", así que
+  **no sube la versión del modelo**. Los días convertidos guardan además su
+  `nivelOriginal` (D-002), que es el dato; la fecha es solo cuándo pasó.
+- **El lector de `.xlsx` es el de Viajecor, sin la parte de escribir**, en
+  `datos/`: usa `DecompressionStream`, que también está en Node, así que se
+  prueba sin navegador. El que escribe `.xlsx` vive en los tests
+  (`test/ayuda-xlsx.js`): la app nunca escribe uno.
+- **Lo importado se aparta antes de escribir** (`reemplazarConRespaldo`, como al
+  cargar un respaldo) **y queda "Deshacer"** (D-021). Si no se puede apartar, no
+  se importa.

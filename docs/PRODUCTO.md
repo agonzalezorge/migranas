@@ -148,7 +148,7 @@ importación no pueda conocer.
 | CU-09 | Ver si un tratamiento cambió algo | Pendiente |
 | CU-10 | Cruzar etiquetas con el dolor | Pendiente |
 | CU-11 | Bajar un respaldo y volver a cargarlo | **Hecho** (v0.7.0) |
-| CU-12 | Importar el Excel (una vez) | Pendiente |
+| CU-12 | Importar el Excel (una vez) | **Hecho** (v0.11.0) |
 | CU-13 | Corregir y borrar lo anotado | **Hecho** (v0.9.0) |
 | CU-14 | Entender la app sin que nadie la explique | Pendiente |
 | CU-15 | **La rejilla**: meses en columnas, alineados por día de la semana | Pendiente |
@@ -339,6 +339,14 @@ pudieron leer y por qué. Recién entonces se confirma.
 vista y cuántos días caen en cada conversión.
 
 El formato del archivo y las decisiones de importación están en §10.
+
+**Cómo quedó** (v0.11.0, D-023): la sección "Importar el Excel" va al pie de la
+pantalla del día. La previa dice además qué días ya estaban en la app (no se
+tocan), qué fechas ya tenían tomas (las del Excel no entran, para no contarlas
+dos veces) y si lo leído coincide con las filas de resumen de cada hoja. Lo que
+había se aparta antes de importar, y queda "Deshacer". Después, cada día
+convertido dice su número viejo, y el resumen de un mes viejo dice que el
+promedio es de números convertidos y desde cuándo.
 
 ## 7. La escala, y la recodificación de los datos viejos
 

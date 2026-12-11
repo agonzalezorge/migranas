@@ -162,3 +162,19 @@ test('un mensaje sin lugar va en la tarjeta del día', () => {
   const html = dibujar({ mensaje: { tipo: 'aviso', texto: 'Suelto' } });
   assert.ok(html.indexOf('Suelto') < html.indexOf('Tu respaldo'));
 });
+
+test('un día convertido de la escala vieja dice su número de entonces (RN-08)', () => {
+  const e = con('2026-06-15', { nivel: 3, nivelOriginal: 5 });
+  const html = dibujar({ fecha: '2026-06-15', estado: e, lectura: { ...lecturaBuena, estado: e } });
+  assert.match(html, /<p class="estado-del-dia">Anotado: nivel 3\. Era 5 en la escala de 1 a 10\.<\/p>/);
+  const nuevo = con('2026-12-11', { nivel: 3 });
+  assert.match(dibujar({ estado: nuevo }), /<p class="estado-del-dia">Anotado: nivel 3\.<\/p>/);
+});
+
+test('la sección del Excel va al pie de la pantalla del día, y no en la del mes', () => {
+  const html = dibujar();
+  assert.match(html, /id="respaldo"[\s\S]*id="importar"/);
+  assert.doesNotMatch(dibujar({ pantalla: 'mes' }), /id="importar"/);
+  assert.match(dibujar({ mensaje: { tipo: 'aviso', texto: 'Importado.', lugar: 'importar', deshacer: true } }),
+    /id="importar"[\s\S]*Importado\.[\s\S]*data-accion="deshacer"/);
+});

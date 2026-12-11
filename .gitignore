@@ -6,3 +6,6 @@ respaldo*.json
 migranas-*.json
 *.ods
 public/
+
+# Capturas de los recorridos: van al scratchpad, nunca a la raíz del repositorio.
+/*.png

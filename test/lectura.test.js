@@ -244,3 +244,15 @@ test('no hay tope de registros: se leen todos (L-001)', () => {
   }
   assert.equal(Object.keys(leerGuardado(guardado).estado.dias).length, 1500);
 });
+
+test('la fecha de la recodificación se lee si es una fecha, y si no se dice', () => {
+  assert.equal(leerGuardado(ida(estadoVacio())).estado.recodificadoEl, null);
+  assert.equal(leerGuardado({ version: 1 }).estado.recodificadoEl, null, 'lo guardado antes de T-009 no la tiene');
+  assert.deepEqual(leerGuardado({ version: 1, recodificadoEl: null }).incidencias, []);
+  const bien = leerGuardado({ version: 1, recodificadoEl: '2026-12-10' });
+  assert.equal(bien.estado.recodificadoEl, '2026-12-10');
+  assert.deepEqual(bien.incidencias, []);
+  const mal = leerGuardado({ version: 1, recodificadoEl: 'ayer' });
+  assert.equal(mal.estado.recodificadoEl, null);
+  assert.deepEqual(mal.incidencias, ['La fecha de la conversión de la escala vieja ("ayer") no es una fecha; quedó sin fecha.']);
+});

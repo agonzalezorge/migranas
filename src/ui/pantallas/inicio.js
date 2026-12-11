@@ -17,6 +17,8 @@ import { SIN_DOLOR, NIVEL_MAXIMO } from '../../core/escala.js';
 import { diasSinAnotar, tomasDelDia, medicamentosDeRescate, describirToma } from '../../core/anotar.js';
 import { normalizar } from '../../core/texto.js';
 import { dibujarDatos } from './datos.js';
+import { dibujarMensaje } from './mensaje.js';
+import { dibujarImportacion } from './importar.js';
 import { dibujarMes } from './mes.js';
 import { mesDe } from '../../core/mes.js';
 
@@ -38,7 +40,7 @@ import { mesDe } from '../../core/mes.js';
  */
 export function dibujarInicio({
   version, hoy, ahora, fecha, estado, lectura, guarda, respaldo, borrador = null, mensaje = null,
-  pantalla = 'dia', mes = mesDe(fecha),
+  pantalla = 'dia', mes = mesDe(fecha), importacion = null,
 }) {
   // Si la lectura dijo que no se puede guardar sin pisar algo, no se deja
   // tocar nada: anotar algo que no se va a poder guardar es peor que no poder.
@@ -56,7 +58,8 @@ export function dibujarInicio({
     ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, mensaje: mensajePara('detalle', mensaje) }) : ''}
     ${tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje: mensajePara('tomas', mensaje) })}
     ${tarjetaDeHuecos({ hoy, fecha, estado })}
-    ${dibujarDatos({ hoy, ...respaldo, editable, mensaje: mensajePara('respaldo', mensaje) })}`}`;
+    ${dibujarDatos({ hoy, ...respaldo, editable, mensaje: mensajePara('respaldo', mensaje) })}
+    ${dibujarImportacion({ estado, importacion, editable, mensaje: mensajePara('importar', mensaje) })}`}`;
 }
 
 /**
@@ -114,20 +117,6 @@ function tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje }) {
     </section>`;
 }
 
-/**
- * Un mensaje, con "Deshacer" si lo que dice es algo que se sacó (D-021). El
- * botón va pegado al aviso: se deshace lo que se está leyendo, no otra cosa.
- */
-function dibujarMensaje(mensaje) {
-  if (!mensaje) return '';
-  const rol = mensaje.tipo === 'error' ? 'alert' : 'status';
-  if (!mensaje.deshacer) return `<p class="mensaje mensaje-${mensaje.tipo}" role="${rol}">${escapar(mensaje.texto)}</p>`;
-  return `<div class="mensaje mensaje-${mensaje.tipo} con-deshacer" role="${rol}">
-        <p>${escapar(mensaje.texto)}</p>
-        <button type="button" class="secundario chico" data-accion="deshacer">Deshacer</button>
-      </div>`;
-}
-
 /** "Hoy", "Ayer" o "Hace N días": la fecha larga sola obliga a hacer la cuenta. */
 function cuando(hoy, fecha) {
   const atras = diasEntre(fecha, hoy);
@@ -143,7 +132,10 @@ function cuando(hoy, fecha) {
 function estadoEnPalabras(dia, guarda) {
   if (!dia) return 'Sin anotar todavía.';
   const nivel = dia.nivel === SIN_DOLOR ? 'sin dolor' : `nivel ${dia.nivel}`;
-  return `Anotado: ${nivel}.${guarda ? '' : ' (Este navegador no lo va a guardar.)'}`;
+  // Un día convertido de la escala vieja lo dice, con su número de entonces
+  // (RN-08): un 3 que fue un 5 de 10 no es lo mismo que un 3 elegido hoy.
+  const viejo = 'nivelOriginal' in dia ? ` Era ${dia.nivelOriginal} en la escala de 1 a 10.` : '';
+  return `Anotado: ${nivel}.${viejo}${guarda ? '' : ' (Este navegador no lo va a guardar.)'}`;
 }
 
 /** Horas y síntomas: aparece cuando el día ya tiene nivel, porque sin nivel no hay día. */

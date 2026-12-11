@@ -124,3 +124,10 @@ test('la previa cuenta tomas y tratamientos y pasa las incidencias', () => {
   assert.deepEqual(previa.incidencias, ['Algo']);
   assert.deepEqual(previa.sePierden, []);
 });
+
+test('el respaldo conserva la fecha de la recodificación', () => {
+  const e = { ...con('2026-06-15', { nivel: 3, nivelOriginal: 5 }), recodificadoEl: '2026-12-10' };
+  const leido = leerRespaldo(contenidoDelRespaldo(e, datos));
+  assert.equal(leido.estado.recodificadoEl, '2026-12-10');
+  assert.deepEqual(leido.estado.dias['2026-06-15'], { nivel: 3, nivelOriginal: 5 });
+});

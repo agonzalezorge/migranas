@@ -49,7 +49,8 @@ export function resumenDelMes(estado, mes, hoy) {
     const base = { fecha, conTomas: conTomas.has(fecha) };
     if (fecha > hoy) return { ...base, tipo: 'futuro' };
     if (!dia) return { ...base, tipo: 'sin anotar' };
-    return { ...base, tipo: dia.nivel === SIN_DOLOR ? 'sin dolor' : 'con dolor', nivel: dia.nivel };
+    const tipo = dia.nivel === SIN_DOLOR ? 'sin dolor' : 'con dolor';
+    return { ...base, tipo, nivel: dia.nivel, convertido: 'nivelOriginal' in dia };
   });
 
   const anotados = dias.filter((d) => d.nivel !== undefined);
@@ -65,6 +66,10 @@ export function resumenDelMes(estado, mes, hoy) {
     conDolor: contar('con dolor'),
     sinDolor: contar('sin dolor'),
     sinAnotar,
+    // Los días que vinieron de la escala vieja (RN-08): el promedio de un mes
+    // así es de números convertidos, y la pantalla lo tiene que decir.
+    convertidos: anotados.filter((d) => d.convertido).length,
+    recodificadoEl: estado.recodificadoEl ?? null,
     promedio: anotados.length === 0 ? null : suma / anotados.length,
     // Completo: ya terminó y no le falta ningún día. Un mes en curso o con
     // huecos se marca como incompleto (RN-02).
