@@ -131,3 +131,16 @@ afuera la lista de excepciones de la guardia de privacidad para escribir
   pide que no (`storage.persist()`), y Chrome lo concede sobre todo a las apps
   agregadas a la pantalla de inicio. El respaldo sigue siendo la única garantía.
 
+## D-014 · El agente publica: sube a `main` cuando la tarea está terminada (usuario, 2026-12-11)
+
+Igual que en Viajecor. El usuario no mergea: el agente trabaja en su rama y,
+cuando la tarea cumple todo lo de "Al terminar una tarea" en `CLAUDE.md`, la
+sube a `main`, y Vercel la publica.
+
+**El riesgo, dicho:** no hay una persona revisando antes de que el cambio llegue
+al teléfono. Lo que lo reemplaza es lo que ya está: las guardias del build (si
+una falla, Vercel no publica y queda la versión anterior), los tests, la ronda
+de mutaciones y el recorrido en el navegador. Desde T-003 va a haber datos
+guardados: un cambio que rompa su lectura puede afectarlos, y por eso el
+respaldo (T-005) está antes que casi todo lo demás.
+

@@ -66,6 +66,14 @@ En el **mismo commit** que el código:
 
 Una tarea no está terminada si los documentos quedaron atrás.
 
+**Y después, publicarla: el agente sube a `main`**, sin pedirle al usuario que
+mergee (decidido por el usuario el 2026-12-11, D-014). Vercel publica `main`
+solo, y el usuario recibe el cambio la próxima vez que abre la app. Por eso se
+sube a `main` **solo lo terminado**: tests en verde, ronda de mutaciones y
+recorrido en el navegador hechos, documentos al día. Lo que está a medias
+espera en la rama de trabajo. Si `main` tiene commits que la rama no tiene, se
+mergean, nunca se fuerza el push.
+
 ## Cómo se prueba, que no es solo correr los tests
 
 1. **`node --test` en verde** no alcanza para decir que algo funciona.
