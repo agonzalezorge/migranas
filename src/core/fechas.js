@@ -70,6 +70,12 @@ export function horaLocal(instante) {
   return `${String(instante.getHours()).padStart(2, '0')}:${String(instante.getMinutes()).padStart(2, '0')}`;
 }
 
+/** "diciembre de 2026", a partir de `AAAA-MM`. */
+export function formatearMes(mes) {
+  const { anio, mes: numero } = partesDeFecha(`${mes}-01`);
+  return `${MESES[numero - 1]} de ${anio}`;
+}
+
 /**
  * La fecha en corto, para un botón: "mié 9/12". El año no va: en una lista de
  * días que faltan anotar, son días cercanos.

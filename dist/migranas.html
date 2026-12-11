@@ -464,6 +464,149 @@ input[type="number"] {
 }
 
 .con-deshacer p { margin: 0; flex: 1 1 12rem; }
+
+/* ── Pestañas ──────────────────────────────────────────────────────────────── */
+
+.pestanias {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+}
+
+.pestanias button {
+  flex: 1;
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--texto-suave);
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pestanias button[aria-current="page"] { background: var(--acento); color: var(--superficie); }
+
+/* ── El mes (CU-05) ────────────────────────────────────────────────────────── */
+
+/* Siete columnas iguales que se achican con la pantalla: `minmax(0, 1fr)` y
+   no `1fr`, que no deja achicar una columna por debajo de su contenido y
+   ensancharía la página en un teléfono angosto (L-007). */
+.calendario {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+
+.dia-semana {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--texto-suave);
+  padding-bottom: 0.125rem;
+}
+
+.celda {
+  position: relative;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.celda.vacia { background: none; }
+
+/* Sin anotar: sin relleno y con borde tenue. Nunca un paso de la rampa: si
+   fuera un gris de la escala, se leería como un valor (PRODUCTO §8). */
+.celda.sin-anotar {
+  background: var(--superficie);
+  border: 1px dashed var(--borde);
+  color: var(--texto-suave);
+}
+
+.celda.futuro { background: none; color: var(--texto-suave); opacity: 0.4; cursor: default; }
+
+.celda.hoy { outline: 2px solid var(--texto); outline-offset: 1px; }
+
+.fecha-celda {
+  position: absolute;
+  top: 0.15rem;
+  left: 0.3rem;
+  font-size: 0.625rem;
+  line-height: 1;
+  opacity: 0.85;
+}
+
+.celda.sin-anotar .fecha-celda, .celda.futuro .fecha-celda {
+  position: static;
+  font-size: 0.8125rem;
+}
+
+.nivel-celda { font-size: 1.125rem; font-weight: 700; }
+
+/* La marca de medicación: un anillo del color de la tinta de la celda, que se
+   ve sobre cualquier paso de la rampa y sobre el fondo. */
+.marca {
+  position: absolute;
+  bottom: 0.25rem;
+  right: 0.25rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+}
+
+.leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.5rem;
+  margin-top: 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.muestra {
+  display: inline-block;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 3px;
+  vertical-align: middle;
+}
+
+.muestra.sin-anotar { border: 1px dashed var(--texto-suave); background: var(--superficie); }
+
+.punto-ejemplo {
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  border: 2px solid var(--texto-suave);
+}
+
+.promedio { font-size: 1.0625rem; }
+.numero-grande { font-size: 1.75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.cuentas { list-style: none; padding: 0; margin: 0.5rem 0; }
+
+.cuentas li {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.375rem 0;
+  border-bottom: 1px solid var(--borde);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cada muestra con su texto: que no se corten por separado. */
+.leyenda .item { display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -477,7 +620,7 @@ input[type="number"] {
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.9.0";
+globalThis.__MIGRANAS_VERSION__ = "0.10.0";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.
@@ -550,6 +693,12 @@ function formatearFechaLarga(iso) {
  */
 function horaLocal(instante) {
   return `${String(instante.getHours()).padStart(2, '0')}:${String(instante.getMinutes()).padStart(2, '0')}`;
+}
+
+/** "diciembre de 2026", a partir de `AAAA-MM`. */
+function formatearMes(mes) {
+  const { anio, mes: numero } = partesDeFecha(`${mes}-01`);
+  return `${MESES[numero - 1]} de ${anio}`;
 }
 
 /**
@@ -1708,6 +1857,93 @@ function mismoDia(a, b) {
   return ordenado(a) === ordenado(b);
 }
 
+// ── src/core/mes.js ─────────────────────────────────────────────
+// Las cuentas de un mes (CU-05): qué pasó cada día y el resumen.
+//
+// Acá vive la regla más importante del proyecto (RN-02): **un día sin anotar
+// no es un día sin dolor**. En el promedio, un 0 anotado suma 0 y cuenta en el
+// denominador; un día sin anotar no entra en ninguno de los dos. Y todo
+// promedio viaja con sobre cuántos días se calculó y cuántos faltan, para que
+// ninguna pantalla pueda mostrarlo sin decirlo.
+//
+// No toca el navegador (regla 2): recibe el estado y devuelve números.
+
+
+/** `AAAA-MM` de una fecha. */
+const mesDe = (fecha) => fecha.slice(0, 7);
+
+/** El mes siguiente (`n` = 1) o anterior (`n` = -1), como `AAAA-MM`. */
+function moverMes(mes, n) {
+  const [anio, numero] = mes.split('-').map(Number);
+  const total = anio * 12 + (numero - 1) + n;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
+}
+
+/** ¿Es un mes `AAAA-MM` que existe? */
+const esMes = (mes) => esFecha(`${mes}-01`);
+
+/** Todas las fechas del mes, del 1 al último. */
+function fechasDelMes(mes) {
+  const fechas = [];
+  for (let fecha = `${mes}-01`; mesDe(fecha) === mes; fecha = sumarDias(fecha, 1)) fechas.push(fecha);
+  return fechas;
+}
+
+/**
+ * El mes, día por día, y su resumen.
+ *
+ * Cada día es uno de cuatro: `con dolor`, `sin dolor`, `sin anotar` o
+ * `futuro`. Los días que todavía no pasaron no son "sin anotar": no se pueden
+ * anotar, y contarlos como faltantes diría que un mes en curso está peor
+ * registrado de lo que está.
+ *
+ * `promedio` es `null` si no hay ningún día anotado: un promedio de nada no es
+ * 0, es que no hay promedio.
+ */
+function resumenDelMes(estado, mes, hoy) {
+  const conTomas = new Set(estado.tomas.map((t) => t.fecha));
+  const dias = fechasDelMes(mes).map((fecha) => {
+    const dia = estado.dias[fecha];
+    const base = { fecha, conTomas: conTomas.has(fecha) };
+    if (fecha > hoy) return { ...base, tipo: 'futuro' };
+    if (!dia) return { ...base, tipo: 'sin anotar' };
+    return { ...base, tipo: dia.nivel === SIN_DOLOR ? 'sin dolor' : 'con dolor', nivel: dia.nivel };
+  });
+
+  const anotados = dias.filter((d) => d.nivel !== undefined);
+  const suma = anotados.reduce((total, d) => total + d.nivel, 0);
+  const contar = (tipo) => dias.filter((d) => d.tipo === tipo).length;
+  const sinAnotar = contar('sin anotar');
+  const futuros = contar('futuro');
+
+  return {
+    mes,
+    dias,
+    anotados: anotados.length,
+    conDolor: contar('con dolor'),
+    sinDolor: contar('sin dolor'),
+    sinAnotar,
+    promedio: anotados.length === 0 ? null : suma / anotados.length,
+    // Completo: ya terminó y no le falta ningún día. Un mes en curso o con
+    // huecos se marca como incompleto (RN-02).
+    completo: futuros === 0 && sinAnotar === 0,
+    enCurso: futuros > 0 && dias[0].fecha <= hoy,
+    // Cuántos casilleros vacíos van antes del 1, con la semana empezando el
+    // lunes (como la rejilla, CU-15).
+    corrimiento: diaDeLaSemana(`${mes}-01`),
+  };
+}
+
+/**
+ * Un número con un decimal y coma, como se escribe en castellano: "2,4".
+ *
+ * Se redondea antes de `toFixed`, que solo no alcanza: 29/20 es 1,45, pero en
+ * binario se guarda como 1,4499…, y `toFixed(1)` lo muestra "1,4".
+ */
+function formatearDecimal(numero) {
+  return (Math.round(numero * 10) / 10).toFixed(1).replace('.', ',');
+}
+
 // ── src/datos/instalacion.js ────────────────────────────────────
 // Lo que la app le pide al navegador para portarse como una app. Traído de
 // Viajecor.
@@ -2239,6 +2475,102 @@ function nombreDeLaCopia(clave) {
   return `migranas-copia-${clave.slice(PREFIJO_RESCATE.length).replace(/[:.]/g, '-')}.json`;
 }
 
+// ── src/ui/pantallas/mes.js ─────────────────────────────────────
+// La pantalla del mes (CU-05): un calendario con la rampa del dolor, y debajo
+// el resumen.
+//
+// Tres estados que no se pueden confundir (regla 3), y se ven distintos:
+// con dolor (color de la rampa, con su número), sin dolor (el paso 0, con
+// "0") y sin anotar (sin relleno y sin número). Los días que todavía no
+// pasaron no son "sin anotar": van apagados.
+//
+// Devuelve texto: no toca el navegador, así que se prueba con `node --test`.
+
+
+
+const DIAS_CORTOS = ['lu', 'ma', 'mi', 'ju', 'vi', 'sá', 'do'];
+
+function dibujarMes({ hoy, mes, estado }) {
+  const resumen = resumenDelMes(estado, mes, hoy);
+  const esElActual = mes === mesDe(hoy);
+  return `
+    <section class="tarjeta mes">
+      <nav class="fechas" aria-label="Elegir el mes">
+        <button type="button" class="flecha" data-accion="ir-a-mes" data-flecha="mes-anterior" data-mes="${moverMes(mes, -1)}"
+          aria-label="Mes anterior">‹</button>
+        <div class="fecha-actual"><h2>${escapar(capitalizar(formatearMes(mes)))}</h2></div>
+        <button type="button" class="flecha" data-accion="ir-a-mes" data-flecha="mes-siguiente" data-mes="${moverMes(mes, 1)}"
+          aria-label="Mes siguiente"${esElActual ? ' disabled' : ''}>›</button>
+      </nav>
+      ${calendario(resumen, hoy)}
+      <p class="leyenda suave">
+        <span class="item"><span class="muestra sin-anotar"></span> sin anotar</span>
+        <span class="item"><span class="muestra nivel-0"></span> sin dolor</span>
+        <span class="item"><span class="punto-ejemplo" aria-hidden="true"></span> con medicación de rescate</span>
+      </p>
+    </section>
+    ${tarjetaDeResumen(resumen)}`;
+}
+
+function calendario(resumen, hoy) {
+  const vacios = '<span class="celda vacia" aria-hidden="true"></span>'.repeat(resumen.corrimiento);
+  const celdas = resumen.dias.map((d) => celda(d, hoy)).join('');
+  return `
+      <div class="calendario" role="group" aria-label="Días del mes">
+        ${DIAS_CORTOS.map((d) => `<span class="dia-semana" aria-hidden="true">${d}</span>`).join('')}
+        ${vacios}${celdas}
+      </div>`;
+}
+
+/**
+ * Un día. El número grande es **el nivel** (PRODUCTO §8, regla 3: cada celda
+ * lleva su número); la fecha va chica, en la esquina. Tocarlo lleva a ese día.
+ */
+function celda(d, hoy) {
+  const numero = Number(d.fecha.slice(8));
+  if (d.tipo === 'futuro') {
+    return `<span class="celda futuro" aria-hidden="true"><span class="fecha-celda">${numero}</span></span>`;
+  }
+  const clase = d.nivel === undefined ? 'sin-anotar' : `nivel-${d.nivel}`;
+  const nivel = d.nivel === undefined ? '' : `<span class="nivel-celda">${d.nivel}</span>`;
+  const marca = d.conTomas ? '<span class="marca" aria-hidden="true"></span>' : '';
+  const estado = d.tipo === 'con dolor' ? `nivel ${d.nivel}` : d.tipo;
+  const etiqueta = `${formatearFechaLarga(d.fecha)}: ${estado}${d.conTomas ? ', con medicación' : ''}`;
+  return `<button type="button" class="celda ${clase}${d.fecha === hoy ? ' hoy' : ''}" data-accion="ir-a-fecha"
+          data-fecha="${d.fecha}" aria-label="${escapar(etiqueta)}"><span class="fecha-celda">${numero}</span>${nivel}${marca}</button>`;
+}
+
+/**
+ * El resumen. **El promedio nunca va solo**: dice sobre cuántos días se
+ * calculó y cuántos faltan (RN-02).
+ */
+function tarjetaDeResumen(r) {
+  const dias = (n) => (n === 1 ? '1 día' : `${n} días`);
+  const promedio = r.promedio === null
+    ? '<p class="promedio">Sin días anotados: no hay promedio.</p>'
+    : `<p class="promedio"><span class="numero-grande">${formatearDecimal(r.promedio)}</span> de promedio,
+        sobre ${dias(r.anotados)} ${r.anotados === 1 ? 'anotado' : 'anotados'}.</p>`;
+  const faltan = r.sinAnotar === 0 ? '' : `<p><strong>${r.sinAnotar === 1 ? 'Falta 1 día' : `Faltan ${r.sinAnotar} días`}</strong>:
+        no entran en el promedio, ni como cero ni como nada.</p>`;
+  let estadoDelMes = 'Mes completo: todos los días anotados.';
+  if (r.enCurso) estadoDelMes = 'Mes en curso: incompleto.';
+  else if (!r.completo) estadoDelMes = 'Mes incompleto.';
+  return `
+    <section class="tarjeta resumen">
+      <h2>Resumen</h2>
+      ${promedio}
+      ${faltan}
+      <ul class="cuentas">
+        <li><span>Con dolor</span><strong>${r.conDolor}</strong></li>
+        <li><span>Sin dolor</span><strong>${r.sinDolor}</strong></li>
+        <li><span>Sin anotar</span><strong>${r.sinAnotar}</strong></li>
+      </ul>
+      <p class="suave">${estadoDelMes}</p>
+    </section>`;
+}
+
+const capitalizar = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
+
 // ── src/ui/pantallas/inicio.js ──────────────────────────────────
 // La pantalla de inicio: el formulario del día (CU-01).
 //
@@ -2258,6 +2590,8 @@ function nombreDeLaCopia(clave) {
 
 
 
+
+
 /**
  * @param {object} datos
  * @param {string} datos.version   la versión de la app
@@ -2269,10 +2603,15 @@ function nombreDeLaCopia(clave) {
  * @param {string} datos.ahora     la hora de ahora, HH:MM: la que trae una toma nueva de hoy
  * @param {object|null} datos.borrador  `{ hora, cantidad }` escritos y todavía sin anotar
  * @param {object} datos.respaldo  `{ ultimoRespaldo, persistencia, carga, copias }`, ver `datos.js`
+ * @param {string} datos.pantalla  'dia' o 'mes'
+ * @param {string} datos.mes       el mes que se mira en la pantalla del mes, AAAA-MM
  * @param {object|null} datos.mensaje  `{ tipo: 'error' | 'aviso', texto, lugar: 'dia' | 'detalle' }`;
  *   va en la tarjeta donde se tocó, para que se lea donde se está mirando
  */
-function dibujarInicio({ version, hoy, ahora, fecha, estado, lectura, guarda, respaldo, borrador = null, mensaje = null }) {
+function dibujarInicio({
+  version, hoy, ahora, fecha, estado, lectura, guarda, respaldo, borrador = null, mensaje = null,
+  pantalla = 'dia', mes = mesDe(fecha),
+}) {
   // Si la lectura dijo que no se puede guardar sin pisar algo, no se deja
   // tocar nada: anotar algo que no se va a poder guardar es peor que no poder.
   const editable = lectura.puedeGuardar;
@@ -2283,11 +2622,26 @@ function dibujarInicio({ version, hoy, ahora, fecha, estado, lectura, guarda, re
     </header>
     ${guarda ? '' : avisoSinGuardar()}
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
+    ${navegacion(pantalla)}
+    ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado }) : `
     ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}
     ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, mensaje: mensajePara('detalle', mensaje) }) : ''}
     ${tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje: mensajePara('tomas', mensaje) })}
     ${tarjetaDeHuecos({ hoy, fecha, estado })}
-    ${dibujarDatos({ hoy, ...respaldo, editable, mensaje: mensajePara('respaldo', mensaje) })}`;
+    ${dibujarDatos({ hoy, ...respaldo, editable, mensaje: mensajePara('respaldo', mensaje) })}`}`;
+}
+
+/**
+ * Las pantallas. Son pocas y van siempre a la vista, arriba: un menú escondido
+ * es una pantalla que nadie encuentra.
+ */
+function navegacion(actual) {
+  const pestanias = [['dia', 'El día'], ['mes', 'El mes']];
+  return `
+    <nav class="pestanias" aria-label="Pantallas">
+      ${pestanias.map(([clave, nombre]) => `<button type="button" data-accion="ir-a-pantalla" data-pantalla="${clave}"
+        aria-current="${clave === actual ? 'page' : 'false'}">${nombre}</button>`).join('')}
+    </nav>`;
 }
 
 /** El mensaje, solo en la tarjeta donde se tocó. Sin lugar, va en la del día. */
@@ -2528,6 +2882,7 @@ function avisoDeLectura(lectura) {
 
 
 
+
 function arrancar() {
   const raiz = document.getElementById('app');
   const almacen = almacenDelNavegador();
@@ -2539,7 +2894,8 @@ function arrancar() {
   // anotar. Se olvidan al anotarla o al cambiar de día.
   // `antes`: el estado de antes del último cambio que sacó algo, mientras su
   // aviso con "Deshacer" está a la vista (D-021). Cualquier otro toque lo olvida.
-  const vista = { estado: lectura.estado, fecha: hoy, mensaje: null, borrador: null, antes: null };
+  // `pantalla`: 'dia' o 'mes'. `mes`: el que se mira en la pantalla del mes.
+  const vista = { estado: lectura.estado, fecha: hoy, mensaje: null, borrador: null, antes: null, pantalla: 'dia', mes: mesDe(hoy) };
   // Lo de la sección del respaldo. `carga` es un respaldo elegido y todavía
   // no confirmado: mientras tanto, nada cambió.
   const respaldo = { ultimoRespaldo: leerUltimoRespaldo(almacen), persistencia: null, carga: null };
@@ -2606,9 +2962,27 @@ function arrancar() {
     dibujar();
   }
 
+  function irAPantalla(pantalla) {
+    if (pantalla !== 'dia' && pantalla !== 'mes') return;
+    vista.pantalla = pantalla;
+    // El mes que se abre es el del día que se estaba mirando.
+    if (pantalla === 'mes') vista.mes = mesDe(vista.fecha);
+    vista.mensaje = null;
+    dibujar();
+    window.scrollTo(0, 0);
+  }
+
+  function irAMes(mes) {
+    if (!esMes(mes) || mes > mesDe(hoy)) return;
+    vista.mes = mes;
+    dibujar();
+  }
+
   function irA(fecha) {
     if (!esFecha(fecha) || fecha > hoy) return;
     vista.fecha = fecha;
+    // Tocar un día en el calendario lleva a anotarlo: es el mismo formulario.
+    vista.pantalla = 'dia';
     vista.mensaje = null;
     vista.borrador = null;
     // El aviso con "Deshacer" se va con el día: deshacer algo que no está a
@@ -2627,6 +3001,8 @@ function arrancar() {
     if (accion === 'nivel') aplicar(elegirNivel(vista.estado, vista.fecha, Number(boton.dataset.nivel)), 'dia');
     if (accion === 'sintoma') aplicar(alternarSintoma(vista.estado, vista.fecha, boton.dataset.sintoma), 'detalle');
     if (accion === 'ir-a-fecha') irA(boton.dataset.fecha);
+    if (accion === 'ir-a-pantalla') irAPantalla(boton.dataset.pantalla);
+    if (accion === 'ir-a-mes') irAMes(boton.dataset.mes);
     if (accion === 'borrar-dia') aplicar(borrarLoAnotado(vista.estado, vista.fecha), 'dia');
     if (accion === 'deshacer') deshacer();
     if (accion === 'quitar-toma') aplicar(quitarToma(vista.estado, Number(boton.dataset.id)), 'tomas');
@@ -2803,7 +3179,7 @@ function descargar(nombre, contenido) {
 function claveDelFoco(elemento) {
   const datos = elemento?.dataset;
   if (!datos) return null;
-  for (const [clave, atributo] of [['flecha', 'data-flecha'], ['toma', 'data-toma'], ['accion', 'data-accion'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha']]) {
+  for (const [clave, atributo] of [['pantalla', 'data-pantalla'], ['flecha', 'data-flecha'], ['toma', 'data-toma'], ['accion', 'data-accion'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha']]) {
     if (datos[clave] !== undefined) return `[${atributo}="${CSS.escape(datos[clave])}"]`;
   }
   return null;

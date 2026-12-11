@@ -198,3 +198,13 @@ correcto. Funcionaba por un accidente del lenguaje que nadie elegiría a
 propósito. Se reescribió con una clave de orden explícita, y ahora cada
 mutación la rompe. Una mutación que sobrevive no siempre señala código de
 más: a veces señala código que acierta sin saber por qué.
+
+## L-019 · `toFixed` redondea mal los números que parecen exactos
+
+El promedio se muestra con un decimal. `(29/20).toFixed(1)` da `"1.4"`, no
+`"1.5"`: 1,45 no se puede guardar exacto en binario y queda como 1,4499…, que
+`toFixed` redondea para abajo. Con promedios —siempre una división— pasa más
+seguido de lo que parece. Se redondea antes con `Math.round(x * 10) / 10`, y
+hay un test con ese caso. Lo encontró la ronda de mutaciones: sacar el
+redondeo no rompía ningún test, porque ninguno usaba un número de los que
+fallan.

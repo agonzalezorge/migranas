@@ -342,3 +342,25 @@ CU-13 no decía cómo; esto lo decidió el agente, y se puede cambiar.
   cambio, y si guardar falla, el botón queda para reintentar.
 - **Corregir una toma** es quitarla y anotarla de nuevo; no hay edición en el
   lugar. Si hace falta seguido, se agrega.
+
+## D-022 · Cómo se ve el mes (agente, 2026-12-11)
+
+CU-05 dejó el qué; esto es el cómo, y se puede cambiar.
+
+- **Dos pestañas siempre a la vista**, "El día" y "El mes", en vez de un menú:
+  una pantalla escondida es una pantalla que nadie encuentra. Las que vengan
+  (evolución, rejilla) se suman ahí.
+- **En cada celda, el número grande es el nivel** (PRODUCTO §8, regla 3); la
+  fecha va chica en la esquina. Un día sin anotar muestra solo la fecha, sin
+  relleno y con borde punteado: nunca un paso de la rampa.
+- **Los días que todavía no pasaron no son "sin anotar"**: van apagados y no se
+  cuentan. Hoy sí cuenta como faltante mientras no se anote.
+- **El promedio nunca va solo**: dice sobre cuántos días se calculó y, si
+  faltan, cuántos y que no entran ni como cero (RN-02). Sin días anotados no
+  hay promedio, que no es lo mismo que promedio 0. El mes dice si está
+  completo, incompleto o en curso.
+- **Tocar un día del calendario lleva a anotarlo**, con el mismo formulario
+  de siempre (T-004).
+- **La semana empieza el lunes**, como la rejilla (CU-15).
+- **El bloque de medicación por medicamento (CU-08) no está todavía**: va con
+  T-011, que trae el máximo mensual. Por ahora, la marca en el calendario.

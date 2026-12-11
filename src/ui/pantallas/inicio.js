@@ -17,6 +17,8 @@ import { SIN_DOLOR, NIVEL_MAXIMO } from '../../core/escala.js';
 import { diasSinAnotar, tomasDelDia, medicamentosDeRescate, describirToma } from '../../core/anotar.js';
 import { normalizar } from '../../core/texto.js';
 import { dibujarDatos } from './datos.js';
+import { dibujarMes } from './mes.js';
+import { mesDe } from '../../core/mes.js';
 
 /**
  * @param {object} datos
@@ -29,10 +31,15 @@ import { dibujarDatos } from './datos.js';
  * @param {string} datos.ahora     la hora de ahora, HH:MM: la que trae una toma nueva de hoy
  * @param {object|null} datos.borrador  `{ hora, cantidad }` escritos y todavía sin anotar
  * @param {object} datos.respaldo  `{ ultimoRespaldo, persistencia, carga, copias }`, ver `datos.js`
+ * @param {string} datos.pantalla  'dia' o 'mes'
+ * @param {string} datos.mes       el mes que se mira en la pantalla del mes, AAAA-MM
  * @param {object|null} datos.mensaje  `{ tipo: 'error' | 'aviso', texto, lugar: 'dia' | 'detalle' }`;
  *   va en la tarjeta donde se tocó, para que se lea donde se está mirando
  */
-export function dibujarInicio({ version, hoy, ahora, fecha, estado, lectura, guarda, respaldo, borrador = null, mensaje = null }) {
+export function dibujarInicio({
+  version, hoy, ahora, fecha, estado, lectura, guarda, respaldo, borrador = null, mensaje = null,
+  pantalla = 'dia', mes = mesDe(fecha),
+}) {
   // Si la lectura dijo que no se puede guardar sin pisar algo, no se deja
   // tocar nada: anotar algo que no se va a poder guardar es peor que no poder.
   const editable = lectura.puedeGuardar;
@@ -43,11 +50,26 @@ export function dibujarInicio({ version, hoy, ahora, fecha, estado, lectura, gua
     </header>
     ${guarda ? '' : avisoSinGuardar()}
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
+    ${navegacion(pantalla)}
+    ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado }) : `
     ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}
     ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, mensaje: mensajePara('detalle', mensaje) }) : ''}
     ${tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje: mensajePara('tomas', mensaje) })}
     ${tarjetaDeHuecos({ hoy, fecha, estado })}
-    ${dibujarDatos({ hoy, ...respaldo, editable, mensaje: mensajePara('respaldo', mensaje) })}`;
+    ${dibujarDatos({ hoy, ...respaldo, editable, mensaje: mensajePara('respaldo', mensaje) })}`}`;
+}
+
+/**
+ * Las pantallas. Son pocas y van siempre a la vista, arriba: un menú escondido
+ * es una pantalla que nadie encuentra.
+ */
+function navegacion(actual) {
+  const pestanias = [['dia', 'El día'], ['mes', 'El mes']];
+  return `
+    <nav class="pestanias" aria-label="Pantallas">
+      ${pestanias.map(([clave, nombre]) => `<button type="button" data-accion="ir-a-pantalla" data-pantalla="${clave}"
+        aria-current="${clave === actual ? 'page' : 'false'}">${nombre}</button>`).join('')}
+    </nav>`;
 }
 
 /** El mensaje, solo en la tarjeta donde se tocó. Sin lugar, va en la del día. */

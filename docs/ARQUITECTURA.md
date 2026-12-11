@@ -19,6 +19,7 @@ src/
     lectura.js     revisar un estado guardado registro por registro (D-017)
     anotar.js      qué cambia con cada toque del formulario del día y de las tomas (D-018, D-020)
     respaldo.js    armar y leer el archivo del respaldo, y la previa (D-019)
+    mes.js         las cuentas de un mes: cada día y el resumen (D-022)
   datos/           lo que toca el navegador sin dibujar
     instalacion.js trabajador de servicio, manifiesto, almacenamiento permanente
     almacenamiento.js  la única puerta a localStorage: leer, guardar, apartar
@@ -28,6 +29,7 @@ src/
     pantallas/
       inicio.js    el formulario del día, como texto (se prueba sin navegador)
       datos.js     la sección del respaldo, como texto
+      mes.js       el calendario del mes y su resumen
 tools/
   build.mjs        concatena src/ en dist/migranas.html, con las guardias
   privacidad.mjs   guardia: cero red

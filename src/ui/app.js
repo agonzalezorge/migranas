@@ -10,6 +10,7 @@ import { fechaLocalISO, esFecha, horaLocal } from '../core/fechas.js';
 import {
   elegirNivel, fijarHora, alternarSintoma, escribirSintoma, anotarToma, quitarToma, borrarLoAnotado,
 } from '../core/anotar.js';
+import { mesDe, esMes } from '../core/mes.js';
 import { nombreDelRespaldo, contenidoDelRespaldo, leerRespaldo, previsualizar } from '../core/respaldo.js';
 import { prepararLaWeb } from '../datos/instalacion.js';
 import {
@@ -30,7 +31,8 @@ function arrancar() {
   // anotar. Se olvidan al anotarla o al cambiar de día.
   // `antes`: el estado de antes del último cambio que sacó algo, mientras su
   // aviso con "Deshacer" está a la vista (D-021). Cualquier otro toque lo olvida.
-  const vista = { estado: lectura.estado, fecha: hoy, mensaje: null, borrador: null, antes: null };
+  // `pantalla`: 'dia' o 'mes'. `mes`: el que se mira en la pantalla del mes.
+  const vista = { estado: lectura.estado, fecha: hoy, mensaje: null, borrador: null, antes: null, pantalla: 'dia', mes: mesDe(hoy) };
   // Lo de la sección del respaldo. `carga` es un respaldo elegido y todavía
   // no confirmado: mientras tanto, nada cambió.
   const respaldo = { ultimoRespaldo: leerUltimoRespaldo(almacen), persistencia: null, carga: null };
@@ -97,9 +99,27 @@ function arrancar() {
     dibujar();
   }
 
+  function irAPantalla(pantalla) {
+    if (pantalla !== 'dia' && pantalla !== 'mes') return;
+    vista.pantalla = pantalla;
+    // El mes que se abre es el del día que se estaba mirando.
+    if (pantalla === 'mes') vista.mes = mesDe(vista.fecha);
+    vista.mensaje = null;
+    dibujar();
+    window.scrollTo(0, 0);
+  }
+
+  function irAMes(mes) {
+    if (!esMes(mes) || mes > mesDe(hoy)) return;
+    vista.mes = mes;
+    dibujar();
+  }
+
   function irA(fecha) {
     if (!esFecha(fecha) || fecha > hoy) return;
     vista.fecha = fecha;
+    // Tocar un día en el calendario lleva a anotarlo: es el mismo formulario.
+    vista.pantalla = 'dia';
     vista.mensaje = null;
     vista.borrador = null;
     // El aviso con "Deshacer" se va con el día: deshacer algo que no está a
@@ -118,6 +138,8 @@ function arrancar() {
     if (accion === 'nivel') aplicar(elegirNivel(vista.estado, vista.fecha, Number(boton.dataset.nivel)), 'dia');
     if (accion === 'sintoma') aplicar(alternarSintoma(vista.estado, vista.fecha, boton.dataset.sintoma), 'detalle');
     if (accion === 'ir-a-fecha') irA(boton.dataset.fecha);
+    if (accion === 'ir-a-pantalla') irAPantalla(boton.dataset.pantalla);
+    if (accion === 'ir-a-mes') irAMes(boton.dataset.mes);
     if (accion === 'borrar-dia') aplicar(borrarLoAnotado(vista.estado, vista.fecha), 'dia');
     if (accion === 'deshacer') deshacer();
     if (accion === 'quitar-toma') aplicar(quitarToma(vista.estado, Number(boton.dataset.id)), 'tomas');
@@ -294,7 +316,7 @@ function descargar(nombre, contenido) {
 function claveDelFoco(elemento) {
   const datos = elemento?.dataset;
   if (!datos) return null;
-  for (const [clave, atributo] of [['flecha', 'data-flecha'], ['toma', 'data-toma'], ['accion', 'data-accion'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha']]) {
+  for (const [clave, atributo] of [['pantalla', 'data-pantalla'], ['flecha', 'data-flecha'], ['toma', 'data-toma'], ['accion', 'data-accion'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha']]) {
     if (datos[clave] !== undefined) return `[${atributo}="${CSS.escape(datos[clave])}"]`;
   }
   return null;

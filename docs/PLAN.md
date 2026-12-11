@@ -51,8 +51,15 @@ mutaciones limpia.
 **2026-12-11 · v0.9.0** — T-007 hecha: borrar lo anotado de un día, y
 "Deshacer" junto a cada aviso de algo que se sacó (D-021). 296 tests, ronda
 de mutaciones limpia, recorrido con deshacer que falla por falta de espacio.
-**Lo próximo es T-008** (el mes, con calendario); T-009 (importar el Excel)
-ya tiene el respaldo que necesitaba antes.
+
+
+**2026-12-11 · v0.10.0** — T-008 hecha: pestañas "El día" y "El mes"; el
+mes es un calendario con la rampa del dolor, con marca en los días con
+medicación, y un resumen cuyo promedio dice sobre cuántos días se calculó y
+cuántos faltan (D-022). El bloque de medicación por medicamento queda para
+T-011, con el máximo mensual. 318 tests, ronda de mutaciones limpia,
+recorrido a 390 y a 320 px. **Lo próximo es T-009** (importar el Excel): con
+el calendario hecho, los siete meses viejos ya se pueden ver.
 
 ## El orden, y su motivo
 
@@ -71,7 +78,7 @@ se pierden al recargar no sirve de nada.
 | T-005 | **CU-11**: bajar un respaldo y volver a cargarlo | **Hecha** (v0.7.0) | T-003 |
 | T-006 | **CU-02**: tomas de rescate | **Hecha** (v0.8.0) | T-004 |
 | T-007 | **CU-13**: corregir y borrar, con deshacer | **Hecha** (v0.9.0) | T-004 |
-| T-008 | **CU-05**: el mes, con calendario | Pendiente | T-004 |
+| T-008 | **CU-05**: el mes, con calendario | **Hecha** (v0.10.0) | T-004 |
 | T-009 | **CU-12**: importar el Excel, con previa y recodificación | Pendiente | T-005 |
 | T-010 | **CU-03**: tratamientos crónicos por período | Pendiente | T-006 |
 | T-011 | **CU-08**: la medicación del mes, por medicamento | Pendiente | T-006, T-010 |

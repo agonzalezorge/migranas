@@ -141,7 +141,7 @@ importación no pueda conocer.
 | CU-02 | Anotar una toma de medicación de rescate | **Hecho** (v0.8.0) |
 | CU-03 | Marcar un tratamiento crónico por período | Pendiente |
 | CU-04 | Escribir el comentario del día | Pendiente |
-| CU-05 | Ver el mes: calendario y resumen | Pendiente |
+| CU-05 | Ver el mes: calendario y resumen | **Hecho** (v0.10.0; el bloque de medicación, con CU-08) |
 | CU-06 | Ver la evolución mes a mes | Pendiente |
 | CU-07 | Ver el promedio por día de la semana | Pendiente |
 | CU-08 | Ver la medicación del mes, por medicamento | Pendiente |

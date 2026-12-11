@@ -4,6 +4,17 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.10.0 — 2026-12-11
+
+### Nuevo
+- **El mes**: una pestaña nueva arriba, con el calendario del mes. Cada día
+  tiene el color y el número de su nivel; los días sin anotar quedan sin
+  color, y los días con medicación llevan una marca. Tocás un día y vas a
+  anotarlo.
+- **El resumen del mes**: el promedio, **sobre cuántos días se calculó y
+  cuántos faltan** (los días sin anotar no cuentan, ni como cero), y cuántos
+  días con dolor, sin dolor y sin anotar.
+
 ## 0.9.0 — 2026-12-11
 
 ### Nuevo
