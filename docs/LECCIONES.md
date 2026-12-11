@@ -277,3 +277,14 @@ Y una de método: en el mismo recorrido, tocar el gráfico "no hacía nada". Era
 el script, que hacía clic por coordenadas en una parte de la página que no se
 veía. Antes de arreglar la app, confirmar que la prueba toca lo que cree que
 toca (acá, `elementFromPoint`).
+
+## L-026 · Una captura con el mismo nombre puede mostrar la versión vieja
+
+En T-013 se corrigió un estilo, se volvió a sacar la captura con el mismo
+nombre de archivo, y la captura "no cambiaba". El navegador sí tenía el estilo
+nuevo (se comprobó con `getComputedStyle`); lo viejo era la imagen que mostraba
+el visor, que no volvía a leer un archivo reescrito con el mismo nombre. Es
+probable que lo mismo haya pasado en T-012 con una captura que "todavía tenía"
+un error ya arreglado. **Cada ronda de capturas, con nombres nuevos.** Y si
+una captura contradice lo que dice el navegador, creerle al navegador y
+revisar la captura.

@@ -143,7 +143,7 @@ importación no pueda conocer.
 | CU-04 | Escribir el comentario del día | Pendiente |
 | CU-05 | Ver el mes: calendario y resumen | **Hecho** (v0.10.0; el bloque de medicación, v0.13.0) |
 | CU-06 | Ver la evolución mes a mes | **Hecho** (v0.14.0) |
-| CU-07 | Ver el promedio por día de la semana | Pendiente |
+| CU-07 | Ver el promedio por día de la semana | **Hecho** (v0.15.0) |
 | CU-08 | Ver la medicación del mes, por medicamento | **Hecho** (v0.13.0) |
 | CU-09 | Ver si un tratamiento cambió algo | Pendiente |
 | CU-10 | Cruzar etiquetas con el dolor | Pendiente |
@@ -243,6 +243,12 @@ con un botón al calendario de ese mes. Plegada, la tabla con todos los números
 
 Siete barras. Contesta "¿me duele más los lunes?", que es una de las preguntas que
 el usuario no puede responder hoy. Cada barra dice sobre cuántos días se calculó.
+
+**Cómo quedó** (v0.15.0, D-027): en la pestaña "Evolución", debajo de los
+gráficos. Siete barras acostadas, de lunes a domingo, con el nombre a la
+izquierda y el promedio con sus días a la derecha. El largo va de 0 a 5,
+siempre. Con todo el registro, y dice de qué fecha a qué fecha. Un día de la
+semana sin nada anotado dice "sin días anotados", sin barra ni cero.
 
 ### CU-08 — La medicación del mes, por medicamento
 

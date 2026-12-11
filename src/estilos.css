@@ -722,3 +722,33 @@ input[type="number"] {
 /* En 320 px no entra entera: se desliza con el mes quieto a la izquierda,
    como pide CU-15 para la rejilla. */
 .tabla-evolucion tr > :first-child { position: sticky; left: 0; background: var(--superficie); }
+
+/* ── Por día de la semana (CU-07) ─────────────────────────────────────────── */
+
+/* Tres columnas: el nombre, la barra y el número. La del medio se achica con
+   la pantalla (`minmax(0, 1fr)`, L-007); las otras miden lo que su texto. */
+.barras-semana { list-style: none; padding: 0; margin: 0.75rem 0 0; }
+.barras-semana li {
+  display: grid;
+  grid-template-columns: 5.25rem minmax(0, 1fr) 3.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+}
+.barras-semana .pista { height: 1rem; border-left: 1px solid var(--texto-suave); }
+.barras-semana .barra { display: block; height: 100%; background: var(--acento); border-radius: 0 3px 3px 0; }
+/* El número arriba y sobre cuántos días abajo: le deja el ancho a la barra. */
+.barras-semana .valor { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.barras-semana .valor .suave { font-size: 0.8125rem; }
+.barras-semana .sin-dias .valor { white-space: normal; text-align: right; font-size: 0.8125rem; }
+.barras-semana .eje { min-height: 0; }
+.barras-semana .eje .pista {
+  display: flex;
+  justify-content: space-between;
+  height: auto;
+  border-left: 0;
+  border-top: 1px solid var(--texto-suave);
+  font-size: 0.75rem;
+  color: var(--texto-suave);
+  padding-top: 0.125rem;
+}

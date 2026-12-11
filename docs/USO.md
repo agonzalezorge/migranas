@@ -88,6 +88,10 @@ los de los días anotados, y la línea que llega a él va punteada. Un mes sin
 nada anotado no tiene punto. **Ver los números en una tabla** muestra todo
 junto, para llevar a la consulta.
 
+Más abajo, **Por día de la semana**: el promedio de todos los lunes, todos los
+martes, etcétera, con todo lo anotado. Al lado de cada barra dice sobre
+cuántos días se calculó: con pocos días, una barra larga puede ser casualidad.
+
 ## Importar el Excel viejo (una vez)
 
 Debajo del respaldo, en **Importar el Excel**:

@@ -22,6 +22,7 @@ import { dibujarImportacion } from './importar.js';
 import { dibujarMes } from './mes.js';
 import { dibujarTratamientos } from './tratamientos.js';
 import { dibujarEvolucion } from './evolucion.js';
+import { dibujarSemana } from './semana.js';
 import { mesDe } from '../../core/mes.js';
 
 /**
@@ -57,7 +58,7 @@ export function dibujarInicio({
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
     ${navegacion(pantalla)}
     ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado, editable, mensaje, formulario }) : ''}
-    ${pantalla === 'evolucion' ? dibujarEvolucion({ hoy, estado, mesEvolucion }) : ''}
+    ${pantalla === 'evolucion' ? dibujarEvolucion({ hoy, estado, mesEvolucion }) + dibujarSemana({ hoy, estado }) : ''}
     ${pantalla === 'tratamientos' ? dibujarTratamientos({ hoy, estado, editable, mensaje, formulario }) : ''}
     ${pantalla !== 'dia' ? '' : `
     ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}

@@ -94,6 +94,12 @@ curso va hueco y con el tramo punteado (L-025). Las pestañas pasaron a "Día",
 mutaciones limpia, recorrido a 390 y 320 px. **Lo próximo es T-013** (el
 promedio por día de la semana).
 
+**2026-12-11 · v0.15.0** — T-013 hecha: siete barras con el promedio de cada
+día de la semana, sobre todo el registro, cada una con sobre cuántos días se
+calculó (D-027). Va en "Evolución", debajo de los gráficos. 482 tests, ronda
+de mutaciones limpia, recorrido a 390 y 320 px (L-026). **Lo próximo es
+T-014** (comentarios y etiquetas del día).
+
 ## El orden, y su motivo
 
 Primero lo que hace que los datos existan y no se pierdan (T-001 a T-005).
@@ -116,7 +122,7 @@ se pierden al recargar no sirve de nada.
 | T-010 | **CU-03**: tratamientos crónicos por período | **Hecha** (v0.12.0) | T-006 |
 | T-011 | **CU-08**: la medicación del mes, por medicamento | **Hecha** (v0.13.0) | T-006, T-010 |
 | T-012 | **CU-06**: evolución mes a mes | **Hecha** (v0.14.0) | T-008 |
-| T-013 | **CU-07**: promedio por día de la semana | Pendiente | T-008 |
+| T-013 | **CU-07**: promedio por día de la semana | **Hecha** (v0.15.0) | T-008 |
 | T-014 | **CU-04** y **CU-10**: comentarios y etiquetas | Pendiente | T-004 |
 | T-015 | **CU-09**: ¿este tratamiento cambió algo? | Pendiente | T-010, T-012 |
 | T-016 | **CU-15**: la rejilla por día de la semana | Pendiente | T-012, T-013 |

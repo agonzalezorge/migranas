@@ -56,6 +56,9 @@ export function diaDeLaSemana(iso) {
   return (new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay() + 6) % 7;
 }
 
+/** El nombre del día `n`, con el lunes como 0: `nombreDelDia(0)` → `lunes`. */
+export const nombreDelDia = (n) => DIAS[n];
+
 /** `2026-12-11` → `viernes 11 de diciembre de 2026`. */
 export function formatearFechaLarga(iso) {
   const { anio, mes, dia } = partesDeFecha(iso);

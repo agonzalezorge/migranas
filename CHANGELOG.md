@@ -4,6 +4,12 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.15.0 — 2026-12-11
+
+### Nuevo
+- **Por día de la semana**, en la pestaña Evolución: el promedio de dolor de
+  cada día, de lunes a domingo, con sobre cuántos días se calculó.
+
 ## 0.14.0 — 2026-12-11
 
 ### Nuevo

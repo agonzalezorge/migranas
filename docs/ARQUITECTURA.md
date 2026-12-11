@@ -24,6 +24,7 @@ src/
     tratamientos.js  qué cambia con cada toque de la pantalla de tratamientos, y cómo se listan (D-024)
     medicacion.js  la medicación de un mes: días y consumos por medicamento, crónicos activos, el máximo (D-025)
     evolucion.js   un punto por mes, del primero anotado al de hoy, con las cuentas del mes (D-026)
+    semana.js      el promedio de cada día de la semana, con sobre cuántos días (D-027)
   datos/           lo que toca el navegador sin dibujar
     instalacion.js trabajador de servicio, manifiesto, almacenamiento permanente
     almacenamiento.js  la única puerta a localStorage: leer, guardar, apartar
@@ -41,6 +42,7 @@ src/
       tratamientos.js  los períodos de cada medicamento crónico, y cargar uno
       mes.js       el calendario del mes, su resumen y su medicación
       evolucion.js los dos gráficos de la evolución, su lectura y la tabla (SVG como texto)
+      semana.js    las siete barras del promedio por día de la semana
 tools/
   build.mjs        concatena src/ en dist/migranas.html, con las guardias
   privacidad.mjs   guardia: cero red

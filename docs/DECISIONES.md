@@ -487,3 +487,28 @@ CU-06 dejó el qué; esto es el cómo, y se puede cambiar.
   390 px entra entera.
 - **Sin colores nuevos**: cada gráfico tiene su título, el color no distingue
   nada. La paleta de Viajecor sigue sin hacer falta.
+
+## D-027 · Cómo se muestra el promedio por día de la semana (agente, 2026-12-11)
+
+CU-07 dejó el qué; esto es el cómo, y se puede cambiar.
+
+- **Con todo el registro**, sin elegir período. La pregunta ("¿me duele más
+  los lunes?") es sobre una costumbre, y cortar el período deja menos días en
+  cada barra. La tarjeta dice de qué fecha a qué fecha. Si hace falta mirar un
+  período, se agrega después.
+- **Barras acostadas**: en un teléfono, siete barras paradas quedan angostas y
+  el nombre del día no entra abajo.
+- **El largo va de 0 a 5, siempre**, como el eje del promedio en la evolución
+  (D-026): si la barra más larga llenara el ancho, 2,6 contra 2,3 parecería
+  mucho.
+- **Al lado de cada barra, sobre cuántos días** (RN-02). Un día de la semana
+  sin nada anotado dice "sin días anotados": sin barra y sin 0,0, que sí
+  aparece cuando todos los días anotados fueron sin dolor.
+- **En la pestaña "Evolución", debajo de los gráficos**: es otra forma de
+  mirar lo mismo, y ahí va a ir también la rejilla (CU-15).
+- **Sin color por valor**: un solo tono, el acento. El largo y el número ya
+  dicen cuánto; la rampa del dolor queda para las celdas del calendario y la
+  rejilla.
+- **No muestra los días con dolor por día de la semana**: CU-07 pide el
+  promedio. El conteo se calcula (`conDolor`) para la rejilla, pero no se
+  muestra todavía.
