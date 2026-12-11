@@ -21,6 +21,7 @@ import { dibujarMensaje } from './mensaje.js';
 import { dibujarImportacion } from './importar.js';
 import { dibujarMes } from './mes.js';
 import { dibujarTratamientos } from './tratamientos.js';
+import { dibujarEvolucion } from './evolucion.js';
 import { mesDe } from '../../core/mes.js';
 
 /**
@@ -34,14 +35,15 @@ import { mesDe } from '../../core/mes.js';
  * @param {string} datos.ahora     la hora de ahora, HH:MM: la que trae una toma nueva de hoy
  * @param {object|null} datos.borrador  `{ hora, cantidad }` escritos y todavía sin anotar
  * @param {object} datos.respaldo  `{ ultimoRespaldo, persistencia, carga, copias }`, ver `datos.js`
- * @param {string} datos.pantalla  'dia' o 'mes'
+ * @param {string} datos.pantalla  'dia', 'mes', 'evolucion' o 'tratamientos'
+ * @param {string|null} datos.mesEvolucion  el mes elegido en el gráfico de la evolución
  * @param {string} datos.mes       el mes que se mira en la pantalla del mes, AAAA-MM
  * @param {object|null} datos.mensaje  `{ tipo: 'error' | 'aviso', texto, lugar: 'dia' | 'detalle' }`;
  *   va en la tarjeta donde se tocó, para que se lea donde se está mirando
  */
 export function dibujarInicio({
   version, hoy, ahora, fecha, estado, lectura, guarda, respaldo, borrador = null, mensaje = null,
-  pantalla = 'dia', mes = mesDe(fecha), importacion = null, formulario = null,
+  pantalla = 'dia', mes = mesDe(fecha), importacion = null, formulario = null, mesEvolucion = null,
 }) {
   // Si la lectura dijo que no se puede guardar sin pisar algo, no se deja
   // tocar nada: anotar algo que no se va a poder guardar es peor que no poder.
@@ -55,6 +57,7 @@ export function dibujarInicio({
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
     ${navegacion(pantalla)}
     ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado, editable, mensaje, formulario }) : ''}
+    ${pantalla === 'evolucion' ? dibujarEvolucion({ hoy, estado, mesEvolucion }) : ''}
     ${pantalla === 'tratamientos' ? dibujarTratamientos({ hoy, estado, editable, mensaje, formulario }) : ''}
     ${pantalla !== 'dia' ? '' : `
     ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}
@@ -70,7 +73,7 @@ export function dibujarInicio({
  * es una pantalla que nadie encuentra.
  */
 function navegacion(actual) {
-  const pestanias = [['dia', 'El día'], ['mes', 'El mes'], ['tratamientos', 'Tratamientos']];
+  const pestanias = [['dia', 'Día'], ['mes', 'Mes'], ['evolucion', 'Evolución'], ['tratamientos', 'Tratamientos']];
   return `
     <nav class="pestanias" aria-label="Pantallas">
       ${pestanias.map(([clave, nombre]) => `<button type="button" data-accion="ir-a-pantalla" data-pantalla="${clave}"

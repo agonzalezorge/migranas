@@ -71,12 +71,22 @@ se cuentan como tomas de rescate. Al pie están los comentarios que anotaste
 
 ## La medicación del mes
 
-En **El mes**, debajo del resumen, la tarjeta **Medicación** dice, por cada
+En **Mes**, debajo del resumen, la tarjeta **Medicación** dice, por cada
 medicamento de rescate, en cuántos días lo tomaste y cuántas unidades en total
 (dos pastillas juntas son dos). Si tu médico te dio un máximo de días por mes,
 tocá **Fijar un máximo** debajo del medicamento y escribilo: el número pasa a
 verse como `3/10`. Para sacarlo, dejá el campo vacío. Debajo están los
 tratamientos crónicos que tomaste ese mes.
+
+## La evolución
+
+En **Evolución** hay dos gráficos, uno arriba del otro: el promedio de dolor
+de cada mes y cuántos días te dolió. Tocá cerca de un mes, o usá las flechas,
+y abajo aparecen sus números, sobre cuántos días anotados y cuántos faltan. Un
+punto hueco es un mes incompleto (el actual, casi siempre): sus números son
+los de los días anotados, y la línea que llega a él va punteada. Un mes sin
+nada anotado no tiene punto. **Ver los números en una tabla** muestra todo
+junto, para llevar a la consulta.
 
 ## Importar el Excel viejo (una vez)
 

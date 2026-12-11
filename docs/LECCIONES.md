@@ -262,3 +262,18 @@ test iba última. El código estaba bien y el test pasaba por las razones
 equivocadas. Al armar los datos de un test que prueba un orden o una
 preferencia, elegirlos para que **la respuesta incorrecta dé otra cosa**:
 si dos criterios coinciden en el ejemplo, el ejemplo no distingue entre ellos.
+
+## L-025 · El mes en curso parece una mejora
+
+En el primer recorrido de T-012, la línea de días con dolor bajaba de 26 a 6
+en diciembre. Los números eran correctos: diciembre iba por el día 11. Pero
+una línea llena que baja se lee como "este mes estoy mejor", y el punto hueco
+solo no alcanzaba para frenar esa lectura. Por eso el tramo que llega a un mes
+incompleto va punteado. Ningún test lo iba a ver: el dato estaba bien, lo que
+mentía era el dibujo. **Todo gráfico se mira con el mes en curso adentro**,
+que es como lo va a abrir el usuario casi siempre.
+
+Y una de método: en el mismo recorrido, tocar el gráfico "no hacía nada". Era
+el script, que hacía clic por coordenadas en una parte de la página que no se
+veía. Antes de arreglar la app, confirmar que la prueba toca lo que cree que
+toca (acá, `elementFromPoint`).

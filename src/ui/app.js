@@ -41,7 +41,7 @@ function arrancar() {
   // volver a mostrarlo abierto y lleno en vez de vaciarlo (L-013).
   const vista = {
     estado: lectura.estado, fecha: hoy, mensaje: null, borrador: null, antes: null, pantalla: 'dia', mes: mesDe(hoy),
-    formulario: null,
+    formulario: null, mesEvolucion: null,
   };
   // Lo de la sección del respaldo. `carga` es un respaldo elegido y todavía
   // no confirmado: mientras tanto, nada cambió.
@@ -113,11 +113,21 @@ function arrancar() {
   }
 
   function irAPantalla(pantalla) {
-    if (!['dia', 'mes', 'tratamientos'].includes(pantalla)) return;
+    if (!['dia', 'mes', 'evolucion', 'tratamientos'].includes(pantalla)) return;
     vista.pantalla = pantalla;
     vista.formulario = null;
     // El mes que se abre es el del día que se estaba mirando.
     if (pantalla === 'mes') vista.mes = mesDe(vista.fecha);
+    vista.mensaje = null;
+    dibujar();
+    window.scrollTo(0, 0);
+  }
+
+  /** Del gráfico de la evolución al calendario de ese mes. */
+  function verMes(mes) {
+    if (!esMes(mes) || mes > mesDe(hoy)) return;
+    vista.pantalla = 'mes';
+    vista.mes = mes;
     vista.mensaje = null;
     dibujar();
     window.scrollTo(0, 0);
@@ -156,6 +166,8 @@ function arrancar() {
     if (accion === 'ir-a-fecha') irA(boton.dataset.fecha);
     if (accion === 'ir-a-pantalla') irAPantalla(boton.dataset.pantalla);
     if (accion === 'ir-a-mes') irAMes(boton.dataset.mes);
+    if (accion === 'elegir-mes-evolucion') { vista.mesEvolucion = boton.dataset.mes; dibujar(); }
+    if (accion === 'ver-mes') verMes(boton.dataset.mes);
     if (accion === 'borrar-dia') aplicar(borrarLoAnotado(vista.estado, vista.fecha), 'dia');
     if (accion === 'deshacer') deshacer();
     if (accion === 'quitar-toma') aplicar(quitarToma(vista.estado, Number(boton.dataset.id)), 'tomas');

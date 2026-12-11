@@ -455,3 +455,35 @@ CU-08 y RN-07 dejaron el qué; esto es el cómo, y se puede cambiar.
   pedazo de torta que no tiene texto; acá cada número va con su nombre escrito
   al lado, y un color por medicamento no agrega información. Se trae cuando un
   gráfico lo necesite (T-012), no antes.
+
+## D-026 · Cómo se dibuja la evolución (agente, 2026-12-11)
+
+CU-06 dejó el qué; esto es el cómo, y se puede cambiar.
+
+- **Dos gráficos chicos, uno arriba del otro, no dos líneas en uno.** El
+  promedio va de 0 a 5 y los días con dolor de 0 a 31: juntos hacen falta dos
+  escalas, y dónde se cruzan las líneas pasa a depender de las escalas, no de
+  los datos. Con los meses alineados se ve igual si suben juntas.
+- **Ejes desde 0**, el del promedio fijo de 0 a 5. Un eje que se ajusta a los
+  datos hace que pasar de 2,3 a 2,6 parezca un salto.
+- **Tramos rectos, no la curva de Viajecor**: un promedio mensual es un número
+  por mes; una curva dibuja valores entre meses que no existen.
+- **Mes incompleto: punto hueco y tramo punteado. Mes sin anotar: sin punto y
+  la línea cortada** (RN-02, regla 3). Nunca baja a 0.
+- **Sin zoom.** El gráfico recorrible de Viajecor (≈600 líneas) se pensó para
+  cientos de días; acá hay un punto por mes. Las etiquetas del eje se ralean
+  solas, así que no hay tope de meses (regla 4). Si algún día hay tantos años
+  que no se leen, se agrega.
+- **Se toca cerca de un mes, no sobre el punto**: cada mes tiene una franja
+  invisible de mitad a mitad. Y hay flechas, que también sirven con teclado.
+- **El dibujo va oculto para un lector de pantalla**: lo mismo está en
+  palabras en la lectura y en la tabla.
+- **Se abre mostrando el último mes con algo anotado**, no en blanco.
+- **Una pestaña propia, "Evolución"**, donde van a ir también el día de la
+  semana y la rejilla. Para que cuatro entren en 320 px, "El día" y "El mes"
+  pasaron a "Día" y "Mes"; si algún día no entran, bajan a una segunda fila en
+  vez de ensanchar la página.
+- **La tabla se desliza en 320 px con el mes quieto**, como prevé CU-15. A
+  390 px entra entera.
+- **Sin colores nuevos**: cada gráfico tiene su título, el color no distingue
+  nada. La paleta de Viajecor sigue sin hacer falta.

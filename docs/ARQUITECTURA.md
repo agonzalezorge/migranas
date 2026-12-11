@@ -23,6 +23,7 @@ src/
     importar.js    del Excel viejo a días y tomas: filas, contraste, plan y escritura (D-023)
     tratamientos.js  qué cambia con cada toque de la pantalla de tratamientos, y cómo se listan (D-024)
     medicacion.js  la medicación de un mes: días y consumos por medicamento, crónicos activos, el máximo (D-025)
+    evolucion.js   un punto por mes, del primero anotado al de hoy, con las cuentas del mes (D-026)
   datos/           lo que toca el navegador sin dibujar
     instalacion.js trabajador de servicio, manifiesto, almacenamiento permanente
     almacenamiento.js  la única puerta a localStorage: leer, guardar, apartar
@@ -39,6 +40,7 @@ src/
       importar.js  la sección para importar el Excel, con su previa
       tratamientos.js  los períodos de cada medicamento crónico, y cargar uno
       mes.js       el calendario del mes, su resumen y su medicación
+      evolucion.js los dos gráficos de la evolución, su lectura y la tabla (SVG como texto)
 tools/
   build.mjs        concatena src/ en dist/migranas.html, con las guardias
   privacidad.mjs   guardia: cero red

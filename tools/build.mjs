@@ -41,6 +41,7 @@ export const MODULOS = [
   'src/core/importar.js',
   'src/core/tratamientos.js',
   'src/core/medicacion.js',
+  'src/core/evolucion.js',
   'src/datos/instalacion.js',
   'src/datos/almacenamiento.js',
   'src/datos/xml.js',
@@ -51,6 +52,7 @@ export const MODULOS = [
   'src/ui/pantallas/mes.js',
   'src/ui/pantallas/importar.js',
   'src/ui/pantallas/tratamientos.js',
+  'src/ui/pantallas/evolucion.js',
   'src/ui/pantallas/inicio.js',
   'src/ui/app.js',
 ];

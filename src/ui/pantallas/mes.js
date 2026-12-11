@@ -169,4 +169,4 @@ function medicamentoDelMes(m, { formulario, apagado }) {
         </li>`;
 }
 
-const capitalizar = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
+export const capitalizar = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);

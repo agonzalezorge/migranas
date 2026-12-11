@@ -142,7 +142,7 @@ importación no pueda conocer.
 | CU-03 | Marcar un tratamiento crónico por período | **Hecho** (v0.12.0) |
 | CU-04 | Escribir el comentario del día | Pendiente |
 | CU-05 | Ver el mes: calendario y resumen | **Hecho** (v0.10.0; el bloque de medicación, v0.13.0) |
-| CU-06 | Ver la evolución mes a mes | Pendiente |
+| CU-06 | Ver la evolución mes a mes | **Hecho** (v0.14.0) |
 | CU-07 | Ver el promedio por día de la semana | Pendiente |
 | CU-08 | Ver la medicación del mes, por medicamento | **Hecho** (v0.13.0) |
 | CU-09 | Ver si un tratamiento cambió algo | Pendiente |
@@ -229,6 +229,15 @@ Una línea con el promedio de cada mes, y otra con los días con dolor. Se toca 
 punto y abajo dice de qué mes es y cuánto valía cada línea ahí.
 
 **Un mes incompleto se marca como incompleto**, siempre (RN-02).
+
+**Cómo quedó** (v0.14.0, D-026): una pestaña "Evolución" con dos gráficos
+chicos, uno arriba del otro y con los mismos meses: el promedio (eje fijo de 0
+a 5) y los días con dolor (desde 0). Desde el primer mes con algo anotado hasta
+el de hoy. Un mes incompleto lleva el punto hueco y el tramo que llega a él
+punteado; un mes sin ningún día anotado no tiene punto y corta la línea. Se toca
+cerca de un mes, o se usan las flechas, y abajo dice su promedio, días con
+dolor, sobre cuántos días anotados, cuántos faltan y si vino de la escala vieja,
+con un botón al calendario de ese mes. Plegada, la tabla con todos los números.
 
 ### CU-07 — Promedio por día de la semana
 

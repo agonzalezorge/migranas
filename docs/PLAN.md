@@ -86,6 +86,14 @@ usuario (`2/10`, sin color ni aviso al llegar) y los crónicos activos ese mes
 escrito, y el color no agrega nada. 447 tests, ronda de mutaciones limpia,
 recorrido a 390 y 320 px. **Lo próximo es T-012** (la evolución mes a mes).
 
+**2026-12-11 · v0.14.0** — T-012 hecha: pestaña "Evolución" con el promedio y
+los días con dolor de cada mes, en dos gráficos alineados; tocar un mes dice
+sus números y lleva a su calendario; tabla plegada con todo (D-026). El mes en
+curso va hueco y con el tramo punteado (L-025). Las pestañas pasaron a "Día",
+"Mes", "Evolución" y "Tratamientos" para entrar en 320 px. 469 tests, ronda de
+mutaciones limpia, recorrido a 390 y 320 px. **Lo próximo es T-013** (el
+promedio por día de la semana).
+
 ## El orden, y su motivo
 
 Primero lo que hace que los datos existan y no se pierdan (T-001 a T-005).
@@ -107,7 +115,7 @@ se pierden al recargar no sirve de nada.
 | T-009 | **CU-12**: importar el Excel, con previa y recodificación | **Hecha** (v0.11.0) | T-005 |
 | T-010 | **CU-03**: tratamientos crónicos por período | **Hecha** (v0.12.0) | T-006 |
 | T-011 | **CU-08**: la medicación del mes, por medicamento | **Hecha** (v0.13.0) | T-006, T-010 |
-| T-012 | **CU-06**: evolución mes a mes | Pendiente | T-008 |
+| T-012 | **CU-06**: evolución mes a mes | **Hecha** (v0.14.0) | T-008 |
 | T-013 | **CU-07**: promedio por día de la semana | Pendiente | T-008 |
 | T-014 | **CU-04** y **CU-10**: comentarios y etiquetas | Pendiente | T-004 |
 | T-015 | **CU-09**: ¿este tratamiento cambió algo? | Pendiente | T-010, T-012 |
@@ -144,8 +152,8 @@ repositorio a la sesión; hoy solo ve `migranas`.
 | `src/datos/exportar.js` / `importar.js` | Respaldo JSON con previa | T-005 |
 | `src/estilos.css` | Base móvil con modo oscuro | T-004 |
 | `src/datos/zip.js` + `xml.js` + `xlsx.js` | Lector de Excel propio (≈1.000 líneas) | T-009 |
-| `src/core/paleta.js` | Colores categóricos — para medicamentos, **no** para el dolor | T-012, si un gráfico la necesita (D-025) |
-| `src/ui/pantallas/series.js` + `src/ui/series-interaccion.js` | Gráfico de líneas recorrible | T-012 |
+| `src/core/paleta.js` | Colores categóricos — para medicamentos, **no** para el dolor | No hizo falta todavía (D-025, D-026) |
+| `src/ui/pantallas/series.js` + `src/ui/series-interaccion.js` | Gráfico de líneas recorrible | No se trajo: se escribió uno más chico, sin zoom (D-026) |
 
 **No traer** nada de dinero: `dinero.js`, `cambio.js`, `monedas.js`,
 `rubros.js`, `viajes.js`, `base.js`. Arrastrarlos es arrastrar conceptos que acá

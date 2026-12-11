@@ -193,8 +193,8 @@ test('las pestañas cambian de pantalla y marcan la actual', () => {
     respaldo: { ultimoRespaldo: null, persistencia: null, carga: null, copias: [] },
   };
   const dia = dibujarInicio(base);
-  assert.match(dia, /data-pantalla="dia"\s+aria-current="page">El día/);
-  assert.match(dia, /data-pantalla="mes"\s+aria-current="false">El mes/);
+  assert.match(dia, /data-pantalla="dia"\s+aria-current="page">Día/);
+  assert.match(dia, /data-pantalla="mes"\s+aria-current="false">Mes/);
   assert.match(dia, /Nivel de dolor/);
   assert.doesNotMatch(dia, /class="calendario"/);
   const mes = dibujarInicio({ ...base, pantalla: 'mes', mes: '2026-11' });

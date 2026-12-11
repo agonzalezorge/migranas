@@ -4,6 +4,19 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.14.0 — 2026-12-11
+
+### Nuevo
+- **Evolución**: una pestaña con el promedio de dolor y los días con dolor de
+  cada mes, en dos gráficos alineados. Tocá un mes para ver sus números, sobre
+  cuántos días anotados y cuántos faltan, y para ir a su calendario.
+- Los meses incompletos van con el punto hueco y la línea punteada; un mes sin
+  nada anotado no tiene punto (no es un mes sin dolor).
+- Una tabla plegada con todos los números, mes por mes.
+
+### Cambios
+- Las pestañas ahora dicen **Día**, **Mes**, **Evolución** y **Tratamientos**.
+
 ## 0.13.0 — 2026-12-11
 
 ### Nuevo

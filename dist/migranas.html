@@ -477,8 +477,15 @@ input[type="number"] {
   background: var(--superficie);
 }
 
+/* Cuatro pestañas en 320 px: cada una ocupa lo que su nombre más un reparto
+   del sobrante, y nunca menos de 44 px de ancho. Si algún día no entran, bajan
+   a otra fila en vez de ensanchar la página (L-007). */
+.pestanias { flex-wrap: wrap; }
 .pestanias button {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 2.75rem;
+  padding: 0 0.25rem;
+  font-size: 0.875rem;
   min-height: 2.75rem;
   border: 0;
   border-radius: 8px;
@@ -681,6 +688,55 @@ input[type="number"] {
 .medicacion > h3 { margin: 1.25rem 0 0.25rem; font-size: 1rem; }
 .cronicos-mes { padding-left: 1.25rem; margin: 0.25rem 0 0; }
 .cronicos-mes li { padding: 0.25rem 0; overflow-wrap: anywhere; }
+
+/* ── La evolución (CU-06) ─────────────────────────────────────────────────── */
+
+/* Un solo color para las dos líneas: cada gráfico tiene su título, y el color
+   no tiene que distinguir nada. El acento, no un rojo: subir no es una alarma
+   (RN-05). */
+.evolucion h3 { margin: 1rem 0 0.25rem; font-size: 1rem; }
+.grafico { display: block; width: 100%; height: auto; overflow: visible; }
+.grafico .eje { stroke: var(--texto-suave); stroke-width: 1; }
+.grafico .guia-eje { stroke: var(--borde); stroke-width: 1; }
+.grafico .guia-elegido { stroke: var(--texto-suave); stroke-width: 1; stroke-dasharray: 3 3; }
+.grafico .traza { fill: none; stroke: var(--acento); stroke-width: 2; stroke-linejoin: round; }
+.grafico .traza.incompleta { stroke-dasharray: 4 4; }
+.grafico .punto { fill: var(--acento); stroke: var(--acento); stroke-width: 2; }
+/* Hueco: el mes está incompleto, sus números son los de los días anotados. */
+.grafico .punto.incompleto { fill: var(--superficie); }
+.grafico .marca-eje { fill: var(--texto-suave); font-size: 11px; font-variant-numeric: tabular-nums; }
+.grafico .marca-eje.valor { text-anchor: end; }
+.grafico .marca-eje.mes { text-anchor: middle; }
+.grafico .marca-eje.mes.inicio { text-anchor: start; }
+.grafico .marca-eje.mes.fin { text-anchor: end; }
+/* La franja que se toca: invisible, pero recibe el toque. */
+.grafico .zona { fill: transparent; cursor: pointer; }
+
+.punto-leyenda {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  border: 2px solid var(--acento);
+  background: var(--acento);
+}
+.punto-leyenda.incompleto { background: var(--superficie); }
+
+.evolucion .lectura { margin-top: 1rem; padding-top: 0.5rem; border-top: 1px solid var(--borde); }
+.evolucion .lectura h3 { margin: 0; }
+
+/* La tabla se desliza ella sola si no entra: la página no se ensancha (L-007). */
+.desliza { overflow-x: auto; }
+.tabla-evolucion summary { cursor: pointer; color: var(--acento); padding: 0.625rem 0; }
+.tabla-evolucion table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.9375rem; }
+.tabla-evolucion th,
+.tabla-evolucion td { padding: 0.375rem 0.375rem 0.375rem 0; border-bottom: 1px solid var(--borde); text-align: right; white-space: nowrap; }
+.tabla-evolucion th:first-child { text-align: left; }
+.tabla-evolucion thead th { font-size: 0.8125rem; color: var(--texto-suave); font-weight: 600; white-space: normal; vertical-align: bottom; }
+.tabla-evolucion td:last-child, .tabla-evolucion th:last-child { padding-right: 0; }
+/* En 320 px no entra entera: se desliza con el mes quieto a la izquierda,
+   como pide CU-15 para la rejilla. */
+.tabla-evolucion tr > :first-child { position: sticky; left: 0; background: var(--superficie); }
 </style>
 </head>
 <body>
@@ -694,7 +750,7 @@ input[type="number"] {
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.13.0";
+globalThis.__MIGRANAS_VERSION__ = "0.14.0";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.
@@ -2668,6 +2724,56 @@ function fijarElMaximo(estado, nombre, texto) {
   return { ok: true, estado: resultado.estado, aviso: `Máximo de ${nombre}: ${maximo} ${maximo === 1 ? 'día' : 'días'} por mes.` };
 }
 
+// ── src/core/evolucion.js ───────────────────────────────────────
+// La evolución mes a mes (CU-06): el promedio y los días con dolor de cada mes,
+// desde el primero que tiene algo anotado hasta el de hoy.
+//
+// Cada mes sale de `resumenDelMes`, el mismo cálculo que la pantalla del mes:
+// si el gráfico calculara el promedio por su cuenta, serían dos reglas para lo
+// mismo, y la primera que se separe hace que el mes diga una cosa y el gráfico
+// otra.
+//
+// **Un mes sin ningún día anotado no tiene valores, no tiene ceros** (RN-02):
+// en el gráfico es un hueco en la línea, no una caída a 0.
+//
+// No toca el navegador (regla 2).
+
+/** Los meses, en orden, del primero con un día anotado hasta el de `hoy`. */
+function mesesConRegistro(estado, hoy) {
+  const fechas = Object.keys(estado.dias).sort();
+  const ultimo = mesDe(hoy);
+  if (fechas.length === 0) return [];
+  const primero = mesDe(fechas[0]) < ultimo ? mesDe(fechas[0]) : ultimo;
+  const meses = [];
+  for (let mes = primero; mes <= ultimo; mes = moverMes(mes, 1)) meses.push(mes);
+  return meses;
+}
+
+/**
+ * Un punto por mes: `{ mes, promedio, conDolor, anotados, sinAnotar, completo,
+ * enCurso, convertidos }`. `promedio` y `conDolor` son `null` en un mes sin
+ * días anotados.
+ *
+ * Los días con dolor de un mes incompleto **son los que se anotaron**: pueden
+ * ser más. Por eso cada punto lleva `completo`, y la pantalla lo marca.
+ */
+function evolucion(estado, hoy) {
+  return mesesConRegistro(estado, hoy).map((mes) => {
+    const r = resumenDelMes(estado, mes, hoy);
+    const vacio = r.anotados === 0;
+    return {
+      mes,
+      promedio: r.promedio,
+      conDolor: vacio ? null : r.conDolor,
+      anotados: r.anotados,
+      sinAnotar: r.sinAnotar,
+      completo: r.completo,
+      enCurso: r.enCurso,
+      convertidos: r.convertidos,
+    };
+  });
+}
+
 // ── src/datos/instalacion.js ────────────────────────────────────
 // Lo que la app le pide al navegador para portarse como una app. Traído de
 // Viajecor.
@@ -4153,6 +4259,287 @@ function tarjetaDeComentarios(comentarios) {
     </section>`;
 }
 
+// ── src/ui/pantallas/evolucion.js ───────────────────────────────
+// La evolución mes a mes (CU-06): dos gráficos chicos, uno arriba del otro,
+// con los mismos meses abajo — el promedio de dolor y los días con dolor.
+//
+// ── Por qué dos gráficos y no dos líneas en uno ─────────────────────────────
+//
+// El promedio va de 0 a 5 y los días con dolor de 0 a 31. En un mismo dibujo
+// hacen falta dos escalas, y entonces dónde se cruzan las líneas depende de
+// cómo se eligió cada escala, no de los datos: el ojo compara alturas que no
+// se pueden comparar. Uno arriba del otro, cada uno con su escala, y con los
+// meses alineados, se lee cada línea sola y se ve si suben juntas (D-026).
+//
+// ── Tramos rectos, no curvas ────────────────────────────────────────────────
+//
+// Un promedio mensual es un número por mes. Una curva suave dibuja valores
+// entre un mes y otro que no existen; un tramo recto solo une dos puntos.
+//
+// ── Los tres casos de un mes ────────────────────────────────────────────────
+//
+//   · completo: punto lleno.
+//   · incompleto (o en curso): punto hueco. Sus números son los de los días
+//     anotados, y la lectura dice cuántos faltan (RN-02).
+//   · sin ningún día anotado: **sin punto y con la línea cortada**. Bajar a 0
+//     diría "no dolió", que es justo lo que no se sabe (regla 3).
+//
+// El dibujo es texto: no toca el navegador, se prueba con `node --test`.
+
+
+
+
+
+/** El tamaño del dibujo, en unidades del `viewBox`; en pantalla se estira al ancho. */
+const ANCHO = 280;
+const ALTO_GRAFICO = 110;
+const ARRIBA = 8;
+const IZQUIERDA = 28;
+const DERECHA = 8;
+const MARGEN = 10;
+const ABAJO = ARRIBA + ALTO_GRAFICO;
+const ALTO_TOTAL = ABAJO + 22;
+
+/** Lo que ocupa una etiqueta como "nov 26" sin pisar a la de al lado. */
+const SEPARACION_ETIQUETAS = 44;
+
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
+
+/** `nov 26`: lo que entra debajo de un punto. */
+const mesCorto = (mes) => `${MESES_CORTOS[Number(mes.slice(5)) - 1]} ${mes.slice(2, 4)}`;
+
+const aCentesimos = (n) => Math.round(n * 100) / 100;
+
+/** La posición horizontal del mes `i` de `n`. Con uno solo, al medio. */
+function posicionX(i, n) {
+  const desde = IZQUIERDA + MARGEN;
+  const hasta = ANCHO - DERECHA - MARGEN;
+  return aCentesimos(n === 1 ? (desde + hasta) / 2 : desde + (i * (hasta - desde)) / (n - 1));
+}
+
+/**
+ * Qué meses llevan su nombre escrito abajo: **siempre el primero y el
+ * último**, y en el medio, cada tantos como para que no se pisen. Sin tope de
+ * meses (regla 4): con muchos, las etiquetas se ralean; los puntos siguen
+ * estando todos.
+ */
+function indicesConEtiqueta(n) {
+  if (n === 0) return [];
+  // Con un mes, la cuenta de abajo dividiría por cero. Saldría bien igual (da
+  // infinito), pero de casualidad: mejor decirlo.
+  if (n === 1) return [0];
+  const cada = Math.ceil(SEPARACION_ETIQUETAS / (posicionX(1, n) - posicionX(0, n)));
+  const indices = [];
+  for (let i = 0; i < n; i += cada) indices.push(i);
+  // La última etiqueta del bucle queda a menos de `cada` meses del final: se
+  // corre al último mes, que así queda siempre con nombre y lejos de la de al
+  // lado. La primera nunca es la que se corre: el dibujo tiene lugar para
+  // cinco etiquetas, así que el bucle siempre deja al menos dos.
+  indices[indices.length - 1] = n - 1;
+  return indices;
+}
+
+/**
+ * Hasta dónde llega el eje de los días con dolor, y cada cuánto una marca.
+ * **Siempre desde 0**: un eje que empieza en 8 hace que pasar de 9 a 12 días
+ * parezca el triple.
+ */
+function escalaDeDias(maximo) {
+  const paso = maximo <= 20 ? 5 : 10;
+  const techo = Math.max(5, Math.ceil(maximo / paso) * paso);
+  const marcas = [];
+  for (let v = 0; v <= techo; v += paso) marcas.push(v);
+  return { techo, marcas };
+}
+
+/** Los tramos de la línea: pedazos de meses seguidos con valor. Un mes sin valor corta. */
+function tramos(valores) {
+  const resultado = [];
+  let actual = [];
+  valores.forEach((v, i) => {
+    if (v === null) {
+      if (actual.length > 0) resultado.push(actual);
+      actual = [];
+    } else {
+      actual.push(i);
+    }
+  });
+  if (actual.length > 0) resultado.push(actual);
+  return resultado;
+}
+
+/**
+ * Un gráfico. `valores` tiene un número o `null` por mes; `techo` es el valor
+ * de arriba del eje, y `marcas`, los que llevan una línea guía.
+ */
+function dibujarGrafico({ clave, puntos, valores, techo, marcas, elegido }) {
+  const n = puntos.length;
+  const x = (i) => posicionX(i, n);
+  const y = (v) => aCentesimos(ABAJO - (v / techo) * ALTO_GRAFICO);
+
+  const guias = marcas.map((v) => `
+        <line class="guia-eje" x1="${IZQUIERDA}" y1="${y(v)}" x2="${ANCHO - DERECHA}" y2="${y(v)}" />
+        <text class="marca-eje valor" x="${IZQUIERDA - 6}" y="${aCentesimos(y(v) + 4)}">${v}</text>`).join('');
+
+  // Un tramo por par de meses vecinos. **Punteado si llega a un mes
+  // incompleto**: el mes en curso casi siempre tiene menos días con dolor que
+  // el anterior, porque todavía no terminó, y una línea llena que baja se lee
+  // como una mejora.
+  const lineas = tramos(valores).flatMap((t) => t.slice(1).map((i) => {
+    const incompleto = !puntos[i - 1].completo || !puntos[i].completo;
+    return `
+        <line class="traza${incompleto ? ' incompleta' : ''}" x1="${x(i - 1)}" y1="${y(valores[i - 1])}" x2="${x(i)}" y2="${y(valores[i])}" />`;
+  })).join('');
+
+  const circulos = valores.map((v, i) => (v === null ? '' : `
+        <circle class="punto${puntos[i].completo ? '' : ' incompleto'}${i === elegido ? ' elegido' : ''}"
+          cx="${x(i)}" cy="${y(v)}" r="${i === elegido ? 5 : 3.5}" />`)).join('');
+
+  const guia = elegido === null ? '' : `
+        <line class="guia-elegido" x1="${x(elegido)}" y1="${ARRIBA}" x2="${x(elegido)}" y2="${ABAJO}" />`;
+
+  const etiquetas = indicesConEtiqueta(n).map((i) => {
+    let donde = 'medio';
+    if (n > 1 && i === 0) donde = 'inicio';
+    if (n > 1 && i === n - 1) donde = 'fin';
+    return `
+        <text class="marca-eje mes ${donde}" x="${x(i)}" y="${ABAJO + 16}">${mesCorto(puntos[i].mes)}</text>`;
+  }).join('');
+
+  // Una franja por mes, de mitad a mitad entre vecinos: tocar cerca de un mes
+  // lo elige, sin tener que acertarle al punto con el dedo.
+  const mitad = n === 1 ? (ANCHO - IZQUIERDA - DERECHA) / 2 : (posicionX(1, n) - posicionX(0, n)) / 2;
+  const zonas = puntos.map((p, i) => `
+        <rect class="zona" data-accion="elegir-mes-evolucion" data-mes="${p.mes}"
+          x="${aCentesimos(Math.max(IZQUIERDA, x(i) - mitad))}" y="0"
+          width="${aCentesimos(Math.min(ANCHO - DERECHA, x(i) + mitad) - Math.max(IZQUIERDA, x(i) - mitad))}" height="${ABAJO}" />`).join('');
+
+  // El dibujo va oculto para un lector de pantalla: lo mismo está, en palabras,
+  // en la lectura de abajo y en la tabla.
+  return `
+      <svg class="grafico ${clave}" viewBox="0 0 ${ANCHO} ${ALTO_TOTAL}" aria-hidden="true">
+        ${guias}
+        <line class="eje" x1="${IZQUIERDA}" y1="${ABAJO}" x2="${ANCHO - DERECHA}" y2="${ABAJO}" />
+        ${guia}${lineas}${circulos}${etiquetas}${zonas}
+      </svg>`;
+}
+
+/**
+ * El mes que se mira: el elegido, si existe; si no, **el último con algo
+ * anotado**, para que la lectura diga algo desde que se abre la pantalla.
+ */
+function mesElegido(puntos, elegido) {
+  const i = puntos.findIndex((p) => p.mes === elegido);
+  if (i >= 0) return i;
+  for (let j = puntos.length - 1; j >= 0; j -= 1) if (puntos[j].anotados > 0) return j;
+  return puntos.length - 1;
+}
+
+const dias = (n) => (n === 1 ? '1 día' : `${n} días`);
+
+/** Lo que dice el mes elegido, en palabras. Es lo que pide CU-06 al tocar un punto. */
+function lectura(puntos, i) {
+  const p = puntos[i];
+  const anterior = puntos[i - 1]?.mes ?? null;
+  const siguiente = puntos[i + 1]?.mes ?? null;
+  const flecha = (mes, cual, texto, simbolo) => `<button type="button" class="flecha" data-accion="elegir-mes-evolucion"
+          data-flecha="${cual}" data-mes="${mes ?? ''}" aria-label="${texto}"${mes === null ? ' disabled' : ''}>${simbolo}</button>`;
+
+  let numeros;
+  if (p.anotados === 0) {
+    numeros = '<p>Sin días anotados: no hay promedio ni días con dolor. No es un mes sin dolor.</p>';
+  } else {
+    numeros = `
+        <ul class="cuentas">
+          <li><span>Promedio</span><strong>${formatearDecimal(p.promedio)}</strong></li>
+          <li><span>Días con dolor</span><strong>${p.conDolor}</strong></li>
+          <li><span>Días anotados</span><strong>${p.anotados}</strong></li>
+        </ul>`;
+  }
+  let estadoDelMes = 'Mes completo: todos los días anotados.';
+  if (p.enCurso) estadoDelMes = 'Mes en curso: incompleto.';
+  else if (!p.completo) estadoDelMes = 'Mes incompleto.';
+  const faltan = p.sinAnotar === 0 ? '' : ` ${p.sinAnotar === 1 ? 'Falta 1 día' : `Faltan ${p.sinAnotar} días`}, que no entran
+        en las cuentas, ni como cero ni como nada.`;
+  const convertidos = p.convertidos === 0 ? '' : `<p class="suave">${p.convertidos === p.anotados ? 'Este mes se anotó'
+    : `${dias(p.convertidos)} de este mes se ${p.convertidos === 1 ? 'anotó' : 'anotaron'}`} en la escala de 1 a 10 y se convirtió a la de 1 a 5.</p>`;
+
+  return `
+      <div class="lectura" aria-live="polite">
+        <nav class="fechas" aria-label="Elegir el mes del gráfico">
+          ${flecha(anterior, 'evolucion-anterior', 'Mes anterior', '‹')}
+          <div class="fecha-actual"><h3>${escapar(capitalizar(formatearMes(p.mes)))}</h3></div>
+          ${flecha(siguiente, 'evolucion-siguiente', 'Mes siguiente', '›')}
+        </nav>
+        ${numeros}
+        ${p.anotados === 0 ? '' : `<p class="suave">${estadoDelMes}${faltan}</p>`}
+        ${convertidos}
+        <button type="button" class="secundario" data-accion="ver-mes" data-mes="${p.mes}">Ver el calendario de este mes</button>
+      </div>`;
+}
+
+/** Los mismos números, en una tabla: para leerlos de corrido o copiarlos para la consulta. */
+function tabla(puntos) {
+  const filas = puntos.map((p) => `
+            <tr>
+              <th scope="row">${mesCorto(p.mes)}${p.completo ? '' : ' *'}</th>
+              <td>${p.anotados === 0 ? '—' : formatearDecimal(p.promedio)}</td>
+              <td>${p.anotados === 0 ? '—' : p.conDolor}</td>
+              <td>${p.anotados}</td>
+              <td>${p.sinAnotar}</td>
+            </tr>`).join('');
+  return `
+      <details class="tabla-evolucion">
+        <summary>Ver los números en una tabla</summary>
+        <div class="desliza">
+          <table>
+            <thead><tr><th scope="col">Mes</th><th scope="col">Promedio</th><th scope="col">Con dolor</th>
+              <th scope="col">Anotados</th><th scope="col">Faltan</th></tr></thead>
+            <tbody>${filas}
+            </tbody>
+          </table>
+        </div>
+        <p class="suave">* Mes incompleto: sus números son los de los días anotados.</p>
+      </details>`;
+}
+
+/**
+ * @param {object} datos
+ * @param {string} datos.hoy
+ * @param {object} datos.estado
+ * @param {string|null} datos.mesEvolucion  el mes elegido en el gráfico, AAAA-MM
+ */
+function dibujarEvolucion({ hoy, estado, mesEvolucion = null }) {
+  const puntos = evolucion(estado, hoy);
+  if (puntos.length === 0) {
+    return `
+    <section class="tarjeta evolucion" id="evolucion">
+      <h2>Evolución mes a mes</h2>
+      <p>Todavía no hay días anotados: el gráfico aparece con el primero.</p>
+    </section>`;
+  }
+  const elegido = mesElegido(puntos, mesEvolucion);
+  const promedios = puntos.map((p) => p.promedio);
+  const conDolor = puntos.map((p) => p.conDolor);
+  // Siempre hay al menos un mes con valor: la serie empieza en uno anotado.
+  const escala = escalaDeDias(Math.max(...conDolor.filter((v) => v !== null)));
+  return `
+    <section class="tarjeta evolucion" id="evolucion">
+      <h2>Evolución mes a mes</h2>
+      <p class="leyenda suave">
+        <span class="item"><span class="punto-leyenda" aria-hidden="true"></span> mes completo</span>
+        <span class="item"><span class="punto-leyenda incompleto" aria-hidden="true"></span> incompleto</span>
+        <span class="item">sin punto: ningún día anotado</span>
+      </p>
+      <h3>Promedio de dolor</h3>
+      ${dibujarGrafico({ clave: 'promedio', puntos, valores: promedios, techo: 5, marcas: [0, 1, 2, 3, 4, 5], elegido })}
+      <h3>Días con dolor</h3>
+      ${dibujarGrafico({ clave: 'con-dolor', puntos, valores: conDolor, ...escala, elegido })}
+      ${lectura(puntos, elegido)}
+      ${tabla(puntos)}
+    </section>`;
+}
+
 // ── src/ui/pantallas/inicio.js ──────────────────────────────────
 // La pantalla de inicio: el formulario del día (CU-01).
 //
@@ -4177,6 +4564,7 @@ function tarjetaDeComentarios(comentarios) {
 
 
 
+
 /**
  * @param {object} datos
  * @param {string} datos.version   la versión de la app
@@ -4188,14 +4576,15 @@ function tarjetaDeComentarios(comentarios) {
  * @param {string} datos.ahora     la hora de ahora, HH:MM: la que trae una toma nueva de hoy
  * @param {object|null} datos.borrador  `{ hora, cantidad }` escritos y todavía sin anotar
  * @param {object} datos.respaldo  `{ ultimoRespaldo, persistencia, carga, copias }`, ver `datos.js`
- * @param {string} datos.pantalla  'dia' o 'mes'
+ * @param {string} datos.pantalla  'dia', 'mes', 'evolucion' o 'tratamientos'
+ * @param {string|null} datos.mesEvolucion  el mes elegido en el gráfico de la evolución
  * @param {string} datos.mes       el mes que se mira en la pantalla del mes, AAAA-MM
  * @param {object|null} datos.mensaje  `{ tipo: 'error' | 'aviso', texto, lugar: 'dia' | 'detalle' }`;
  *   va en la tarjeta donde se tocó, para que se lea donde se está mirando
  */
 function dibujarInicio({
   version, hoy, ahora, fecha, estado, lectura, guarda, respaldo, borrador = null, mensaje = null,
-  pantalla = 'dia', mes = mesDe(fecha), importacion = null, formulario = null,
+  pantalla = 'dia', mes = mesDe(fecha), importacion = null, formulario = null, mesEvolucion = null,
 }) {
   // Si la lectura dijo que no se puede guardar sin pisar algo, no se deja
   // tocar nada: anotar algo que no se va a poder guardar es peor que no poder.
@@ -4209,6 +4598,7 @@ function dibujarInicio({
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
     ${navegacion(pantalla)}
     ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado, editable, mensaje, formulario }) : ''}
+    ${pantalla === 'evolucion' ? dibujarEvolucion({ hoy, estado, mesEvolucion }) : ''}
     ${pantalla === 'tratamientos' ? dibujarTratamientos({ hoy, estado, editable, mensaje, formulario }) : ''}
     ${pantalla !== 'dia' ? '' : `
     ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}
@@ -4224,7 +4614,7 @@ function dibujarInicio({
  * es una pantalla que nadie encuentra.
  */
 function navegacion(actual) {
-  const pestanias = [['dia', 'El día'], ['mes', 'El mes'], ['tratamientos', 'Tratamientos']];
+  const pestanias = [['dia', 'Día'], ['mes', 'Mes'], ['evolucion', 'Evolución'], ['tratamientos', 'Tratamientos']];
   return `
     <nav class="pestanias" aria-label="Pantallas">
       ${pestanias.map(([clave, nombre]) => `<button type="button" data-accion="ir-a-pantalla" data-pantalla="${clave}"
@@ -4481,7 +4871,7 @@ function arrancar() {
   // volver a mostrarlo abierto y lleno en vez de vaciarlo (L-013).
   const vista = {
     estado: lectura.estado, fecha: hoy, mensaje: null, borrador: null, antes: null, pantalla: 'dia', mes: mesDe(hoy),
-    formulario: null,
+    formulario: null, mesEvolucion: null,
   };
   // Lo de la sección del respaldo. `carga` es un respaldo elegido y todavía
   // no confirmado: mientras tanto, nada cambió.
@@ -4553,11 +4943,21 @@ function arrancar() {
   }
 
   function irAPantalla(pantalla) {
-    if (!['dia', 'mes', 'tratamientos'].includes(pantalla)) return;
+    if (!['dia', 'mes', 'evolucion', 'tratamientos'].includes(pantalla)) return;
     vista.pantalla = pantalla;
     vista.formulario = null;
     // El mes que se abre es el del día que se estaba mirando.
     if (pantalla === 'mes') vista.mes = mesDe(vista.fecha);
+    vista.mensaje = null;
+    dibujar();
+    window.scrollTo(0, 0);
+  }
+
+  /** Del gráfico de la evolución al calendario de ese mes. */
+  function verMes(mes) {
+    if (!esMes(mes) || mes > mesDe(hoy)) return;
+    vista.pantalla = 'mes';
+    vista.mes = mes;
     vista.mensaje = null;
     dibujar();
     window.scrollTo(0, 0);
@@ -4596,6 +4996,8 @@ function arrancar() {
     if (accion === 'ir-a-fecha') irA(boton.dataset.fecha);
     if (accion === 'ir-a-pantalla') irAPantalla(boton.dataset.pantalla);
     if (accion === 'ir-a-mes') irAMes(boton.dataset.mes);
+    if (accion === 'elegir-mes-evolucion') { vista.mesEvolucion = boton.dataset.mes; dibujar(); }
+    if (accion === 'ver-mes') verMes(boton.dataset.mes);
     if (accion === 'borrar-dia') aplicar(borrarLoAnotado(vista.estado, vista.fecha), 'dia');
     if (accion === 'deshacer') deshacer();
     if (accion === 'quitar-toma') aplicar(quitarToma(vista.estado, Number(boton.dataset.id)), 'tomas');
