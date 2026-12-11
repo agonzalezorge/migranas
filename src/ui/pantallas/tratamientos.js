@@ -14,6 +14,8 @@ import { formatearFechaNumerica } from '../../core/fechas.js';
 import {
   tratamientosPorMedicamento, medicamentosCronicos, comentariosDelRegistro, describirRango,
 } from '../../core/tratamientos.js';
+import { antesYDurante } from '../../core/comparar.js';
+import { formatearDecimal } from '../../core/mes.js';
 import { dibujarMensaje } from './mensaje.js';
 
 /**
@@ -32,13 +34,16 @@ export function dibujarTratamientos({ hoy, estado, editable, mensaje = null, for
   const apagado = editable ? '' : ' disabled';
   const lista = grupos.length === 0
     ? '<p>Todavía no cargaste ningún tratamiento.</p>'
-    : grupos.map((g) => dibujarGrupo(g, { enLugar, formulario, apagado })).join('');
+    : grupos.map((g) => dibujarGrupo(g, { enLugar, formulario, apagado, estado, hoy })).join('');
 
   return `
     <section class="tarjeta tratamientos" id="tratamientos">
       <h2>Tratamientos crónicos</h2>
       <p class="suave">Lo que tomás todos los días, aunque no duela. Cada dosis es un período:
       si cambia, tocá «Cambiar la dosis» y el anterior queda cerrado. No se cuentan como tomas de rescate.</p>
+      ${grupos.length === 0 ? '' : `<p class="suave">Debajo de cada período, el dolor antes y durante, sobre la misma
+      cantidad de días. <strong>No dice que el tratamiento haya causado el cambio</strong>: pasaron otras cosas
+      en el medio, y una migraña cambia sola. Es un número para llevar a la consulta.</p>`}
       ${dibujarMensaje(enLugar('tratamientos'))}
       ${lista}
     </section>
@@ -55,7 +60,7 @@ function dibujarGrupo(grupo, contexto) {
       </div>`;
 }
 
-function dibujarPeriodo(p, { enLugar, formulario, apagado }) {
+function dibujarPeriodo(p, { enLugar, formulario, apagado, estado, hoy }) {
   const estadoDelPeriodo = p.porEmpezar ? 'todavía no empezó'
     : `${p.dias === 1 ? '1 día' : `${p.dias} días`}${p.enCurso ? ', en curso' : ''}`;
   const valores = (cual) => (formulario?.cual === cual ? formulario.valores : null);
@@ -78,6 +83,7 @@ function dibujarPeriodo(p, { enLugar, formulario, apagado }) {
   return `
           <li class="periodo${p.enCurso ? ' en-curso' : ''}">
             <p><strong>${escapar(p.dosis)}</strong> · ${escapar(describirRango(p))} · ${escapar(estadoDelPeriodo)}</p>
+            ${tablaAntesYDurante(antesYDurante(estado, p, hoy))}
             ${dibujarMensaje(enLugar(`periodo-${p.id}`))}${cambiarDosis}
             <details class="accion-periodo"${abierto(cualFin)}>
               <summary>${p.fin === null ? 'Terminó' : 'Cambiar cuándo terminó'}</summary>
@@ -89,6 +95,32 @@ function dibujarPeriodo(p, { enLugar, formulario, apagado }) {
             </details>
             <button type="button" class="enlace" data-accion="quitar-tratamiento" data-id="${p.id}"${apagado}>Quitar este período</button>
           </li>`;
+}
+
+/**
+ * El antes y el durante de un período (CU-09), en una tabla de dos columnas.
+ * Sin colores ni flechas (RN-05): dos números, uno al lado del otro.
+ */
+function tablaAntesYDurante(comparacion) {
+  if (comparacion === null) return '';
+  const { antes, durante } = comparacion;
+  const promedio = (g) => (g.promedio === null ? '—' : formatearDecimal(g.promedio));
+  const conDolor = (g) => (g.anotados === 0 ? '—' : String(g.conDolor));
+  const fecha = formatearFechaNumerica;
+  const dias = durante.dias === 1 ? 'el día anterior' : `los ${durante.dias} días anteriores`;
+  const sinAntes = antes.anotados > 0 ? ''
+    : '<p class="suave">Antes de que empezara no hay días anotados: no hay con qué comparar.</p>';
+  return `
+            <table class="antes-durante">
+              <caption>Antes: ${dias}, del ${fecha(antes.desde)} al ${fecha(antes.hasta)}.
+                Durante: del ${fecha(durante.desde)} al ${fecha(durante.hasta)}.</caption>
+              <thead><tr><td></td><th scope="col">Antes</th><th scope="col">Durante</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Promedio</th><td>${promedio(antes)}</td><td>${promedio(durante)}</td></tr>
+                <tr><th scope="row">Días con dolor</th><td>${conDolor(antes)}</td><td>${conDolor(durante)}</td></tr>
+                <tr><th scope="row">Días anotados</th><td>${antes.anotados} de ${antes.dias}</td><td>${durante.anotados} de ${durante.dias}</td></tr>
+              </tbody>
+            </table>${sinAntes}`;
 }
 
 function tarjetaNuevo({ estado, enLugar, formulario, apagado }) {

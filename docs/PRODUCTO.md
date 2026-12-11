@@ -145,7 +145,7 @@ importación no pueda conocer.
 | CU-06 | Ver la evolución mes a mes | **Hecho** (v0.14.0) |
 | CU-07 | Ver el promedio por día de la semana | **Hecho** (v0.15.0) |
 | CU-08 | Ver la medicación del mes, por medicamento | **Hecho** (v0.13.0) |
-| CU-09 | Ver si un tratamiento cambió algo | Pendiente |
+| CU-09 | Ver si un tratamiento cambió algo | **Hecho** (v0.17.0) |
 | CU-10 | Cruzar etiquetas con el dolor | **Hecho** (v0.16.0) |
 | CU-11 | Bajar un respaldo y volver a cargarlo | **Hecho** (v0.7.0) |
 | CU-12 | Importar el Excel (una vez) | **Hecho** (v0.11.0) |
@@ -338,6 +338,13 @@ cada lado.
 **Y dice, con todas las letras, que esto no prueba causalidad**: pasaron otras
 cosas en el medio, y una migraña cambia sola. Es un número para llevar a la
 consulta, no una conclusión (RN-05).
+
+**Cómo quedó** (v0.17.0, D-029): en la pestaña "Tratamientos", debajo de cada
+período, una tabla de dos columnas —antes y durante— con el promedio, los días
+con dolor y los días anotados de cada lado. "Durante" va del inicio hasta el
+fin o hasta hoy; "antes", la misma cantidad de días justo antes del inicio.
+Un cambio de dosis es un período más, así que su "antes" es la dosis anterior.
+Arriba de todo, la aclaración de que no prueba causalidad.
 
 ### CU-11 — Bajar un respaldo y volver a cargarlo
 

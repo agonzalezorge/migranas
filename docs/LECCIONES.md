@@ -306,3 +306,13 @@ eso el recorrido prueba los dos (`tap` y `click`).
 
 Y la de método: **un recorrido tiene que salir de cada campo tocando el botón
 siguiente**, no el título de la página.
+
+## L-028 · Escribir el test con las palabras exactas encuentra la gramática rota
+
+En T-015 la leyenda de un período de un día decía "el día anteriores": la
+frase se armaba como "${cuántos} anteriores", y "anteriores" estaba fuera de la
+parte que cambiaba con el número. Ningún recorrido lo vio porque los datos de
+prueba no tenían un período de un día. Lo encontró escribir el test del caso
+borde **con la frase entera esperada**, no con un pedazo. Cuando un texto
+cambia con un número, la palabra que concuerda va adentro de la parte que
+cambia, y el test del 1 se escribe completo.

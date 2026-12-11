@@ -535,3 +535,25 @@ CU-04 y CU-10 dejaron el qué; esto es el cómo, y se puede cambiar.
   "el día después", se agrega como otra columna.
 - **Solo las etiquetas usadas**, de la más usada a la menos.
 - **En la pestaña "Evolución"**, debajo del día de la semana.
+
+## D-029 · Antes y durante un tratamiento (agente, 2026-12-11)
+
+CU-09 dejó el qué ("ventanas comparables"); esto es el cómo, y se puede
+cambiar.
+
+- **Comparables quiere decir del mismo largo.** "Durante" va del inicio hasta
+  el fin, o hasta hoy si sigue; "antes", la misma cantidad de días de
+  calendario justo antes del inicio. Con largos distintos, el lado más largo
+  junta más días malos solo por ser más largo.
+- **Cada período por separado, también los cambios de dosis**: el "antes" de
+  una dosis nueva es la anterior, que es justo la pregunta de una titulación.
+- **Todo el período, no un recorte fijo** (por ejemplo, 30 días). Un recorte
+  dejaría afuera días que sí pasaron con el tratamiento, y el número que se
+  lleva a la consulta tiene que poder explicarse en una frase.
+- **Cada lado dice "N de M días anotados"**: el "antes" puede caer en meses que
+  no se anotaron. Sin días anotados antes, lo dice, con rayas en vez de ceros
+  (regla 3).
+- **En la pestaña "Tratamientos", debajo de cada período**: es donde se está
+  mirando ese tratamiento. Sin colores ni flechas (RN-05), y la aclaración de
+  que no prueba causalidad va una vez, arriba, en negrita.
+- **Un período que todavía no empezó no tiene tabla.**

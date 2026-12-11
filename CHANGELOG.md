@@ -4,6 +4,14 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.17.0 — 2026-12-11
+
+### Nuevo
+- **Antes y durante cada tratamiento**: debajo de cada período, el promedio,
+  los días con dolor y los días anotados mientras lo tomabas y en la misma
+  cantidad de días justo antes. Con la aclaración de que no prueba que el
+  tratamiento haya causado el cambio.
+
 ## 0.16.0 — 2026-12-11
 
 ### Nuevo

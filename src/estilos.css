@@ -765,3 +765,13 @@ input[type="number"] {
 .cruces h3 { margin: 0 0 0.125rem; font-size: 1rem; overflow-wrap: anywhere; }
 .valor-cruce { white-space: nowrap; }
 .valor-cruce .suave { font-size: 0.8125rem; }
+
+/* ── Antes y durante (CU-09) ──────────────────────────────────────────────── */
+
+/* Tres columnas angostas que entran en 320 px. Sin color: dos números. */
+.antes-durante { width: 100%; border-collapse: collapse; margin: 0.25rem 0 0.5rem; font-variant-numeric: tabular-nums; }
+.antes-durante caption { text-align: left; font-size: 0.8125rem; color: var(--texto-suave); padding-bottom: 0.25rem; }
+.antes-durante th, .antes-durante td { padding: 0.3rem 0.5rem 0.3rem 0; border-bottom: 1px solid var(--borde); text-align: right; white-space: nowrap; }
+.antes-durante tbody th { text-align: left; font-weight: 400; white-space: normal; }
+.antes-durante thead th { font-size: 0.8125rem; color: var(--texto-suave); font-weight: 600; }
+.antes-durante td:last-child, .antes-durante th:last-child { padding-right: 0; }

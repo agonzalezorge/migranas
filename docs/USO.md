@@ -69,6 +69,11 @@ que está en curso: la app cierra el anterior el día antes y abre uno nuevo. No
 se cuentan como tomas de rescate. Al pie están los comentarios que anotaste
 (los del Excel también), por si tenías ahí escritos los cambios de dosis.
 
+Debajo de cada período hay una tabla **Antes / Durante**: el promedio de dolor,
+los días con dolor y los días anotados mientras lo tomabas, y en la misma
+cantidad de días justo antes. Sirve para llevar a la consulta; no dice que el
+cambio lo haya hecho el tratamiento.
+
 ## La medicación del mes
 
 En **Mes**, debajo del resumen, la tarjeta **Medicación** dice, por cada

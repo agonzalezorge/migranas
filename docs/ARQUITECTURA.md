@@ -26,6 +26,7 @@ src/
     evolucion.js   un punto por mes, del primero anotado al de hoy, con las cuentas del mes (D-026)
     semana.js      el promedio de cada día de la semana, con sobre cuántos días (D-027)
     etiquetas.js   cada etiqueta cruzada con el dolor: los días con ella y los demás (D-028)
+    comparar.js    el antes y el durante de un período de tratamiento, del mismo largo (D-029)
   datos/           lo que toca el navegador sin dibujar
     instalacion.js trabajador de servicio, manifiesto, almacenamiento permanente
     almacenamiento.js  la única puerta a localStorage: leer, guardar, apartar
@@ -40,7 +41,7 @@ src/
       mensaje.js   un aviso, con "Deshacer" si corresponde; lo usan varias pantallas
       datos.js     la sección del respaldo, como texto
       importar.js  la sección para importar el Excel, con su previa
-      tratamientos.js  los períodos de cada medicamento crónico, y cargar uno
+      tratamientos.js  los períodos de cada medicamento crónico, su antes y durante, y cargar uno
       mes.js       el calendario del mes, su resumen y su medicación
       evolucion.js los dos gráficos de la evolución, su lectura y la tabla (SVG como texto)
       semana.js    las siete barras del promedio por día de la semana
