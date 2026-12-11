@@ -8,7 +8,7 @@
 
 import { fechaLocalISO, esFecha, horaLocal } from '../core/fechas.js';
 import {
-  elegirNivel, fijarHora, alternarSintoma, escribirSintoma, anotarToma, quitarToma,
+  elegirNivel, fijarHora, alternarSintoma, escribirSintoma, anotarToma, quitarToma, borrarLoAnotado,
 } from '../core/anotar.js';
 import { nombreDelRespaldo, contenidoDelRespaldo, leerRespaldo, previsualizar } from '../core/respaldo.js';
 import { prepararLaWeb } from '../datos/instalacion.js';
@@ -28,7 +28,9 @@ function arrancar() {
   let hoy = fechaLocalISO(new Date());
   // `borrador`: la hora y la cantidad de una toma, escritas y todavía sin
   // anotar. Se olvidan al anotarla o al cambiar de día.
-  const vista = { estado: lectura.estado, fecha: hoy, mensaje: null, borrador: null };
+  // `antes`: el estado de antes del último cambio que sacó algo, mientras su
+  // aviso con "Deshacer" está a la vista (D-021). Cualquier otro toque lo olvida.
+  const vista = { estado: lectura.estado, fecha: hoy, mensaje: null, borrador: null, antes: null };
   // Lo de la sección del respaldo. `carga` es un respaldo elegido y todavía
   // no confirmado: mientras tanto, nada cambió.
   const respaldo = { ultimoRespaldo: leerUltimoRespaldo(almacen), persistencia: null, carga: null };
@@ -52,6 +54,7 @@ function arrancar() {
    * mentira que esta app puede decir.
    */
   function aplicar(resultado, lugar) {
+    vista.antes = null;
     if (!resultado.ok) {
       vista.mensaje = { tipo: 'error', texto: resultado.errores.join(' '), lugar };
       return dibujar();
@@ -63,8 +66,34 @@ function arrancar() {
         return dibujar();
       }
     }
+    if (resultado.deshacer) vista.antes = vista.estado;
     vista.estado = resultado.estado;
-    vista.mensaje = resultado.aviso ? { tipo: 'aviso', texto: resultado.aviso, lugar } : null;
+    vista.mensaje = resultado.aviso ? { tipo: 'aviso', texto: resultado.aviso, lugar, deshacer: resultado.deshacer } : null;
+    dibujar();
+  }
+
+  /**
+   * Vuelve al estado de antes del último cambio que sacó algo. Es un estado
+   * entero, no una "operación inversa": los estados no se modifican (D-015),
+   * así que el de antes sigue intacto y volver a él no puede salir a medias.
+   */
+  function deshacer() {
+    if (!vista.antes) {
+      vista.mensaje = null;
+      return dibujar();
+    }
+    const lugar = vista.mensaje?.lugar;
+    if (guarda) {
+      const guardado = guardarEstado(almacen, vista.antes);
+      if (!guardado.ok) {
+        // El botón queda: si se libera espacio, se puede volver a intentar.
+        vista.mensaje = { tipo: 'error', texto: guardado.error, lugar, deshacer: true };
+        return dibujar();
+      }
+    }
+    vista.estado = vista.antes;
+    vista.antes = null;
+    vista.mensaje = { tipo: 'aviso', texto: 'Listo: se deshizo.', lugar };
     dibujar();
   }
 
@@ -73,6 +102,9 @@ function arrancar() {
     vista.fecha = fecha;
     vista.mensaje = null;
     vista.borrador = null;
+    // El aviso con "Deshacer" se va con el día: deshacer algo que no está a
+    // la vista sería cambiar otro día sin que se vea.
+    vista.antes = null;
     dibujar();
   }
 
@@ -80,9 +112,14 @@ function arrancar() {
     const boton = evento.target.closest('[data-accion]');
     if (!boton || boton.disabled) return;
     const { accion } = boton.dataset;
+    // Cualquier toque que no sea "Deshacer" lo deja atrás: deshacer después de
+    // otra cosa revertiría más de lo que dice el aviso.
+    if (accion !== 'deshacer') vista.antes = null;
     if (accion === 'nivel') aplicar(elegirNivel(vista.estado, vista.fecha, Number(boton.dataset.nivel)), 'dia');
     if (accion === 'sintoma') aplicar(alternarSintoma(vista.estado, vista.fecha, boton.dataset.sintoma), 'detalle');
     if (accion === 'ir-a-fecha') irA(boton.dataset.fecha);
+    if (accion === 'borrar-dia') aplicar(borrarLoAnotado(vista.estado, vista.fecha), 'dia');
+    if (accion === 'deshacer') deshacer();
     if (accion === 'quitar-toma') aplicar(quitarToma(vista.estado, Number(boton.dataset.id)), 'tomas');
     if (accion === 'bajar-respaldo') bajarRespaldo();
     if (accion === 'bajar-copia') bajarCopia(boton.dataset.clave);

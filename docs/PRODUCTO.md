@@ -149,7 +149,7 @@ importación no pueda conocer.
 | CU-10 | Cruzar etiquetas con el dolor | Pendiente |
 | CU-11 | Bajar un respaldo y volver a cargarlo | **Hecho** (v0.7.0) |
 | CU-12 | Importar el Excel (una vez) | Pendiente |
-| CU-13 | Corregir y borrar lo anotado | Pendiente |
+| CU-13 | Corregir y borrar lo anotado | **Hecho** (v0.9.0) |
 | CU-14 | Entender la app sin que nadie la explique | Pendiente |
 | CU-15 | **La rejilla**: meses en columnas, alineados por día de la semana | Pendiente |
 
@@ -317,6 +317,17 @@ se le pidió no borrar los datos.
   copias apartadas deja bajar cualquiera como archivo.
 - Un archivo que no es un respaldo, o de una versión más nueva de la app, se
   rechaza con el motivo, sin tocar nada.
+
+### CU-13 — Corregir y borrar lo anotado
+
+- **Corregir** es tocar de nuevo: otro nivel, otra hora, otro síntoma. Una toma
+  mal anotada se quita y se anota de nuevo.
+- **Borrar lo anotado de un día** lo deja **sin anotar** (no "sin dolor"). Las
+  tomas de ese día no se tocan: se quitan una por una.
+- **Lo que saca algo se puede deshacer**: borrar un día, quitar una toma, las
+  horas que se van al marcar "sin dolor", el nivel original de un día de la
+  escala vieja. El botón "Deshacer" aparece junto al aviso que dice qué se
+  sacó, y desaparece con el próximo toque o al cambiar de día (D-021).
 
 ### CU-12 — Importar el Excel (una vez)
 

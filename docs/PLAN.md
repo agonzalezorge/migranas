@@ -46,8 +46,13 @@ mutaciones limpia, recorrido con las cabeceras de Vercel.
 **2026-12-11 · v0.8.0** — T-006 hecha: tomas de rescate en la pantalla del
 día, con hora puesta en la de ahora (solo hoy), cantidad, y un toque en el
 medicamento para anotarla; se pueden quitar (D-020). 286 tests, ronda de
-mutaciones limpia. **Lo próximo es T-007** (corregir y borrar, con deshacer);
-T-009 (importar el Excel) ya tiene el respaldo que necesitaba antes.
+mutaciones limpia.
+
+**2026-12-11 · v0.9.0** — T-007 hecha: borrar lo anotado de un día, y
+"Deshacer" junto a cada aviso de algo que se sacó (D-021). 296 tests, ronda
+de mutaciones limpia, recorrido con deshacer que falla por falta de espacio.
+**Lo próximo es T-008** (el mes, con calendario); T-009 (importar el Excel)
+ya tiene el respaldo que necesitaba antes.
 
 ## El orden, y su motivo
 
@@ -65,7 +70,7 @@ se pierden al recargar no sirve de nada.
 | T-004 | **CU-01**: anotar el dolor del día, en un toque | **Hecha** (v0.6.0) | T-003 |
 | T-005 | **CU-11**: bajar un respaldo y volver a cargarlo | **Hecha** (v0.7.0) | T-003 |
 | T-006 | **CU-02**: tomas de rescate | **Hecha** (v0.8.0) | T-004 |
-| T-007 | **CU-13**: corregir y borrar, con deshacer | Pendiente | T-004 |
+| T-007 | **CU-13**: corregir y borrar, con deshacer | **Hecha** (v0.9.0) | T-004 |
 | T-008 | **CU-05**: el mes, con calendario | Pendiente | T-004 |
 | T-009 | **CU-12**: importar el Excel, con previa y recodificación | Pendiente | T-005 |
 | T-010 | **CU-03**: tratamientos crónicos por período | Pendiente | T-006 |

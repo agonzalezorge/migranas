@@ -8,8 +8,12 @@
 // `aviso` es un texto para mostrar cuando el toque cambió **algo más** que lo
 // que se tocó —por ejemplo, borrar las horas al marcar "sin dolor"—: un cambio
 // que el usuario no pidió tiene que decirse.
+//
+// `deshacer: true` marca los cambios que **sacan algo**: borrar un día, quitar
+// una toma, perder las horas. Junto a su aviso, la pantalla ofrece deshacerlo
+// (CU-13, D-021). Los demás se corrigen con otro toque.
 
-import { anotarDia, agregarToma, borrarToma } from './modelo.js';
+import { anotarDia, borrarDia, agregarToma, borrarToma } from './modelo.js';
 import { SIN_DOLOR } from './escala.js';
 import { sumarDias } from './fechas.js';
 import { normalizar } from './texto.js';
@@ -53,7 +57,8 @@ export function elegirNivel(estado, fecha, nivel) {
 
   const resultado = reemplazarDia(estado, fecha, dia);
   if (!resultado.ok) return resultado;
-  return { ok: true, estado: resultado.estado, aviso: avisos.length > 0 ? avisos.join(' ') : null };
+  if (avisos.length === 0) return { ok: true, estado: resultado.estado, aviso: null };
+  return { ok: true, estado: resultado.estado, aviso: avisos.join(' '), deshacer: true };
 }
 
 function rango(dia) {
@@ -74,7 +79,12 @@ export function fijarHora(estado, fecha, campo, valor) {
   if (campo === 'horaInicio' && !valor && dia.horaFin) {
     const resultado = anotarDia(estado, fecha, { horaInicio: null, horaFin: null });
     if (!resultado.ok) return resultado;
-    return { ok: true, estado: resultado.estado, aviso: `Sin hora de inicio no hay hora de fin: se sacó también la de fin (${dia.horaFin}).` };
+    return {
+      ok: true,
+      estado: resultado.estado,
+      aviso: `Sin hora de inicio no hay hora de fin: se sacó también la de fin (${dia.horaFin}).`,
+      deshacer: true,
+    };
   }
 
   const resultado = anotarDia(estado, fecha, { [campo]: valor });
@@ -167,7 +177,32 @@ export function anotarToma(estado, fecha, { hora, cantidad, medicamento }) {
 export function quitarToma(estado, id) {
   const resultado = borrarToma(estado, id);
   if (!resultado.ok) return resultado;
-  return { ok: true, estado: resultado.estado, aviso: `Se quitó la toma: ${describirToma(resultado.toma)}.` };
+  return { ok: true, estado: resultado.estado, aviso: `Se quitó la toma: ${describirToma(resultado.toma)}.`, deshacer: true };
+}
+
+/**
+ * Borra lo anotado de un día: vuelve a quedar **sin anotar**, que no es "sin
+ * dolor" (regla 3). Las tomas de ese día no se tocan: dicen qué se tomó, no
+ * cuánto dolió, y se quitan una por una.
+ *
+ * No pide confirmación: se puede deshacer (D-021).
+ */
+export function borrarLoAnotado(estado, fecha) {
+  const dia = estado.dias[fecha];
+  const resultado = borrarDia(estado, fecha);
+  if (!resultado.ok) return resultado;
+  const partes = [dia.nivel === SIN_DOLOR ? 'sin dolor' : `nivel ${dia.nivel}`];
+  if (dia.horaInicio) partes.push(`horas ${rango(dia)}`);
+  if (dia.sintomas) partes.push(`síntomas: ${dia.sintomas.join(', ')}`);
+  if (dia.comentario) partes.push('comentario');
+  if (dia.etiquetas) partes.push(`etiquetas: ${dia.etiquetas.join(', ')}`);
+  const conTomas = estado.tomas.some((t) => t.fecha === fecha) ? ' Las tomas de ese día no se tocaron.' : '';
+  return {
+    ok: true,
+    estado: resultado.estado,
+    aviso: `Se borró lo anotado (${partes.join('; ')}). El día vuelve a estar sin anotar.${conTomas}`,
+    deshacer: true,
+  };
 }
 
 /** "09:30 · Remedio A × 2", o "sin hora · Remedio A". */

@@ -4,6 +4,15 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.9.0 — 2026-12-11
+
+### Nuevo
+- **Borrar lo anotado este día**, debajo de los niveles: el día vuelve a
+  quedar sin anotar. Las tomas de ese día no se tocan.
+- **Deshacer**: cuando algo se saca —un día borrado, una toma quitada, las
+  horas que se van al marcar "sin dolor"— aparece un botón para volver atrás,
+  junto al aviso que dice qué se sacó.
+
 ## 0.8.0 — 2026-12-11
 
 ### Nuevo

@@ -320,3 +320,25 @@ CU-02 dejó el qué; esto es el cómo, y se puede cambiar.
   ensucia la cuenta de consumos del mes. El deshacer llega con T-007.
 - Se muestra **cuántos consumos** hay en el día (la suma de las cantidades,
   D-016). La cuenta del mes contra el máximo es CU-08 (T-011).
+
+## D-021 · Deshacer en vez de preguntar (agente, 2026-12-11)
+
+CU-13 no decía cómo; esto lo decidió el agente, y se puede cambiar.
+
+- **Borrar no pide confirmación; se puede deshacer.** Un "¿Seguro?" se
+  contesta sin leer, porque aparece siempre; y no sirve en el momento en que
+  hace falta, que es cuando uno se da cuenta *después*. El deshacer sí.
+- **Deshacer aparece solo junto a lo que sacó algo**: borrar un día, quitar
+  una toma, horas que se van con "sin dolor", el nivel original de la escala
+  vieja, la hora de fin que se va con la de inicio. Lo demás se corrige con
+  otro toque, y un botón de deshacer en cada toque sería ruido.
+- **Un solo paso, y mientras el aviso está a la vista.** El próximo toque o
+  cambiar de día lo olvidan: deshacer algo que no se está viendo cambiaría
+  otro día sin que se note. Una pila de deshaceres es para un editor de texto,
+  no para anotar un número por día.
+- **Deshacer vuelve al estado entero de antes**, no aplica una "operación
+  inversa". Como los estados no se modifican (D-015), el de antes sigue
+  intacto: volver a él no puede salir a medias. Se guarda igual que cualquier
+  cambio, y si guardar falla, el botón queda para reintentar.
+- **Corregir una toma** es quitarla y anotarla de nuevo; no hay edición en el
+  lugar. Si hace falta seguido, se agrega.

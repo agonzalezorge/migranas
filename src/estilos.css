@@ -420,3 +420,32 @@ input[type="number"] {
 
 /* Un botón que anota algo, no uno que se marca y desmarca: el "+" lo dice. */
 .ficha-accion::before { content: "+ "; color: var(--acento); font-weight: 700; }
+
+/* ── Corregir y borrar (CU-13) ───────────────────────────────────────────── */
+
+/* Borrar el día es una acción secundaria y poco frecuente: va como enlace,
+   para no competir con los seis botones del nivel. */
+.enlace {
+  display: block;
+  margin: 0.25rem auto 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  border: 0;
+  background: none;
+  color: var(--acento);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.enlace:disabled { opacity: 0.5; cursor: default; }
+
+.con-deshacer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.con-deshacer p { margin: 0; flex: 1 1 12rem; }

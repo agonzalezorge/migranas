@@ -84,6 +84,7 @@ function tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje }) {
       <div class="niveles" role="group" aria-label="Nivel de dolor">${botones.join('')}
       </div>
       <p class="suave">1 es el dolor más leve que vale la pena anotar; 5, el peor.</p>
+      ${dia ? `<button type="button" class="enlace" data-accion="borrar-dia"${editable ? '' : ' disabled'}>Borrar lo anotado este día</button>` : ''}
       ${dibujarMensaje(mensaje)}
       <label class="otra-fecha">Ir a otro día
         <input type="date" data-cambio="fecha" value="${fecha}" max="${hoy}">
@@ -91,10 +92,18 @@ function tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje }) {
     </section>`;
 }
 
+/**
+ * Un mensaje, con "Deshacer" si lo que dice es algo que se sacó (D-021). El
+ * botón va pegado al aviso: se deshace lo que se está leyendo, no otra cosa.
+ */
 function dibujarMensaje(mensaje) {
   if (!mensaje) return '';
   const rol = mensaje.tipo === 'error' ? 'alert' : 'status';
-  return `<p class="mensaje mensaje-${mensaje.tipo}" role="${rol}">${escapar(mensaje.texto)}</p>`;
+  if (!mensaje.deshacer) return `<p class="mensaje mensaje-${mensaje.tipo}" role="${rol}">${escapar(mensaje.texto)}</p>`;
+  return `<div class="mensaje mensaje-${mensaje.tipo} con-deshacer" role="${rol}">
+        <p>${escapar(mensaje.texto)}</p>
+        <button type="button" class="secundario chico" data-accion="deshacer">Deshacer</button>
+      </div>`;
 }
 
 /** "Hoy", "Ayer" o "Hace N días": la fecha larga sola obliga a hacer la cuenta. */
