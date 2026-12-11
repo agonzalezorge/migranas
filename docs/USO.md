@@ -78,6 +78,16 @@ tocá **Fijar un máximo** debajo del medicamento y escribilo: el número pasa a
 verse como `3/10`. Para sacarlo, dejá el campo vacío. Debajo están los
 tratamientos crónicos que tomaste ese mes.
 
+## Comentario y etiquetas
+
+En la tarjeta **Si querés, más detalle** de cada día, debajo de los síntomas:
+
+- **Etiquetas**: lo que quieras cruzar después con el dolor (un viaje, una
+  comida, una noche mala). Escribí una y queda como botón para los días
+  siguientes; se toca para marcarla o desmarcarla.
+- **Comentario**: texto libre. Se guarda cuando salís del campo. Si lo vaciás,
+  se saca, y el aviso trae **Deshacer**.
+
 ## La evolución
 
 En **Evolución** hay dos gráficos, uno arriba del otro: el promedio de dolor
@@ -91,6 +101,9 @@ junto, para llevar a la consulta.
 Más abajo, **Por día de la semana**: el promedio de todos los lunes, todos los
 martes, etcétera, con todo lo anotado. Al lado de cada barra dice sobre
 cuántos días se calculó: con pocos días, una barra larga puede ser casualidad.
+
+Y al final, **Por etiqueta**: para cada etiqueta que usaste, el promedio de
+los días que la tienen al lado del de los demás días.
 
 ## Importar el Excel viejo (una vez)
 

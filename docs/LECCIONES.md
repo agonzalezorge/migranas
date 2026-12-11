@@ -288,3 +288,21 @@ probable que lo mismo haya pasado en T-012 con una captura que "todavía tenía"
 un error ya arreglado. **Cada ronda de capturas, con nombres nuevos.** Y si
 una captura contradice lo que dice el navegador, creerle al navegador y
 revisar la captura.
+
+## L-027 · Guardar al salir de un campo se come el toque siguiente
+
+Se escribe un comentario y, sin cerrar el teclado, se toca el nivel "4". El
+nivel no cambiaba. Salir del campo dispara el guardado (`change`) y el
+guardado redibuja; el redibujo reemplaza el botón "4" por uno nuevo entre que
+el dedo baja y que sube, y el `click` no llega a ningún botón. Le pasaba igual
+a las horas del dolor desde T-004, y ningún recorrido lo había visto porque
+todos salían de un campo tocando un lugar vacío.
+
+El arreglo es general (`app.js`): mientras dura un toque, el redibujo espera.
+"Mientras dura" es **hasta el `click`**, no hasta levantar el dedo: en un
+teléfono el foco se mueve recién después de levantarlo, justo antes del
+`click`. Con el mouse alcanzaba esperar al `pointerup`; con el dedo, no. Por
+eso el recorrido prueba los dos (`tap` y `click`).
+
+Y la de método: **un recorrido tiene que salir de cada campo tocando el botón
+siguiente**, no el título de la página.

@@ -23,6 +23,7 @@ import { dibujarMes } from './mes.js';
 import { dibujarTratamientos } from './tratamientos.js';
 import { dibujarEvolucion } from './evolucion.js';
 import { dibujarSemana } from './semana.js';
+import { dibujarEtiquetas } from './etiquetas.js';
 import { mesDe } from '../../core/mes.js';
 
 /**
@@ -58,7 +59,7 @@ export function dibujarInicio({
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
     ${navegacion(pantalla)}
     ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado, editable, mensaje, formulario }) : ''}
-    ${pantalla === 'evolucion' ? dibujarEvolucion({ hoy, estado, mesEvolucion }) + dibujarSemana({ hoy, estado }) : ''}
+    ${pantalla === 'evolucion' ? dibujarEvolucion({ hoy, estado, mesEvolucion }) + dibujarSemana({ hoy, estado }) + dibujarEtiquetas({ hoy, estado }) : ''}
     ${pantalla === 'tratamientos' ? dibujarTratamientos({ hoy, estado, editable, mensaje, formulario }) : ''}
     ${pantalla !== 'dia' ? '' : `
     ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}
@@ -157,26 +158,46 @@ function tarjetaDeDetalle({ fecha, estado, editable, mensaje }) {
         ${duracion(dia)}
       </fieldset>`;
 
-  const marcados = new Set((dia.sintomas ?? []).map(normalizar));
-  const sintomas = estado.sintomas.map((s) => `
-        <button type="button" class="ficha" data-accion="sintoma" data-sintoma="${escapar(s)}"
-          aria-pressed="${marcados.has(normalizar(s))}"${apagado}>${escapar(s)}</button>`).join('');
-
   return `
     <section class="tarjeta detalle">
       <h2>Si querés, más detalle</h2>
       ${dibujarMensaje(mensaje)}
       ${horas}
-      <fieldset class="sintomas">
-        <legend>Síntomas</legend>
-        ${sintomas ? `<div class="fichas">${sintomas}</div>` : '<p class="suave">Todavía no hay ninguno en la lista. El que escribas queda como botón.</p>'}
-        <form class="agregar" data-formulario="sintoma">
-          <input type="text" name="sintoma" placeholder="Otro síntoma" aria-label="Otro síntoma"
+      ${fichas({
+    dia, catalogo: estado.sintomas, campo: 'sintomas', clave: 'sintoma', titulo: 'Síntomas', otro: 'Otro síntoma', apagado,
+    vacio: 'Todavía no hay ninguno en la lista. El que escribas queda como botón.',
+  })}
+      ${fichas({
+    dia, catalogo: estado.etiquetas, campo: 'etiquetas', clave: 'etiqueta', titulo: 'Etiquetas', otro: 'Otra etiqueta', apagado,
+    vacio: 'Lo que quieras cruzar con el dolor: un viaje, una comida, una noche mala. La que escribas queda como botón.',
+  })}
+      <label class="comentario">Comentario
+        <textarea data-cambio="comentario" rows="3"${apagado}>${escapar(dia.comentario ?? '')}</textarea>
+      </label>
+      <p class="suave">El comentario se guarda al salir del campo.</p>
+    </section>`;
+}
+
+/**
+ * Síntomas y etiquetas: las fichas del catálogo, marcadas las del día, y un
+ * campo para escribir una nueva (D-016, D-028). Se dibujan igual porque se
+ * usan igual.
+ */
+function fichas({ dia, catalogo, campo, clave, titulo, otro, vacio, apagado }) {
+  const marcados = new Set((dia[campo] ?? []).map(normalizar));
+  const botones = catalogo.map((s) => `
+        <button type="button" class="ficha" data-accion="${clave}" data-${clave}="${escapar(s)}"
+          aria-pressed="${marcados.has(normalizar(s))}"${apagado}>${escapar(s)}</button>`).join('');
+  return `
+      <fieldset class="${campo}">
+        <legend>${titulo}</legend>
+        ${botones ? `<div class="fichas">${botones}</div>` : `<p class="suave">${vacio}</p>`}
+        <form class="agregar" data-formulario="${clave}">
+          <input type="text" name="${clave}" placeholder="${otro}" aria-label="${otro}"
             autocomplete="off" enterkeyhint="done"${apagado}>
           <button type="submit"${apagado}>Agregar</button>
         </form>
-      </fieldset>
-    </section>`;
+      </fieldset>`;
 }
 
 function duracion(dia) {

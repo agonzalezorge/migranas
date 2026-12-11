@@ -8,7 +8,8 @@
 
 import { fechaLocalISO, esFecha, horaLocal } from '../core/fechas.js';
 import {
-  elegirNivel, fijarHora, alternarSintoma, escribirSintoma, anotarToma, quitarToma, borrarLoAnotado,
+  elegirNivel, fijarHora, alternarSintoma, escribirSintoma, alternarEtiqueta, escribirEtiqueta, escribirComentario,
+  anotarToma, quitarToma, borrarLoAnotado,
 } from '../core/anotar.js';
 import { mesDe, esMes } from '../core/mes.js';
 import { interpretarLibro, aplicarImportacion } from '../core/importar.js';
@@ -50,7 +51,44 @@ function arrancar() {
   // se vuelve a calcular en cada dibujo contra el estado de ese momento.
   let importacion = null;
 
+  // ── Un dedo apoyado: el redibujo espera (L-027) ──
+  //
+  // Un campo se guarda al salir de él (`change`), y salir de él es apoyar el
+  // dedo en otra cosa. Si el redibujo ocurre en ese momento, el botón que se
+  // está tocando se reemplaza por uno nuevo antes de que el dedo se levante, y
+  // el toque se pierde: se escribe un comentario, se toca "4" y el nivel no
+  // cambia. Mientras dure el toque, el redibujo queda pendiente, y se hace
+  // después.
+  //
+  // "Mientras dure" es **hasta el `click`**, no hasta levantar el dedo: en un
+  // teléfono el foco se mueve (y el campo se guarda) recién después de que el
+  // dedo se levanta, justo antes del `click`. Si el `click` no llega —el dedo
+  // se arrastró—, se suelta igual al rato.
+  let tocando = false;
+  let pendiente = false;
+  let espera = null;
+  const terminarToque = () => {
+    clearTimeout(espera);
+    tocando = false;
+    setTimeout(() => {
+      if (!pendiente) return;
+      pendiente = false;
+      dibujar();
+    }, 0);
+  };
+  document.addEventListener('pointerdown', () => { clearTimeout(espera); tocando = true; }, true);
+  document.addEventListener('pointerup', () => { espera = setTimeout(terminarToque, 500); }, true);
+  document.addEventListener('pointercancel', terminarToque, true);
+  // En captura: corre antes que la delegación de `raiz`, así el toque mismo
+  // dibuja sin esperar.
+  document.addEventListener('click', terminarToque, true);
+
   function dibujar() {
+    if (tocando) {
+      pendiente = true;
+      return;
+    }
+    pendiente = false;
     // Redibujar reemplaza los botones: se recuerda cuál tenía el foco para
     // devolvérselo, y que el teclado o un lector de pantalla no vuelvan al
     // principio en cada toque.
@@ -163,6 +201,7 @@ function arrancar() {
     vista.formulario = null;
     if (accion === 'nivel') aplicar(elegirNivel(vista.estado, vista.fecha, Number(boton.dataset.nivel)), 'dia');
     if (accion === 'sintoma') aplicar(alternarSintoma(vista.estado, vista.fecha, boton.dataset.sintoma), 'detalle');
+    if (accion === 'etiqueta') aplicar(alternarEtiqueta(vista.estado, vista.fecha, boton.dataset.etiqueta), 'detalle');
     if (accion === 'ir-a-fecha') irA(boton.dataset.fecha);
     if (accion === 'ir-a-pantalla') irAPantalla(boton.dataset.pantalla);
     if (accion === 'ir-a-mes') irAMes(boton.dataset.mes);
@@ -306,6 +345,7 @@ function arrancar() {
     if (campo === 'fecha') irA(evento.target.value);
     if (campo === 'archivo') elegirArchivo(evento.target);
     if (campo === 'excel') elegirExcel(evento.target);
+    if (campo === 'comentario') aplicar(escribirComentario(vista.estado, vista.fecha, evento.target.value), 'detalle');
     if (campo === 'horaInicio' || campo === 'horaFin') {
       aplicar(fijarHora(vista.estado, vista.fecha, campo, evento.target.value), 'detalle');
     }
@@ -327,6 +367,9 @@ function arrancar() {
     }
     if (formulario === 'sintoma') {
       aplicar(escribirSintoma(vista.estado, vista.fecha, evento.target.elements.sintoma.value), 'detalle');
+    }
+    if (formulario === 'etiqueta') {
+      aplicar(escribirEtiqueta(vista.estado, vista.fecha, evento.target.elements.etiqueta.value), 'detalle');
     }
     // Una toma: el medicamento sale del botón tocado (`submitter`) o del campo
     // escrito; la hora y la cantidad, de los campos de arriba, que están fuera
@@ -439,7 +482,7 @@ function descargar(nombre, contenido) {
 function claveDelFoco(elemento) {
   const datos = elemento?.dataset;
   if (!datos) return null;
-  for (const [clave, atributo] of [['pantalla', 'data-pantalla'], ['flecha', 'data-flecha'], ['toma', 'data-toma'], ['accion', 'data-accion'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha'], ['enviar', 'data-enviar']]) {
+  for (const [clave, atributo] of [['pantalla', 'data-pantalla'], ['flecha', 'data-flecha'], ['toma', 'data-toma'], ['accion', 'data-accion'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['etiqueta', 'data-etiqueta'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha'], ['enviar', 'data-enviar']]) {
     if (datos[clave] !== undefined) return `[${atributo}="${CSS.escape(datos[clave])}"]`;
   }
   return null;

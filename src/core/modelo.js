@@ -51,6 +51,8 @@ export function estadoVacio() {
     tratamientos: [],
     medicamentos: [],
     sintomas: [],
+    // Como los síntomas: una etiqueta escrita una vez queda como botón (D-028).
+    etiquetas: [],
     siguienteId: 1,
     // La fecha en que se convirtieron los días de la escala vieja (RN-08), o
     // `null` si nunca. Que quede escrito es lo que permite decir, al lado de un
@@ -246,17 +248,20 @@ export function anotarDia(estado, fecha, datos) {
   const errores = validarDia(fecha, dia);
   if (errores.length > 0) return fallo(errores);
 
-  let sintomas = estado.sintomas;
-  if (dia.sintomas) {
-    dia.sintomas = dia.sintomas.map((escrito) => {
-      const existente = sintomas.find((s) => normalizar(s) === normalizar(escrito));
+  // Síntomas y etiquetas, igual: lo que no estaba en su catálogo entra; lo que
+  // estaba escrito de otra forma se guarda con la forma del catálogo.
+  const catalogos = { sintomas: estado.sintomas, etiquetas: estado.etiquetas };
+  for (const campo of ['sintomas', 'etiquetas']) {
+    if (!dia[campo]) continue;
+    dia[campo] = dia[campo].map((escrito) => {
+      const existente = catalogos[campo].find((s) => normalizar(s) === normalizar(escrito));
       if (existente) return existente;
-      sintomas = [...sintomas, escrito];
+      catalogos[campo] = [...catalogos[campo], escrito];
       return escrito;
     });
   }
 
-  return exito({ ...estado, sintomas, dias: { ...estado.dias, [fecha]: dia } });
+  return exito({ ...estado, ...catalogos, dias: { ...estado.dias, [fecha]: dia } });
 }
 
 /**

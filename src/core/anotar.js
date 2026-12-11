@@ -92,42 +92,70 @@ export function fijarHora(estado, fecha, campo, valor) {
   return { ok: true, estado: resultado.estado, aviso: null };
 }
 
-/** Marca o desmarca un síntoma del catálogo en el día. */
-export function alternarSintoma(estado, fecha, sintoma) {
+// Síntomas y etiquetas se marcan igual (D-016, D-028): fichas que se tocan, y
+// un campo para escribir una nueva que queda como ficha para siempre. Por eso
+// es una sola función para las dos, y no dos copias que se separen.
+const TEXTOS = {
+  sintomas: { vacio: 'Escribí el síntoma antes de agregarlo.', marcado: 'marcado', ese: 'ese' },
+  etiquetas: { vacio: 'Escribí la etiqueta antes de agregarla.', marcado: 'marcada', ese: 'esa' },
+};
+
+/** Marca o desmarca una entrada del catálogo (`campo`: 'sintomas' o 'etiquetas') en el día. */
+function alternar(estado, fecha, campo, texto) {
   const dia = estado.dias[fecha];
   if (!dia) return rechazo(['Primero elegí el nivel de dolor.']);
-  const marcados = dia.sintomas ?? [];
-  const estaba = marcados.some((s) => normalizar(s) === normalizar(sintoma));
-  const sintomas = estaba ? marcados.filter((s) => normalizar(s) !== normalizar(sintoma)) : [...marcados, sintoma];
-  const resultado = anotarDia(estado, fecha, { sintomas });
+  const marcados = dia[campo] ?? [];
+  const estaba = marcados.some((s) => normalizar(s) === normalizar(texto));
+  const lista = estaba ? marcados.filter((s) => normalizar(s) !== normalizar(texto)) : [...marcados, texto];
+  const resultado = anotarDia(estado, fecha, { [campo]: lista });
   if (!resultado.ok) return resultado;
   return { ok: true, estado: resultado.estado, aviso: null };
 }
 
 /**
- * Un síntoma escrito a mano: se marca en el día y, si es nuevo, entra al
- * catálogo y queda como botón para siempre. Si ya existía escrito de otra
- * forma, se marca el que estaba (RN-03).
+ * Una entrada escrita a mano: se marca en el día y, si es nueva, entra al
+ * catálogo y queda como botón para siempre. Si ya existía escrita de otra
+ * forma, se marca la que estaba (RN-03).
  */
-export function escribirSintoma(estado, fecha, texto) {
+function escribir(estado, fecha, campo, texto) {
   const dia = estado.dias[fecha];
   if (!dia) return rechazo(['Primero elegí el nivel de dolor.']);
-  if (typeof texto !== 'string' || normalizar(texto) === '') return rechazo(['Escribí el síntoma antes de agregarlo.']);
+  if (typeof texto !== 'string' || normalizar(texto) === '') return rechazo([TEXTOS[campo].vacio]);
 
-  const marcados = dia.sintomas ?? [];
+  const marcados = dia[campo] ?? [];
   const yaMarcado = marcados.find((s) => normalizar(s) === normalizar(texto));
-  if (yaMarcado) return { ok: true, estado, aviso: `"${yaMarcado}" ya estaba marcado.` };
+  if (yaMarcado) return { ok: true, estado, aviso: `"${yaMarcado}" ya estaba ${TEXTOS[campo].marcado}.` };
 
   // `anotarDia` ya recorta el texto y usa la forma del catálogo; acá solo se
   // busca para avisar que se marcó uno que ya estaba escrito de otra forma.
-  const delCatalogo = estado.sintomas.find((s) => normalizar(s) === normalizar(texto));
-  const resultado = anotarDia(estado, fecha, { sintomas: [...marcados, texto] });
+  const delCatalogo = estado[campo].find((s) => normalizar(s) === normalizar(texto));
+  const resultado = anotarDia(estado, fecha, { [campo]: [...marcados, texto] });
   if (!resultado.ok) return resultado;
   return {
     ok: true,
     estado: resultado.estado,
-    aviso: delCatalogo && delCatalogo !== texto.trim() ? `Ya estaba en la lista como "${delCatalogo}": se marcó ese.` : null,
+    aviso: delCatalogo && delCatalogo !== texto.trim() ? `Ya estaba en la lista como "${delCatalogo}": se marcó ${TEXTOS[campo].ese}.` : null,
   };
+}
+
+export const alternarSintoma = (estado, fecha, sintoma) => alternar(estado, fecha, 'sintomas', sintoma);
+export const escribirSintoma = (estado, fecha, texto) => escribir(estado, fecha, 'sintomas', texto);
+export const alternarEtiqueta = (estado, fecha, etiqueta) => alternar(estado, fecha, 'etiquetas', etiqueta);
+export const escribirEtiqueta = (estado, fecha, texto) => escribir(estado, fecha, 'etiquetas', texto);
+
+/**
+ * Guarda el comentario del día (CU-04), tal cual se escribió. Vacío lo saca, y
+ * eso se puede deshacer: puede ser un párrafo borrado de un toque.
+ */
+export function escribirComentario(estado, fecha, texto) {
+  const dia = estado.dias[fecha];
+  if (!dia) return rechazo(['Primero elegí el nivel de dolor.']);
+  const nuevo = typeof texto === 'string' ? texto : '';
+  if (nuevo.trim() === (dia.comentario ?? '').trim()) return { ok: true, estado, aviso: null };
+  const resultado = anotarDia(estado, fecha, { comentario: nuevo.trim() });
+  if (!resultado.ok) return resultado;
+  if (nuevo.trim() === '') return { ok: true, estado: resultado.estado, aviso: 'Se sacó el comentario.', deshacer: true };
+  return { ok: true, estado: resultado.estado, aviso: null };
 }
 
 /**

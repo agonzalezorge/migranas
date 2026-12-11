@@ -100,6 +100,14 @@ calculó (D-027). Va en "Evolución", debajo de los gráficos. 482 tests, ronda
 de mutaciones limpia, recorrido a 390 y 320 px (L-026). **Lo próximo es
 T-014** (comentarios y etiquetas del día).
 
+**2026-12-11 · v0.16.0** — T-014 hecha: comentario y etiquetas en el detalle
+del día; las etiquetas con un catálogo, como los síntomas, que un respaldo
+viejo reconstruye desde sus días. En "Evolución", el cruce de cada etiqueta
+con el dolor (D-028). Arreglado de paso un toque que se perdía al salir de un
+campo —comentario u horas— tocando otro botón (L-027). 502 tests, ronda de
+mutaciones limpia, todos los recorridos anteriores de nuevo. **Lo próximo es
+T-015** (¿este tratamiento cambió algo?).
+
 ## El orden, y su motivo
 
 Primero lo que hace que los datos existan y no se pierdan (T-001 a T-005).
@@ -123,7 +131,7 @@ se pierden al recargar no sirve de nada.
 | T-011 | **CU-08**: la medicación del mes, por medicamento | **Hecha** (v0.13.0) | T-006, T-010 |
 | T-012 | **CU-06**: evolución mes a mes | **Hecha** (v0.14.0) | T-008 |
 | T-013 | **CU-07**: promedio por día de la semana | **Hecha** (v0.15.0) | T-008 |
-| T-014 | **CU-04** y **CU-10**: comentarios y etiquetas | Pendiente | T-004 |
+| T-014 | **CU-04** y **CU-10**: comentarios y etiquetas | **Hecha** (v0.16.0) | T-004 |
 | T-015 | **CU-09**: ¿este tratamiento cambió algo? | Pendiente | T-010, T-012 |
 | T-016 | **CU-15**: la rejilla por día de la semana | Pendiente | T-012, T-013 |
 | T-017 | **CU-14**: instrucciones de la app | Pendiente | T-011 |

@@ -69,17 +69,22 @@ export function leerGuardado(guardado) {
   }
   descartar(malosMedicamentos.length, 'medicamentos', malosMedicamentos);
 
-  // ── El catálogo de síntomas ──
-  const malosSintomas = [];
-  for (const [i, s] of comoLista(guardado.sintomas, 'síntomas', incidencias).entries()) {
-    if (typeof s !== 'string' || normalizar(s) === '') { malosSintomas.push(`#${i + 1}: está vacío`); continue; }
-    if (estado.sintomas.some((otro) => normalizar(otro) === normalizar(s))) {
-      malosSintomas.push(`#${i + 1}: "${s}" está repetido`);
-      continue;
+  // ── Los catálogos de síntomas y de etiquetas ──
+  //
+  // Un respaldo de antes de las etiquetas (T-014) no trae la suya: se lee como
+  // una lista vacía, y se completa con las de los días, más abajo.
+  for (const [campo, nombre] of [['sintomas', 'síntomas'], ['etiquetas', 'etiquetas']]) {
+    const malos = [];
+    for (const [i, s] of comoLista(guardado[campo], nombre, incidencias).entries()) {
+      if (typeof s !== 'string' || normalizar(s) === '') { malos.push(`#${i + 1}: está vacío`); continue; }
+      if (estado[campo].some((otro) => normalizar(otro) === normalizar(s))) {
+        malos.push(`#${i + 1}: "${s}" está repetido`);
+        continue;
+      }
+      estado[campo].push(s);
     }
-    estado.sintomas.push(s);
+    descartar(malos.length, nombre, malos);
   }
-  descartar(malosSintomas.length, 'síntomas', malosSintomas);
 
   // ── Los días ──
   const malosDias = [];
@@ -91,10 +96,12 @@ export function leerGuardado(guardado) {
     for (const [fecha, dia] of Object.entries(dias ?? {})) {
       const errores = validarDia(fecha, dia);
       if (errores.length > 0) { malosDias.push(`${fecha}: ${errores.join(' ')}`); continue; }
-      // Un síntoma de un día que no está en el catálogo se agrega: el día es el
-      // dato, y el catálogo se puede reconstruir a partir de él.
-      for (const sintoma of dia.sintomas ?? []) {
-        if (!estado.sintomas.some((s) => normalizar(s) === normalizar(sintoma))) estado.sintomas.push(sintoma);
+      // Un síntoma o una etiqueta de un día que no está en su catálogo se
+      // agrega: el día es el dato, y el catálogo se reconstruye a partir de él.
+      for (const campo of ['sintomas', 'etiquetas']) {
+        for (const escrito of dia[campo] ?? []) {
+          if (!estado[campo].some((s) => normalizar(s) === normalizar(escrito))) estado[campo].push(escrito);
+        }
       }
       estado.dias[fecha] = dia;
     }

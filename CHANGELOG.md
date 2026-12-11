@@ -4,6 +4,20 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.16.0 — 2026-12-11
+
+### Nuevo
+- **Etiquetas** en el detalle del día: se escriben una vez y quedan como
+  botón, como los síntomas.
+- **Comentario** del día, que se guarda al salir del campo; vaciarlo se puede
+  deshacer.
+- **Por etiqueta**, en la pestaña Evolución: el promedio de los días con cada
+  etiqueta al lado del de los demás días, cada uno con sobre cuántos días.
+
+### Arreglos
+- Al salir de un campo (las horas del dolor, ahora también el comentario)
+  tocando directamente otro botón, ese toque se perdía. Ahora llega.
+
 ## 0.15.0 — 2026-12-11
 
 ### Nuevo

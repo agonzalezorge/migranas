@@ -232,9 +232,9 @@ body {
   color: var(--texto-suave);
 }
 
-input, button { font: inherit; }
+input, button, textarea { font: inherit; }
 
-input[type="date"], input[type="time"], input[type="text"] {
+input[type="date"], input[type="time"], input[type="text"], textarea {
   min-height: 2.75rem;
   padding: 0.375rem 0.625rem;
   border: 1px solid var(--borde);
@@ -298,6 +298,11 @@ legend { font-weight: 600; padding: 0; margin-bottom: 0.5rem; }
 }
 
 .agregar input { flex: 1; min-width: 0; }
+
+/* El comentario (CU-04): el ancho de la tarjeta, y que crezca hacia abajo. */
+.comentario { display: flex; flex-direction: column; gap: 0.5rem; font-weight: 600; margin-top: 1rem; }
+.comentario textarea { width: 100%; box-sizing: border-box; font-weight: 400; resize: vertical; line-height: 1.4; }
+.comentario + .suave { margin: 0.25rem 0 0; font-size: 0.8125rem; }
 
 .agregar button {
   min-height: 2.75rem;
@@ -767,6 +772,14 @@ input[type="number"] {
   color: var(--texto-suave);
   padding-top: 0.125rem;
 }
+
+/* ── Por etiqueta (CU-10) ─────────────────────────────────────────────────── */
+
+.cruces { list-style: none; padding: 0; margin: 0.5rem 0 0; }
+.cruces > li + li { margin-top: 1rem; }
+.cruces h3 { margin: 0 0 0.125rem; font-size: 1rem; overflow-wrap: anywhere; }
+.valor-cruce { white-space: nowrap; }
+.valor-cruce .suave { font-size: 0.8125rem; }
 </style>
 </head>
 <body>
@@ -780,7 +793,7 @@ input[type="number"] {
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.15.0";
+globalThis.__MIGRANAS_VERSION__ = "0.16.0";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.
@@ -1069,6 +1082,8 @@ function estadoVacio() {
     tratamientos: [],
     medicamentos: [],
     sintomas: [],
+    // Como los síntomas: una etiqueta escrita una vez queda como botón (D-028).
+    etiquetas: [],
     siguienteId: 1,
     // La fecha en que se convirtieron los días de la escala vieja (RN-08), o
     // `null` si nunca. Que quede escrito es lo que permite decir, al lado de un
@@ -1264,17 +1279,20 @@ function anotarDia(estado, fecha, datos) {
   const errores = validarDia(fecha, dia);
   if (errores.length > 0) return fallo(errores);
 
-  let sintomas = estado.sintomas;
-  if (dia.sintomas) {
-    dia.sintomas = dia.sintomas.map((escrito) => {
-      const existente = sintomas.find((s) => normalizar(s) === normalizar(escrito));
+  // Síntomas y etiquetas, igual: lo que no estaba en su catálogo entra; lo que
+  // estaba escrito de otra forma se guarda con la forma del catálogo.
+  const catalogos = { sintomas: estado.sintomas, etiquetas: estado.etiquetas };
+  for (const campo of ['sintomas', 'etiquetas']) {
+    if (!dia[campo]) continue;
+    dia[campo] = dia[campo].map((escrito) => {
+      const existente = catalogos[campo].find((s) => normalizar(s) === normalizar(escrito));
       if (existente) return existente;
-      sintomas = [...sintomas, escrito];
+      catalogos[campo] = [...catalogos[campo], escrito];
       return escrito;
     });
   }
 
-  return exito({ ...estado, sintomas, dias: { ...estado.dias, [fecha]: dia } });
+  return exito({ ...estado, ...catalogos, dias: { ...estado.dias, [fecha]: dia } });
 }
 
 /**
@@ -1588,17 +1606,22 @@ function leerGuardado(guardado) {
   }
   descartar(malosMedicamentos.length, 'medicamentos', malosMedicamentos);
 
-  // ── El catálogo de síntomas ──
-  const malosSintomas = [];
-  for (const [i, s] of comoLista(guardado.sintomas, 'síntomas', incidencias).entries()) {
-    if (typeof s !== 'string' || normalizar(s) === '') { malosSintomas.push(`#${i + 1}: está vacío`); continue; }
-    if (estado.sintomas.some((otro) => normalizar(otro) === normalizar(s))) {
-      malosSintomas.push(`#${i + 1}: "${s}" está repetido`);
-      continue;
+  // ── Los catálogos de síntomas y de etiquetas ──
+  //
+  // Un respaldo de antes de las etiquetas (T-014) no trae la suya: se lee como
+  // una lista vacía, y se completa con las de los días, más abajo.
+  for (const [campo, nombre] of [['sintomas', 'síntomas'], ['etiquetas', 'etiquetas']]) {
+    const malos = [];
+    for (const [i, s] of comoLista(guardado[campo], nombre, incidencias).entries()) {
+      if (typeof s !== 'string' || normalizar(s) === '') { malos.push(`#${i + 1}: está vacío`); continue; }
+      if (estado[campo].some((otro) => normalizar(otro) === normalizar(s))) {
+        malos.push(`#${i + 1}: "${s}" está repetido`);
+        continue;
+      }
+      estado[campo].push(s);
     }
-    estado.sintomas.push(s);
+    descartar(malos.length, nombre, malos);
   }
-  descartar(malosSintomas.length, 'síntomas', malosSintomas);
 
   // ── Los días ──
   const malosDias = [];
@@ -1610,10 +1633,12 @@ function leerGuardado(guardado) {
     for (const [fecha, dia] of Object.entries(dias ?? {})) {
       const errores = validarDia(fecha, dia);
       if (errores.length > 0) { malosDias.push(`${fecha}: ${errores.join(' ')}`); continue; }
-      // Un síntoma de un día que no está en el catálogo se agrega: el día es el
-      // dato, y el catálogo se puede reconstruir a partir de él.
-      for (const sintoma of dia.sintomas ?? []) {
-        if (!estado.sintomas.some((s) => normalizar(s) === normalizar(sintoma))) estado.sintomas.push(sintoma);
+      // Un síntoma o una etiqueta de un día que no está en su catálogo se
+      // agrega: el día es el dato, y el catálogo se reconstruye a partir de él.
+      for (const campo of ['sintomas', 'etiquetas']) {
+        for (const escrito of dia[campo] ?? []) {
+          if (!estado[campo].some((s) => normalizar(s) === normalizar(escrito))) estado[campo].push(escrito);
+        }
       }
       estado.dias[fecha] = dia;
     }
@@ -1809,42 +1834,70 @@ function fijarHora(estado, fecha, campo, valor) {
   return { ok: true, estado: resultado.estado, aviso: null };
 }
 
-/** Marca o desmarca un síntoma del catálogo en el día. */
-function alternarSintoma(estado, fecha, sintoma) {
+// Síntomas y etiquetas se marcan igual (D-016, D-028): fichas que se tocan, y
+// un campo para escribir una nueva que queda como ficha para siempre. Por eso
+// es una sola función para las dos, y no dos copias que se separen.
+const TEXTOS = {
+  sintomas: { vacio: 'Escribí el síntoma antes de agregarlo.', marcado: 'marcado', ese: 'ese' },
+  etiquetas: { vacio: 'Escribí la etiqueta antes de agregarla.', marcado: 'marcada', ese: 'esa' },
+};
+
+/** Marca o desmarca una entrada del catálogo (`campo`: 'sintomas' o 'etiquetas') en el día. */
+function alternar(estado, fecha, campo, texto) {
   const dia = estado.dias[fecha];
   if (!dia) return rechazo(['Primero elegí el nivel de dolor.']);
-  const marcados = dia.sintomas ?? [];
-  const estaba = marcados.some((s) => normalizar(s) === normalizar(sintoma));
-  const sintomas = estaba ? marcados.filter((s) => normalizar(s) !== normalizar(sintoma)) : [...marcados, sintoma];
-  const resultado = anotarDia(estado, fecha, { sintomas });
+  const marcados = dia[campo] ?? [];
+  const estaba = marcados.some((s) => normalizar(s) === normalizar(texto));
+  const lista = estaba ? marcados.filter((s) => normalizar(s) !== normalizar(texto)) : [...marcados, texto];
+  const resultado = anotarDia(estado, fecha, { [campo]: lista });
   if (!resultado.ok) return resultado;
   return { ok: true, estado: resultado.estado, aviso: null };
 }
 
 /**
- * Un síntoma escrito a mano: se marca en el día y, si es nuevo, entra al
- * catálogo y queda como botón para siempre. Si ya existía escrito de otra
- * forma, se marca el que estaba (RN-03).
+ * Una entrada escrita a mano: se marca en el día y, si es nueva, entra al
+ * catálogo y queda como botón para siempre. Si ya existía escrita de otra
+ * forma, se marca la que estaba (RN-03).
  */
-function escribirSintoma(estado, fecha, texto) {
+function escribir(estado, fecha, campo, texto) {
   const dia = estado.dias[fecha];
   if (!dia) return rechazo(['Primero elegí el nivel de dolor.']);
-  if (typeof texto !== 'string' || normalizar(texto) === '') return rechazo(['Escribí el síntoma antes de agregarlo.']);
+  if (typeof texto !== 'string' || normalizar(texto) === '') return rechazo([TEXTOS[campo].vacio]);
 
-  const marcados = dia.sintomas ?? [];
+  const marcados = dia[campo] ?? [];
   const yaMarcado = marcados.find((s) => normalizar(s) === normalizar(texto));
-  if (yaMarcado) return { ok: true, estado, aviso: `"${yaMarcado}" ya estaba marcado.` };
+  if (yaMarcado) return { ok: true, estado, aviso: `"${yaMarcado}" ya estaba ${TEXTOS[campo].marcado}.` };
 
   // `anotarDia` ya recorta el texto y usa la forma del catálogo; acá solo se
   // busca para avisar que se marcó uno que ya estaba escrito de otra forma.
-  const delCatalogo = estado.sintomas.find((s) => normalizar(s) === normalizar(texto));
-  const resultado = anotarDia(estado, fecha, { sintomas: [...marcados, texto] });
+  const delCatalogo = estado[campo].find((s) => normalizar(s) === normalizar(texto));
+  const resultado = anotarDia(estado, fecha, { [campo]: [...marcados, texto] });
   if (!resultado.ok) return resultado;
   return {
     ok: true,
     estado: resultado.estado,
-    aviso: delCatalogo && delCatalogo !== texto.trim() ? `Ya estaba en la lista como "${delCatalogo}": se marcó ese.` : null,
+    aviso: delCatalogo && delCatalogo !== texto.trim() ? `Ya estaba en la lista como "${delCatalogo}": se marcó ${TEXTOS[campo].ese}.` : null,
   };
+}
+
+const alternarSintoma = (estado, fecha, sintoma) => alternar(estado, fecha, 'sintomas', sintoma);
+const escribirSintoma = (estado, fecha, texto) => escribir(estado, fecha, 'sintomas', texto);
+const alternarEtiqueta = (estado, fecha, etiqueta) => alternar(estado, fecha, 'etiquetas', etiqueta);
+const escribirEtiqueta = (estado, fecha, texto) => escribir(estado, fecha, 'etiquetas', texto);
+
+/**
+ * Guarda el comentario del día (CU-04), tal cual se escribió. Vacío lo saca, y
+ * eso se puede deshacer: puede ser un párrafo borrado de un toque.
+ */
+function escribirComentario(estado, fecha, texto) {
+  const dia = estado.dias[fecha];
+  if (!dia) return rechazo(['Primero elegí el nivel de dolor.']);
+  const nuevo = typeof texto === 'string' ? texto : '';
+  if (nuevo.trim() === (dia.comentario ?? '').trim()) return { ok: true, estado, aviso: null };
+  const resultado = anotarDia(estado, fecha, { comentario: nuevo.trim() });
+  if (!resultado.ok) return resultado;
+  if (nuevo.trim() === '') return { ok: true, estado: resultado.estado, aviso: 'Se sacó el comentario.', deshacer: true };
+  return { ok: true, estado: resultado.estado, aviso: null };
 }
 
 /**
@@ -2851,6 +2904,57 @@ function promedioPorDiaDeLaSemana(estado, hoy) {
     anotados: fechas.length,
     convertidos,
   };
+}
+
+// ── src/core/etiquetas.js ───────────────────────────────────────
+// Cruzar etiquetas con el dolor (CU-10): para cada etiqueta, cómo fueron los
+// días que la tienen y cómo fueron los demás.
+//
+// Son dos promedios puestos uno al lado del otro, cada uno con sobre cuántos
+// días se calculó (RN-02). **No dicen que la etiqueta cause nada** (RN-05):
+// una noche mala puede venir por el dolor, y no al revés. La app pone los
+// números; qué significan se habla en la consulta.
+//
+// Se compara contra **los demás días anotados**, no contra todos: un día sin
+// anotar no tiene nivel, y no entra en ningún promedio (regla 3).
+//
+// No toca el navegador (regla 2).
+
+
+const vacio = () => ({ anotados: 0, conDolor: 0, suma: 0 });
+const cerrar = ({ suma, ...g }) => ({ ...g, promedio: g.anotados === 0 ? null : suma / g.anotados });
+
+/**
+ * Una entrada por etiqueta usada en algún día: `{ etiqueta, con, sin }`, donde
+ * `con` y `sin` son `{ anotados, conDolor, promedio }`. Ordenadas por cuántos
+ * días la tienen, de más a menos, y después por nombre. Una etiqueta del
+ * catálogo que ningún día usa no aparece: no hay nada que cruzar.
+ *
+ * Los días con fecha posterior a `hoy` (de un respaldo editado a mano) no
+ * entran.
+ */
+function cruceDeEtiquetas(estado, hoy) {
+  const dias = Object.entries(estado.dias).filter(([fecha]) => fecha <= hoy).map(([, dia]) => dia);
+  const nombres = new Map(estado.etiquetas.map((e) => [normalizar(e), e]));
+  const usadas = new Map();
+  for (const dia of dias) {
+    for (const e of dia.etiquetas ?? []) {
+      const clave = normalizar(e);
+      if (!usadas.has(clave)) usadas.set(clave, { etiqueta: nombres.get(clave) ?? e, con: vacio(), sin: vacio() });
+    }
+  }
+  for (const dia of dias) {
+    const suyas = new Set((dia.etiquetas ?? []).map(normalizar));
+    for (const [clave, cruce] of usadas) {
+      const lado = suyas.has(clave) ? cruce.con : cruce.sin;
+      lado.anotados += 1;
+      lado.suma += dia.nivel;
+      if (dia.nivel !== SIN_DOLOR) lado.conDolor += 1;
+    }
+  }
+  return [...usadas.values()]
+    .map((c) => ({ etiqueta: c.etiqueta, con: cerrar(c.con), sin: cerrar(c.sin) }))
+    .sort((a, b) => b.con.anotados - a.con.anotados || a.etiqueta.localeCompare(b.etiqueta, 'es'));
 }
 
 // ── src/datos/instalacion.js ────────────────────────────────────
@@ -4687,6 +4791,56 @@ function dibujarSemana({ hoy, estado }) {
     </section>`;
 }
 
+// ── src/ui/pantallas/etiquetas.js ───────────────────────────────
+// Cruzar etiquetas con el dolor (CU-10): por cada etiqueta, el promedio de los
+// días que la tienen al lado del de los demás días anotados, cada uno con
+// sobre cuántos días se calculó (RN-02).
+//
+// Sin colores ni flechas de "más" o "menos" (RN-05): son dos números, y la
+// tarjeta dice que dos números distintos no dicen qué causó qué.
+//
+// Devuelve texto: no toca el navegador, se prueba con `node --test`.
+
+
+
+const cuantosDias = (n) => (n === 1 ? '1 día' : `${n} días`);
+
+function lado(titulo, g) {
+  const valor = g.promedio === null
+    ? '<span class="suave">sin días</span>'
+    : `<strong>${formatearDecimal(g.promedio)}</strong> <span class="suave">${cuantosDias(g.anotados)}</span>`;
+  return `<li><span>${titulo}</span><span class="valor-cruce">${valor}</span></li>`;
+}
+
+/**
+ * @param {object} datos
+ * @param {string} datos.hoy
+ * @param {object} datos.estado
+ */
+function dibujarEtiquetas({ hoy, estado }) {
+  // Sin nada anotado, la evolución ya lo dice arriba.
+  if (Object.keys(estado.dias).length === 0) return '';
+  const cruces = cruceDeEtiquetas(estado, hoy);
+  const lista = cruces.length === 0
+    ? '<p>Ningún día tiene etiquetas todavía. Se agregan en el detalle de cada día.</p>'
+    : `<ul class="cruces">${cruces.map((c) => `
+        <li>
+          <h3>${escapar(c.etiqueta)}</h3>
+          <ul class="cuentas">
+            ${lado('Días con la etiqueta', c.con)}
+            ${lado('Los demás días', c.sin)}
+          </ul>
+        </li>`).join('')}
+      </ul>`;
+  return `
+    <section class="tarjeta etiquetas" id="etiquetas">
+      <h2>Por etiqueta</h2>
+      <p class="suave">El promedio de dolor de los días con cada etiqueta, al lado del de los
+        demás días anotados. Que sean distintos no dice qué causó qué.</p>
+      ${lista}
+    </section>`;
+}
+
 // ── src/ui/pantallas/inicio.js ──────────────────────────────────
 // La pantalla de inicio: el formulario del día (CU-01).
 //
@@ -4699,6 +4853,7 @@ function dibujarSemana({ hoy, estado }) {
 //
 // Es una función que recibe datos y devuelve texto: no toca el navegador, así
 // que se prueba con `node --test`. Escuchar los toques es cosa de `app.js`.
+
 
 
 
@@ -4746,7 +4901,7 @@ function dibujarInicio({
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
     ${navegacion(pantalla)}
     ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado, editable, mensaje, formulario }) : ''}
-    ${pantalla === 'evolucion' ? dibujarEvolucion({ hoy, estado, mesEvolucion }) + dibujarSemana({ hoy, estado }) : ''}
+    ${pantalla === 'evolucion' ? dibujarEvolucion({ hoy, estado, mesEvolucion }) + dibujarSemana({ hoy, estado }) + dibujarEtiquetas({ hoy, estado }) : ''}
     ${pantalla === 'tratamientos' ? dibujarTratamientos({ hoy, estado, editable, mensaje, formulario }) : ''}
     ${pantalla !== 'dia' ? '' : `
     ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}
@@ -4845,26 +5000,46 @@ function tarjetaDeDetalle({ fecha, estado, editable, mensaje }) {
         ${duracion(dia)}
       </fieldset>`;
 
-  const marcados = new Set((dia.sintomas ?? []).map(normalizar));
-  const sintomas = estado.sintomas.map((s) => `
-        <button type="button" class="ficha" data-accion="sintoma" data-sintoma="${escapar(s)}"
-          aria-pressed="${marcados.has(normalizar(s))}"${apagado}>${escapar(s)}</button>`).join('');
-
   return `
     <section class="tarjeta detalle">
       <h2>Si querés, más detalle</h2>
       ${dibujarMensaje(mensaje)}
       ${horas}
-      <fieldset class="sintomas">
-        <legend>Síntomas</legend>
-        ${sintomas ? `<div class="fichas">${sintomas}</div>` : '<p class="suave">Todavía no hay ninguno en la lista. El que escribas queda como botón.</p>'}
-        <form class="agregar" data-formulario="sintoma">
-          <input type="text" name="sintoma" placeholder="Otro síntoma" aria-label="Otro síntoma"
+      ${fichas({
+    dia, catalogo: estado.sintomas, campo: 'sintomas', clave: 'sintoma', titulo: 'Síntomas', otro: 'Otro síntoma', apagado,
+    vacio: 'Todavía no hay ninguno en la lista. El que escribas queda como botón.',
+  })}
+      ${fichas({
+    dia, catalogo: estado.etiquetas, campo: 'etiquetas', clave: 'etiqueta', titulo: 'Etiquetas', otro: 'Otra etiqueta', apagado,
+    vacio: 'Lo que quieras cruzar con el dolor: un viaje, una comida, una noche mala. La que escribas queda como botón.',
+  })}
+      <label class="comentario">Comentario
+        <textarea data-cambio="comentario" rows="3"${apagado}>${escapar(dia.comentario ?? '')}</textarea>
+      </label>
+      <p class="suave">El comentario se guarda al salir del campo.</p>
+    </section>`;
+}
+
+/**
+ * Síntomas y etiquetas: las fichas del catálogo, marcadas las del día, y un
+ * campo para escribir una nueva (D-016, D-028). Se dibujan igual porque se
+ * usan igual.
+ */
+function fichas({ dia, catalogo, campo, clave, titulo, otro, vacio, apagado }) {
+  const marcados = new Set((dia[campo] ?? []).map(normalizar));
+  const botones = catalogo.map((s) => `
+        <button type="button" class="ficha" data-accion="${clave}" data-${clave}="${escapar(s)}"
+          aria-pressed="${marcados.has(normalizar(s))}"${apagado}>${escapar(s)}</button>`).join('');
+  return `
+      <fieldset class="${campo}">
+        <legend>${titulo}</legend>
+        ${botones ? `<div class="fichas">${botones}</div>` : `<p class="suave">${vacio}</p>`}
+        <form class="agregar" data-formulario="${clave}">
+          <input type="text" name="${clave}" placeholder="${otro}" aria-label="${otro}"
             autocomplete="off" enterkeyhint="done"${apagado}>
           <button type="submit"${apagado}>Agregar</button>
         </form>
-      </fieldset>
-    </section>`;
+      </fieldset>`;
 }
 
 function duracion(dia) {
@@ -5028,7 +5203,44 @@ function arrancar() {
   // se vuelve a calcular en cada dibujo contra el estado de ese momento.
   let importacion = null;
 
+  // ── Un dedo apoyado: el redibujo espera (L-027) ──
+  //
+  // Un campo se guarda al salir de él (`change`), y salir de él es apoyar el
+  // dedo en otra cosa. Si el redibujo ocurre en ese momento, el botón que se
+  // está tocando se reemplaza por uno nuevo antes de que el dedo se levante, y
+  // el toque se pierde: se escribe un comentario, se toca "4" y el nivel no
+  // cambia. Mientras dure el toque, el redibujo queda pendiente, y se hace
+  // después.
+  //
+  // "Mientras dure" es **hasta el `click`**, no hasta levantar el dedo: en un
+  // teléfono el foco se mueve (y el campo se guarda) recién después de que el
+  // dedo se levanta, justo antes del `click`. Si el `click` no llega —el dedo
+  // se arrastró—, se suelta igual al rato.
+  let tocando = false;
+  let pendiente = false;
+  let espera = null;
+  const terminarToque = () => {
+    clearTimeout(espera);
+    tocando = false;
+    setTimeout(() => {
+      if (!pendiente) return;
+      pendiente = false;
+      dibujar();
+    }, 0);
+  };
+  document.addEventListener('pointerdown', () => { clearTimeout(espera); tocando = true; }, true);
+  document.addEventListener('pointerup', () => { espera = setTimeout(terminarToque, 500); }, true);
+  document.addEventListener('pointercancel', terminarToque, true);
+  // En captura: corre antes que la delegación de `raiz`, así el toque mismo
+  // dibuja sin esperar.
+  document.addEventListener('click', terminarToque, true);
+
   function dibujar() {
+    if (tocando) {
+      pendiente = true;
+      return;
+    }
+    pendiente = false;
     // Redibujar reemplaza los botones: se recuerda cuál tenía el foco para
     // devolvérselo, y que el teclado o un lector de pantalla no vuelvan al
     // principio en cada toque.
@@ -5141,6 +5353,7 @@ function arrancar() {
     vista.formulario = null;
     if (accion === 'nivel') aplicar(elegirNivel(vista.estado, vista.fecha, Number(boton.dataset.nivel)), 'dia');
     if (accion === 'sintoma') aplicar(alternarSintoma(vista.estado, vista.fecha, boton.dataset.sintoma), 'detalle');
+    if (accion === 'etiqueta') aplicar(alternarEtiqueta(vista.estado, vista.fecha, boton.dataset.etiqueta), 'detalle');
     if (accion === 'ir-a-fecha') irA(boton.dataset.fecha);
     if (accion === 'ir-a-pantalla') irAPantalla(boton.dataset.pantalla);
     if (accion === 'ir-a-mes') irAMes(boton.dataset.mes);
@@ -5284,6 +5497,7 @@ function arrancar() {
     if (campo === 'fecha') irA(evento.target.value);
     if (campo === 'archivo') elegirArchivo(evento.target);
     if (campo === 'excel') elegirExcel(evento.target);
+    if (campo === 'comentario') aplicar(escribirComentario(vista.estado, vista.fecha, evento.target.value), 'detalle');
     if (campo === 'horaInicio' || campo === 'horaFin') {
       aplicar(fijarHora(vista.estado, vista.fecha, campo, evento.target.value), 'detalle');
     }
@@ -5305,6 +5519,9 @@ function arrancar() {
     }
     if (formulario === 'sintoma') {
       aplicar(escribirSintoma(vista.estado, vista.fecha, evento.target.elements.sintoma.value), 'detalle');
+    }
+    if (formulario === 'etiqueta') {
+      aplicar(escribirEtiqueta(vista.estado, vista.fecha, evento.target.elements.etiqueta.value), 'detalle');
     }
     // Una toma: el medicamento sale del botón tocado (`submitter`) o del campo
     // escrito; la hora y la cantidad, de los campos de arriba, que están fuera
@@ -5417,7 +5634,7 @@ function descargar(nombre, contenido) {
 function claveDelFoco(elemento) {
   const datos = elemento?.dataset;
   if (!datos) return null;
-  for (const [clave, atributo] of [['pantalla', 'data-pantalla'], ['flecha', 'data-flecha'], ['toma', 'data-toma'], ['accion', 'data-accion'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha'], ['enviar', 'data-enviar']]) {
+  for (const [clave, atributo] of [['pantalla', 'data-pantalla'], ['flecha', 'data-flecha'], ['toma', 'data-toma'], ['accion', 'data-accion'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['etiqueta', 'data-etiqueta'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha'], ['enviar', 'data-enviar']]) {
     if (datos[clave] !== undefined) return `[${atributo}="${CSS.escape(datos[clave])}"]`;
   }
   return null;

@@ -512,3 +512,26 @@ CU-07 dejó el qué; esto es el cómo, y se puede cambiar.
 - **No muestra los días con dolor por día de la semana**: CU-07 pide el
   promedio. El conteo se calcula (`conDolor`) para la rejilla, pero no se
   muestra todavía.
+
+## D-028 · Comentario y etiquetas (agente, 2026-12-11)
+
+CU-04 y CU-10 dejaron el qué; esto es el cómo, y se puede cambiar.
+
+- **Las etiquetas funcionan como los síntomas** (D-016): fichas que se tocan,
+  y una escrita a mano queda como ficha para siempre, aunque se desmarque. Dos
+  formas distintas de hacer lo mismo en la misma tarjeta serían dos cosas que
+  aprender. El código es uno solo para los dos (`anotar.js`).
+- **Por eso el estado tiene un catálogo `etiquetas`**, igual que `sintomas`.
+  No hizo falta subir la versión del modelo: un respaldo de antes no lo trae, se
+  lee como vacío y se completa con las etiquetas de sus días.
+- **El comentario se guarda al salir del campo**, como las horas, sin botón.
+  Vaciarlo lo saca, con "Deshacer": puede ser un párrafo borrado de un toque.
+- **El cruce compara contra los demás días anotados**, no contra todos: un día
+  sin anotar no tiene nivel (regla 3). Dos promedios, cada uno con sus días,
+  sin color ni flecha, y la tarjeta dice que distintos no quiere decir que uno
+  cause el otro (RN-05).
+- **El mismo día, no el siguiente.** Una etiqueta como "dormí mal" puede pesar
+  en el dolor de mañana; el cruce mira el día en que se anotó. Si hace falta
+  "el día después", se agrega como otra columna.
+- **Solo las etiquetas usadas**, de la más usada a la menos.
+- **En la pestaña "Evolución"**, debajo del día de la semana.

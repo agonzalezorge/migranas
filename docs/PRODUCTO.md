@@ -137,16 +137,16 @@ importación no pueda conocer.
 
 | # | Caso | Estado |
 |---|---|---|
-| CU-01 | Anotar el nivel de dolor del día | **Hecho** (v0.6.0; comentario y etiquetas, con CU-04 y CU-10) |
+| CU-01 | Anotar el nivel de dolor del día | **Hecho** (v0.6.0; comentario y etiquetas, v0.16.0) |
 | CU-02 | Anotar una toma de medicación de rescate | **Hecho** (v0.8.0) |
 | CU-03 | Marcar un tratamiento crónico por período | **Hecho** (v0.12.0) |
-| CU-04 | Escribir el comentario del día | Pendiente |
+| CU-04 | Escribir el comentario del día | **Hecho** (v0.16.0) |
 | CU-05 | Ver el mes: calendario y resumen | **Hecho** (v0.10.0; el bloque de medicación, v0.13.0) |
 | CU-06 | Ver la evolución mes a mes | **Hecho** (v0.14.0) |
 | CU-07 | Ver el promedio por día de la semana | **Hecho** (v0.15.0) |
 | CU-08 | Ver la medicación del mes, por medicamento | **Hecho** (v0.13.0) |
 | CU-09 | Ver si un tratamiento cambió algo | Pendiente |
-| CU-10 | Cruzar etiquetas con el dolor | Pendiente |
+| CU-10 | Cruzar etiquetas con el dolor | **Hecho** (v0.16.0) |
 | CU-11 | Bajar un respaldo y volver a cargarlo | **Hecho** (v0.7.0) |
 | CU-12 | Importar el Excel (una vez) | **Hecho** (v0.11.0) |
 | CU-13 | Corregir y borrar lo anotado | **Hecho** (v0.9.0) |
@@ -171,6 +171,15 @@ campo para escribir uno que no está: al guardarlo, **pasa a ser un botón más*
 para siempre, aunque después se desmarque. Se comparan normalizados (RN-03):
 escribir uno que ya existe con otras mayúsculas o tildes marca el que ya estaba.
 La lista empieza vacía; la arma el usuario.
+
+**Comentario y etiquetas** (v0.16.0, CU-04 y CU-10, D-028): van en la misma
+tarjeta de detalle, debajo de los síntomas. Las etiquetas funcionan como los
+síntomas —fichas que se tocan, y una escrita queda como ficha—. El comentario
+es un campo de texto que se guarda al salir de él; vaciarlo lo saca, con
+"Deshacer". En la pestaña "Evolución", la tarjeta "Por etiqueta" pone, para
+cada etiqueta usada, el promedio de los días que la tienen al lado del de los
+demás días anotados, cada uno con sus días, y dice que eso no muestra qué
+causó qué.
 
 La app abre en el día de hoy. Si hoy ya está anotado, lo muestra y deja
 corregirlo. Si hay días anteriores sin anotar, lo dice sin regañar y deja saltar a
