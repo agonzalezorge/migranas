@@ -1,0 +1,80 @@
+# Lecciones
+
+> Se agregan al final. Una lección entra acá cuando costó un bug de verdad.
+> Las primeras siete son heredadas de Viajecor, el proyecto hermano.
+
+## L-001 · Un cálculo con un límite de filas escrito a mano miente en silencio
+
+El Excel original sumaba rangos fijos (`$G$8:$G$1027`). El día que el registro
+pasa de esa fila, los totales dan mal **sin ningún aviso**. No falla: miente. Por
+eso ningún cálculo de este proyecto tiene un tope escrito a mano.
+
+## L-002 · Agrupar texto sin normalizar parte un total en dos
+
+`Ibuprofeno` e `ibuprofeno ` se ven iguales en la pantalla y son dos
+medicamentos distintos para el conteo. Se guarda como se escribió, se compara
+normalizado, y el autocompletado está para que la segunda vez elijas la forma que
+ya existe.
+
+## L-003 · Un parámetro nuevo con valor por defecto no migra el código: lo deja atrás en silencio
+
+Agregar un parámetro con un default parece compatible. Lo que hace es dejar todas
+las llamadas viejas pasando el valor viejo, sin fallar y sin decirlo — y el día
+que ese parámetro empieza a importar, el daño ya está repartido por toda la app.
+Si algo así es inevitable, la contramedida es una **guardia de construcción que
+cuente las llamadas**, no la buena memoria.
+
+## L-004 · Una guardia hay que probarla rompiendo algo real, en el lugar donde el error ocurre
+
+Una guardia que no encuentra lo que busca es peor que ninguna: da la tranquilidad
+sin dar la garantía. En Viajecor hubo tres que parecían funcionar y no veían nada
+—una blanqueaba las plantillas, donde vive toda la interfaz; otra era ciega en el
+archivo más grande del proyecto por una comilla dentro de una expresión regular—.
+Se probaron en fragmentos inventados, que es donde el código no vive.
+
+**Y la herramienta de la guardia también necesita sus propios tests.**
+
+## L-005 · Un fallback que no avisa convierte un bug en una nada
+
+Una defensa silenciosa —"si la pantalla pedida no es válida, mostrar la de
+inicio"— no distingue un caso raro de un botón que alguien puso a propósito. En
+Viajecor dejó tres botones mudos: no fallaban, no avisaban, no pasaba nada al
+tocarlos. Si el destino era alcanzable y la app decidió no ir, lo correcto es ir.
+
+## L-006 · Un test que nombra un caso no cubre el segundo caso que llega después
+
+Los tests decían "los ahorros conjuntos avisan cuántos movimientos esconden". Al
+día siguiente apareció una segunda pestaña que no avisaba nada, y **los tests
+siguieron pasando**: comprobaban lo que comprobaban, y seguía siendo cierto.
+Cuando la app tiene una lista de cosas que deben comportarse igual, el test
+recorre la lista, no nombra un elemento.
+
+## L-007 · Un elemento que no entra a lo ancho no se corta: ensancha la página
+
+Una fila de botones en `display: flex` **sin `flex-wrap`** no se corta ni se
+apila: desborda. Y un navegador de celular, ante una página más ancha que la
+pantalla, no muestra scroll horizontal — **achica la página entera**. En Viajecor
+eso hizo que toda la app se viera un 12 % más chica y que la barra de abajo
+quedara fuera de la pantalla, y el error no se parecía en nada a su causa.
+
+Vale doble acá, donde hay una tabla de doce columnas (CU-15): **la tabla se
+desliza, la página no se ensancha**. Se comprueba midiendo `window.innerWidth`
+en el navegador: si no da 390, algo desbordó.
+
+Y la nota general: **ningún test de este proyecto mira el CSS**, a propósito —
+testear hojas de estilo es caro y frágil. El precio es que los errores de estilo
+**solo los encuentra el navegador**, y por eso el recorrido no es opcional.
+
+## L-008 · Un conteo hecho a mano se equivoca; el archivo trae con qué contrastarlo
+
+La primera lectura del Excel (2026-12-11, en el chat de Viajecor) informó mal dos
+de las tres categorías de medicación: tomas de más en una, y fechas
+corridas un día en otra. El resumen se armó a mano a partir de una lectura
+correcta, y ahí se rompió. Se descubrió al releer el archivo desde cero en este
+repositorio y **sumar las filas de resumen que el propio Excel trae al pie de
+cada hoja**.
+
+La contramedida va en el importador (T-009): la previa se contrasta sola contra
+esos totales, hoja por hoja, y si no coinciden lo dice. Y la regla general: un
+número que va a una consulta médica no se transcribe, se calcula y se contrasta.
+

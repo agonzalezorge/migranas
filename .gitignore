@@ -1,0 +1,6 @@
+# Datos reales del usuario: nunca en el repositorio (RN-09).
+*.xlsx
+*.xls
+*.csv
+respaldo*.json
+migranas-*.json

@@ -1,0 +1,132 @@
+# Plan — Migrañas
+
+> Qué hay que hacer, en qué orden y por qué ese orden. Sin instrucción específica
+> del usuario, este archivo manda.
+
+## Dónde estamos
+
+**2026-12-11** — Excel leído y contado; las cinco dudas de la importación,
+respondidas por el usuario (ver `DECISIONES.md`, D-001 a D-006). Documentos
+escritos. **Lo próximo es T-001.**
+
+## El orden, y su motivo
+
+Primero lo que hace que los datos existan y no se pierdan (T-001 a T-005).
+Después lo que los explica (T-006 en adelante). Un gráfico lindo sobre datos que
+se pierden al recargar no sirve de nada.
+
+| # | Tarea | Estado | Depende de |
+|---|---|---|---|
+| T-000 | Leer el Excel, resolver dudas, escribir los documentos | **Hecha** | — |
+| T-001 | El esqueleto: build, tests, guardia de red, un HTML que abre | Pendiente | — |
+| T-002 | El modelo de datos y sus validaciones (`core/modelo.js`) | Pendiente | T-001 |
+| T-003 | Guardar y leer del dispositivo, con migración e incidencias | Pendiente | T-002 |
+| T-004 | **CU-01**: anotar el dolor del día, en un toque | Pendiente | T-003 |
+| T-005 | **CU-11**: bajar un respaldo y volver a cargarlo | Pendiente | T-003 |
+| T-006 | **CU-02**: tomas de rescate | Pendiente | T-004 |
+| T-007 | **CU-13**: corregir y borrar, con deshacer | Pendiente | T-004 |
+| T-008 | **CU-05**: el mes, con calendario | Pendiente | T-004 |
+| T-009 | **CU-12**: importar el Excel, con previa y recodificación | Pendiente | T-005 |
+| T-010 | **CU-03**: tratamientos crónicos por período | Pendiente | T-006 |
+| T-011 | **CU-08**: la medicación del mes, por medicamento | Pendiente | T-006, T-010 |
+| T-012 | **CU-06**: evolución mes a mes | Pendiente | T-008 |
+| T-013 | **CU-07**: promedio por día de la semana | Pendiente | T-008 |
+| T-014 | **CU-04** y **CU-10**: comentarios y etiquetas | Pendiente | T-004 |
+| T-015 | **CU-09**: ¿este tratamiento cambió algo? | Pendiente | T-010, T-012 |
+| T-016 | **CU-15**: la rejilla por día de la semana | Pendiente | T-012, T-013 |
+| T-017 | **CU-14**: instrucciones de la app | Pendiente | T-011 |
+
+### T-001 · El esqueleto
+
+Lo mismo que en Viajecor y por el mismo motivo: `src/` partido en módulos,
+`tools/build.mjs` que los concatena en `dist/migranas.html`, y **las guardias
+desde el primer día**:
+
+- **Privacidad**: ninguna URL, ningún `fetch`, ningún recurso externo en el
+  resultado. Es la regla 1 y es la única que, si se rompe, no se puede arreglar
+  "después".
+- **Sintaxis**: que el archivo generado al menos se pueda leer.
+- **Módulos**: que no haya dos exports con el mismo nombre y que todo lo que se
+  importe esté en la lista del constructor.
+
+Que esto esté antes que cualquier función es deliberado: una guardia que se
+agrega el día 40 encuentra 40 días de errores ya repartidos.
+
+**Qué traer de Viajecor** (`agonzalezorge/viajecor`, sin dependencias, archivos
+sueltos que se copian y andan). Para leerlo, este chat tiene que agregar ese
+repositorio a la sesión; hoy solo ve `migranas`.
+
+| Archivo | Para qué | Cuándo |
+|---|---|---|
+| `tools/build.mjs` | El constructor | T-001 |
+| `tools/privacidad.mjs` | Guardia de cero red | T-001 |
+| `tools/sintaxis.mjs` | Guardia de sintaxis | T-001 |
+| `src/core/formato.js` | Fechas y números en español | T-002 |
+| `src/datos/almacenamiento.js` | **El patrón** de leer con validación e incidencias, no el contenido | T-003 |
+| `src/datos/exportar.js` / `importar.js` | Respaldo JSON con previa | T-005 |
+| `src/estilos.css` | Base móvil con modo oscuro | T-004 |
+| `src/datos/zip.js` + `xml.js` + `xlsx.js` | Lector de Excel propio (≈1.000 líneas) | T-009 |
+| `src/core/paleta.js` | Colores categóricos — para medicamentos, **no** para el dolor | T-011 |
+| `src/ui/pantallas/series.js` + `src/ui/series-interaccion.js` | Gráfico de líneas recorrible | T-012 |
+
+**No traer** nada de dinero: `dinero.js`, `cambio.js`, `monedas.js`,
+`rubros.js`, `viajes.js`, `base.js`. Arrastrarlos es arrastrar conceptos que acá
+no existen.
+
+**Agregar en T-001** una guardia propia de este repositorio: que no haya ningún
+`.xlsx` ni respaldo `.json` versionado (RN-09).
+
+### T-002 · El modelo de datos
+
+Lo que este modelo tiene que poder decir, y que se decidió antes de escribirlo:
+
+- Un día **sin anotar** es la ausencia del registro; nunca se crea un día con `0`
+  por defecto (RN-02). Test obligatorio para esto.
+- Una toma **sin hora** es válida (RN-10).
+- Un tratamiento es un período **por dosis** (CU-03).
+- La recodificación es por **fecha** (mayo a noviembre), no por valor (RN-08).
+
+### T-004 · Anotar el dolor del día
+
+**El caso que define la app.** Abrir y anotar en un toque, con el pulgar, un día
+que duele. Si esto sale mal, no importa lo bueno que sea el resto.
+
+Lo que hay que cuidar: que el día de hoy esté puesto, que se vea de entrada si ya
+anotaste, y que anotar un día viejo no sea una pantalla aparte sino el mismo
+formulario con otra fecha.
+
+### T-016 · La rejilla
+
+Va al final a propósito: es la vista que más datos cruza, y hasta que la
+importación (T-009) no haya entrado los siete meses viejos, se vería casi vacía y
+no se podría juzgar si la alineación elegida sirve.
+
+Cuidar las tres cosas de CU-15: los tres vacíos distinguibles, la rampa de §8 con
+el número en cada celda, y que la tabla se deslice sin ensanchar la página.
+
+### T-009 · Importar el Excel
+
+Riesgo real: es la única carga masiva del proyecto y **recodifica** datos. Por eso
+va después del respaldo (T-005), no antes: si la importación sale mal, el usuario
+tiene que poder volver a un estado bueno.
+
+Pasos obligatorios: leer el archivo, **mostrar la previa con los números**,
+confirmar, y recién ahí escribir.
+
+En detalle (el formato del archivo está en PRODUCTO §10):
+
+1. **Leer y contar, sin escribir nada.** Días por nivel, antes y después de
+   recodificar; tomas por categoría; filas descartadas y por qué.
+2. **Las fechas son el campo que más se rompe.** Se arman con hoja + día + 2026 y
+   se verifican contra el día de la semana escrito; una fila que no coincide se
+   rechaza con su nombre, no se adivina.
+3. **Los blancos no son ceros** (RN-02).
+4. **La recodificación se muestra con la tabla a la vista**, y solo afecta mayo a
+   noviembre.
+5. **Contrastar con las filas de resumen del propio Excel**: días y consumos por
+   categoría, hoja por hoja. Si no coinciden, se dice antes de confirmar (L-008).
+6. **Una fila ilegible no detiene la importación**: se descarta, se cuenta y se
+   dice cuál y por qué.
+7. **Se hace una sola vez**, después de que el respaldo (T-005) funcione.
+8. Los tests del importador usan un `.xlsx` **inventado**, armado por el propio
+   test o guardado como fixture sintético; nunca el archivo real (RN-09).
