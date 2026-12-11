@@ -38,11 +38,11 @@ test('los archivos del proyecto no se confunden con datos', () => {
   ]), []);
 });
 
-test('.gitignore deja afuera las planillas y los respaldos', async () => {
+test('.gitignore deja afuera las planillas, los respaldos y lo que genera el build', async () => {
   // Es la red de abajo: la guardia de arriba es la que frena, esto evita que
   // `git status` ni siquiera los ofrezca.
   const ignorados = await readFile(new URL('../.gitignore', import.meta.url), 'utf8');
-  for (const patron of ['*.xlsx', '*.xls', '*.csv', 'respaldo*.json', 'migranas-*.json']) {
+  for (const patron of ['public/', '*.xlsx', '*.xls', '*.csv', 'respaldo*.json', 'migranas-*.json']) {
     assert.ok(ignorados.split('\n').includes(patron), `falta ${patron} en .gitignore`);
   }
 });

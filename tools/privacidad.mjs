@@ -12,6 +12,10 @@
 // de nombres del formato .xlsx, que hacen falta para ESCRIBIR planillas. Acá
 // todavía no se escribe ninguna, y una excepción que no hace falta es una
 // puerta abierta sin motivo. Si T-009 la necesita, entra con su decisión.
+//
+// Esta guardia mira el código. En la app publicada hay una segunda defensa, del
+// otro lado: la política de seguridad de `vercel.json`, que el navegador hace
+// cumplir aunque el código pidiera salir (D-013).
 
 /**
  * Formas de que un dato salga del dispositivo. Cada una tiene un nombre en
@@ -49,6 +53,38 @@ export function buscarFugas(html) {
       return `El archivo construido contiene ${descripcion} ("${encontrado[0]}"), que ` +
         `permitiría que un dato salga del dispositivo. La app no hace ninguna petición ` +
         `de red (RN-06).`;
+    }
+  }
+  return null;
+}
+
+// ── El trabajador de servicio: otras reglas, por una buena razón ─────────────
+//
+// `src/servicio.js` **tiene que** pedir esta misma página para guardarla: es su
+// trabajo. Pasarlo por la guardia de arriba lo frenaría por hacer aquello para
+// lo que existe. Lo que sí se vigila es que **no hable con nadie más**. Es una
+// lista propia y corta en vez de una excepción metida en la otra: dos reglas
+// escritas aparte se pueden leer; una regla con un agujero adentro, no.
+
+export const FORMAS_DE_SALIR_DEL_SERVICIO = [
+  ['una dirección de internet', /\bhttps?:\/\//i],
+  ['una dirección sin protocolo', /["'(=]\s*\/\/[a-z0-9-]+\.[a-z]/i],
+  ['XMLHttpRequest', /\bXMLHttpRequest\b/],
+  ['un WebSocket', /\bWebSocket\b/],
+  ['un EventSource', /\bEventSource\b/],
+  ['sendBeacon', /\bsendBeacon\b/],
+  ['un script traído de afuera', /\bimportScripts\s*\(/],
+  ['una carga dinámica de módulo', /\bimport\s*\(/],
+];
+
+/** Busca formas de sacar datos en el trabajador de servicio. */
+export function buscarFugasDelServicio(codigo) {
+  for (const [nombre, patron] of FORMAS_DE_SALIR_DEL_SERVICIO) {
+    const encontrado = codigo.match(patron);
+    if (encontrado) {
+      return `El trabajador de servicio tiene ${nombre}: "${encontrado[0]}". ` +
+        `Solo puede pedir esta misma página; hablar con cualquier otro lado ` +
+        `rompería lo único que esta app promete (RN-06).`;
     }
   }
   return null;

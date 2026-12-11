@@ -12,10 +12,20 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
 
-import { armar, MODULOS, importaciones, nombresDeclarados, aplanarModulo } from '../tools/build.mjs';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
+
+import {
+  armar, armarServicio, MODULOS, importaciones, nombresDeclarados, aplanarModulo,
+} from '../tools/build.mjs';
 import { buscarErrorDeSintaxis } from '../tools/sintaxis.mjs';
+import { buscarFugas, buscarFugasDelServicio } from '../tools/privacidad.mjs';
+import { iconoComoDataUri } from '../tools/icono.mjs';
+import { manifiesto, COLOR } from '../tools/manifiesto.mjs';
 
 const leer = (ruta) => readFile(new URL(`../${ruta}`, import.meta.url), 'utf8');
 
@@ -27,6 +37,7 @@ async function entradaReal() {
     plantilla: await leer('src/plantilla.html'),
     estilos: await leer('src/estilos.css'),
     fuentes,
+    icono: iconoComoDataUri(),
   };
 }
 
@@ -107,9 +118,9 @@ test('la entrada real, sin romper nada, construye', async () => {
   assert.match(armar(entrada), /<title>Migrañas<\/title>/);
 });
 
-test('el constructor llena los dos huecos de la plantilla', async () => {
+test('el constructor llena los huecos de la plantilla', async () => {
   const html = armar(await entradaReal());
-  assert.doesNotMatch(html, /\{\{ESTILOS\}\}|\{\{GUION\}\}/);
+  assert.doesNotMatch(html, /\{\{ESTILOS\}\}|\{\{GUION\}\}|\{\{ICONO\}\}/);
   assert.match(html, /--fondo:/, 'faltan los estilos');
   assert.match(html, /function formatearFechaLarga/, 'falta el guión');
 });
@@ -156,4 +167,152 @@ test('la guardia de sintaxis no ejecuta lo que revisa', () => {
   assert.equal(buscarErrorDeSintaxis('globalThis.__tocado = true;'), null);
   assert.equal(globalThis.__tocado, false, 'la guardia ejecutó el código');
   delete globalThis.__tocado;
+});
+
+
+// ── La versión publicada (D-013) ─────────────────────────────────────────────
+
+const RAIZ = fileURLToPath(new URL('..', import.meta.url));
+
+/**
+ * Corre el build de verdad, una vez, sobre un public/ vacío. Se borra antes
+ * porque si no, un archivo que el build dejó de escribir seguiría ahí, viejo,
+ * y los tests de abajo lo darían por bueno. Ningún otro archivo de tests lee
+ * public/, así que borrarlo no le pisa nada a nadie.
+ */
+let construido = null;
+const construir = () => (construido ??= rm(join(RAIZ, 'public'), { recursive: true, force: true })
+  .then(() => promisify(execFile)('node', ['tools/build.mjs'], { cwd: RAIZ })));
+
+test('el build deja la MISMA app en public/, byte a byte', async () => {
+  // Si public/index.html se editara aparte, serían dos apps con el mismo
+  // nombre y no habría forma de saber cuál se está usando.
+  await construir();
+  const [enDist, publicada] = await Promise.all([leer('dist/migranas.html'), leer('public/index.html')]);
+  assert.ok(enDist === publicada, 'public/index.html no es igual a dist/migranas.html');
+});
+
+test('lo publicado incluye el trabajador de servicio, el manifiesto y el ícono', async () => {
+  // Si faltara cualquiera, la app seguiría andando —esa es la trampa—: dejaría
+  // de abrir sin conexión sin que nada se rompa ni avise.
+  await construir();
+  const version = (await leer('VERSION')).trim();
+  const sw = await leer('public/sw.js');
+  assert.ok(sw.includes(`'migranas-${version}'`),
+    'la versión va en el nombre de la caché: es lo que tira la copia vieja al publicar');
+  assert.doesNotMatch(sw, /\{\{VERSION\}\}/);
+  assert.equal(buscarFugasDelServicio(sw), null);
+
+  const m = JSON.parse(await leer('public/manifest.webmanifest'));
+  assert.equal(m.version, version);
+
+  const icono = await readFile(new URL('../public/icono.png', import.meta.url));
+  assert.deepEqual([...icono.subarray(1, 4)], [0x50, 0x4e, 0x47]);
+});
+
+test('la app publicada tampoco pide nada a internet', async () => {
+  await construir();
+  assert.equal(buscarFugas(await leer('public/index.html')), null);
+});
+
+test('el HTML no menciona el manifiesto: lo cuelga la app solo si está en la web', async () => {
+  // Desde el disco no hay ningún manifiesto al lado: pedirlo sería un error en
+  // la consola, en el archivo bajado.
+  const html = await leer('dist/migranas.html');
+  assert.doesNotMatch(html, /<link[^>]*rel="manifest"/);
+  assert.doesNotMatch(html, /<script[^>]*src=/);
+});
+
+test('un trabajador de servicio que habla con otro sitio frena la construcción', async () => {
+  // L-004: se rompe el archivo real, en memoria.
+  const real = await leer('src/servicio.js');
+  assert.doesNotThrow(() => armarServicio(real, '1.0.0'));
+  assert.throws(
+    () => armarServicio(real.replace("cache.add('/')", "cache.add('https://otro.sitio/')"), '1.0.0'),
+    /dirección de internet/,
+  );
+  assert.throws(() => armarServicio(real.replace("self.addEventListener('install', (evento) => {", "self.addEventListener('install', (evento) => {{"), '1.0.0'),
+    /no se puede leer/);
+});
+
+test('la guardia del servicio rechaza cada forma de hablar con otro lado', () => {
+  for (const sucio of [
+    'fetch("https://x.com")', 'cache.add("//x.com/a")', 'new XMLHttpRequest()', 'new WebSocket(u)',
+    'new EventSource(u)', 'navigator.sendBeacon(u)', 'importScripts("x.js")', 'import("x.js")',
+  ]) {
+    assert.notEqual(buscarFugasDelServicio(sucio), null, `dejó pasar: ${sucio}`);
+  }
+  // Y lo que es su trabajo sí pasa: pedir esta misma página.
+  assert.equal(buscarFugasDelServicio("fetch(pedido); cache.add('/');"), null);
+});
+
+test('el ícono es un PNG de verdad, cuadrado y del tamaño que pide iOS', () => {
+  const uri = iconoComoDataUri();
+  assert.ok(uri.startsWith('data:image/png;base64,'));
+  const png = Buffer.from(uri.slice('data:image/png;base64,'.length), 'base64');
+  assert.deepEqual([...png.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  assert.equal(png.subarray(12, 16).toString('ascii'), 'IHDR');
+  assert.equal(png.readUInt32BE(16), 180, 'ancho');
+  assert.equal(png.readUInt32BE(20), 180, 'alto');
+  assert.equal(png.subarray(png.length - 8, png.length - 4).toString('ascii'), 'IEND');
+});
+
+test('el archivo construido lleva el ícono adentro, también el de Apple', async () => {
+  const html = await leer('dist/migranas.html');
+  assert.match(html, /<link rel="icon" href="data:image\/png;base64,[A-Za-z0-9+/=]+">/);
+  assert.match(html, /<link rel="apple-touch-icon" href="data:image\/png;base64,[A-Za-z0-9+/=]+">/);
+});
+
+test('el manifiesto lleva lo que Android necesita, con el color de la app', async () => {
+  const m = manifiesto('9.9.9');
+  assert.equal(m.name, 'Migrañas');
+  assert.equal(m.start_url, '/');
+  assert.equal(m.display, 'standalone');
+  assert.equal(m.version, '9.9.9');
+  assert.equal(m.icons[0].src, '/icono.png');
+  // El color está escrito en tres lugares (estilos, plantilla, manifiesto):
+  // este test es lo que impide que dejen de coincidir.
+  const [estilos, plantilla] = await Promise.all([leer('src/estilos.css'), leer('src/plantilla.html')]);
+  assert.ok(estilos.includes(`--acento: ${COLOR};`), 'el acento de los estilos no es el del manifiesto');
+  assert.ok(plantilla.includes(`<meta name="theme-color" content="${COLOR}">`), 'theme-color distinto');
+});
+
+// ── vercel.json: la promesa de cero red, hecha cumplir por el navegador ──────
+
+const leerVercel = async () => JSON.parse(await leer('vercel.json'));
+
+test('la política publicada prohíbe salir a internet y permite lo que la app necesita', async () => {
+  // Es la única parte del proyecto que el navegador HACE CUMPLIR: la guardia
+  // mira el código; esta cabecera le prohíbe al navegador conectarse aunque el
+  // código lo pidiera. Si alguien la aflojara para arreglar algo, esto se pone
+  // en rojo.
+  const config = await leerVercel();
+  const csp = config.headers.find((h) => h.source === '/(.*)')
+    .headers.find((h) => h.key === 'Content-Security-Policy').value;
+
+  assert.match(csp, /default-src 'none'/, 'lo que no está permitido, no se permite');
+  assert.match(csp, /connect-src 'none'/, 'ni fetch, ni XHR, ni WebSocket');
+  assert.match(csp, /form-action 'none'/, 'ningún formulario se envía a ningún lado');
+  assert.match(csp, /script-src 'unsafe-inline'/);
+  assert.match(csp, /style-src 'unsafe-inline'/);
+  assert.match(csp, /img-src data:/);
+  assert.doesNotMatch(csp, /https?:/);
+  assert.doesNotMatch(csp, /\*/);
+});
+
+test('el trabajador de servicio solo puede hablar con este mismo sitio', async () => {
+  const config = await leerVercel();
+  const csp = config.headers.find((h) => h.source === '/sw.js')
+    .headers.find((h) => h.key === 'Content-Security-Policy').value;
+  assert.match(csp, /connect-src 'self'/);
+  assert.doesNotMatch(csp, /https?:|\*/);
+});
+
+test('la configuración de publicación apunta a lo que el build genera', async () => {
+  // El primer despliegue de Viajecor falló por esto: Vercel corrió el build y
+  // después buscó una carpeta que no existía.
+  const config = await leerVercel();
+  assert.equal(config.outputDirectory, 'public');
+  assert.equal(config.buildCommand, 'node tools/build.mjs');
+  assert.match(await leer('tools/build.mjs'), /'public\/index\.html'/);
 });

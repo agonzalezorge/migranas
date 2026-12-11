@@ -89,3 +89,45 @@ repositorio. El riesgo es cambiar `src/` y olvidarse de construir: el test
 `dist/migranas.html está al día con src/` arma el HTML en memoria y lo compara
 byte a byte con el commiteado.
 
+## D-013 · La app se publica en Vercel (usuario, 2026-12-11)
+
+**Contexto.** D-009 había sacado todo lo de publicar: la app iba a ser un archivo
+que se baja. El usuario preguntó si así se podían recibir cambios sin volver a
+bajarlo, como en Viajecor. No: un archivo bajado es una copia que no se entera
+de nada. Prefirió publicarla.
+
+**Decisión.** Se trae lo que Viajecor ya resolvió y probó (sus ADR-043, 044 y
+045):
+
+- El build escribe la app **dos veces**: `dist/migranas.html` (se commitea, se
+  puede bajar) y `public/index.html` (no se commitea; lo arma Vercel al
+  desplegar). Son el **mismo archivo, byte a byte**, y un test lo comprueba.
+- **Un trabajador de servicio** para que abra sin conexión. **Primero la red**,
+  la copia guardada solo si no hay red: la alternativa abre medio segundo más
+  rápido y a cambio te puede dejar anotando en una versión vieja sin saberlo.
+- **Un manifiesto y un ícono**, para agregarla a la pantalla de inicio. El
+  manifiesto lo cuelga la app al arrancar y solo en la web, para que el archivo
+  bajado no lo pida.
+- **`vercel.json`** con una política de seguridad que prohíbe al navegador
+  conectarse a internet (`connect-src 'none'`). Es la diferencia entre "la app
+  promete no mandar nada" y "el navegador no la deja aunque quisiera". El
+  trabajador de servicio tiene la suya, que solo le permite hablar con el mismo
+  sitio.
+
+**Lo que se descartó de D-009 y lo que no.** Vuelve todo lo de publicar. Sigue
+afuera la lista de excepciones de la guardia de privacidad para escribir
+`.xlsx`.
+
+**Lo que cambia y hay que tomar en serio**, escrito también en `USO.md`:
+
+- **Los datos quedan atados a la dirección**, no al programa. Si un día la app
+  cambia de dirección, los datos no se mudan solos: hace falta el respaldo.
+  Conviene elegir la dirección una vez y no cambiarla.
+- **Cada rama que no es `main` publica una vista previa en otra dirección**, y
+  ahí los datos son otros. Para anotar, se usa siempre la dirección principal.
+- **Vercel ve las visitas**: la dirección IP y la hora de cada vez que se abre
+  la app, como cualquier sitio. No ve lo que se anota.
+- **El navegador puede borrar los datos de un sitio** si falta espacio. Se le
+  pide que no (`storage.persist()`), y Chrome lo concede sobre todo a las apps
+  agregadas a la pantalla de inicio. El respaldo sigue siendo la única garantía.
+

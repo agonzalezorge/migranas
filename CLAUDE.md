@@ -10,6 +10,7 @@ datos en el dispositivo del usuario y sin ninguna petición de red.
 2. **`docs/PRODUCTO.md`** — qué hace la app, casos de uso y reglas de negocio.
 3. **`docs/LECCIONES.md`** — las trampas en las que este proyecto ya cayó.
 4. `docs/ARQUITECTURA.md` y `docs/DECISIONES.md` — cómo está armado y por qué.
+5. `docs/USO.md` — cómo se abre y se publica, desde el lado del usuario.
 
 El instructivo original (escrito desde Viajecor) ya está volcado en estos
 documentos; no hace falta buscarlo.
@@ -17,9 +18,12 @@ documentos; no hace falta buscarlo.
 ## Comandos
 
 ```bash
-node tools/build.mjs      # genera dist/migranas.html
+node tools/build.mjs      # genera dist/migranas.html y public/
 node --test               # corre los tests
 ```
+
+La app se publica en Vercel desde `main` (D-013, `docs/USO.md`). `public/` no se
+commitea: lo arma Vercel con el mismo build.
 
 Sin `npm install`: el proyecto **no tiene dependencias**.
 

@@ -96,3 +96,15 @@ de diciembre de 2026" porque el agente lo **supuso**. El código decía viernes 
 tenía razón. Un dato que se escribe como esperado en un test se verifica con
 otra herramienta, no de memoria.
 
+## L-010 · Un archivo generado que quedó de antes hace pasar un test que tendría que fallar
+
+En la ronda de mutaciones de T-018 se sacó la línea del build que escribe
+`public/icono.png`, y **ningún test se quejó**: el test leía `public/icono.png`,
+y el archivo estaba ahí, escrito por el build anterior. Comprobaba que el
+archivo existiera, no que este build lo hubiera escrito.
+
+La contramedida: los tests que leen lo que genera el build **borran la carpeta
+antes de construir**. Vale para cualquier archivo generado que no esté en el
+repositorio: si el test no parte de cero, está probando la historia de la
+carpeta.
+

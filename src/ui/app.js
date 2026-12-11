@@ -3,6 +3,7 @@
 
 import { fechaLocalISO, formatearFechaLarga } from '../core/fechas.js';
 import { escapar } from '../core/html.js';
+import { prepararLaWeb } from '../datos/instalacion.js';
 
 function pantallaInicial(version, hoy) {
   return `
@@ -20,6 +21,10 @@ function pantallaInicial(version, hoy) {
 function arrancar() {
   const raiz = document.getElementById('app');
   raiz.innerHTML = pantallaInicial(globalThis.__MIGRANAS_VERSION__, fechaLocalISO(new Date()));
+
+  // Primero la app, después las comodidades de la versión publicada. Ninguna
+  // lanza errores, y desde el archivo bajado no hacen nada.
+  prepararLaWeb(document, navigator, location.protocol);
 }
 
 arrancar();

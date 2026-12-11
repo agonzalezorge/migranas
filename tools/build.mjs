@@ -1,7 +1,10 @@
-// Arma dist/migranas.html: un archivo autocontenido que se abre desde el disco,
-// sin conexión y sin servidor. Traído de Viajecor, sin lo que allá es de la web
-// publicada (trabajador de servicio, manifiesto, ícono): acá la app no se
-// publica en ningún lado.
+// Arma la app, dos veces, desde src/. Traído de Viajecor.
+//
+//   - dist/migranas.html: un archivo autocontenido que se abre desde el disco,
+//     sin conexión y sin servidor. Se commitea.
+//   - public/: lo que Vercel publica (D-013). La MISMA app, byte a byte, como
+//     index.html, más el trabajador de servicio, el manifiesto y el ícono. No se
+//     commitea: lo genera este mismo build cuando Vercel despliega.
 //
 // Por qué existe este paso: el navegador bloquea los módulos de JavaScript
 // cuando la página se abre desde file://. Para tener el código partido en
@@ -10,10 +13,12 @@
 //
 // Uso:  node tools/build.mjs
 
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buscarFugas } from './privacidad.mjs';
+import { buscarFugas, buscarFugasDelServicio } from './privacidad.mjs';
+import { iconoComoDataUri, pngDelIcono } from './icono.mjs';
+import { manifiesto } from './manifiesto.mjs';
 import { buscarErrorDeSintaxis } from './sintaxis.mjs';
 import { coreQueTocaElNavegador } from './navegador.mjs';
 
@@ -26,6 +31,7 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const MODULOS = [
   'src/core/fechas.js',
   'src/core/html.js',
+  'src/datos/instalacion.js',
   'src/ui/app.js',
 ];
 
@@ -77,7 +83,7 @@ export function importaciones(codigo, rutaDelModulo) {
  * tests puedan darle un módulo roto **sin romper un archivo de verdad** mientras
  * otros tests lo leen.
  */
-export function armar({ version, plantilla, estilos, fuentes }) {
+export function armar({ version, plantilla, estilos, fuentes, icono }) {
   const rutas = [...fuentes.keys()];
   const enLaLista = new Set(rutas);
   const partes = [];
@@ -128,6 +134,7 @@ export function armar({ version, plantilla, estilos, fuentes }) {
   if (roto) throw new Error(roto);
 
   const html = plantilla
+    .replaceAll('/*{{ICONO}}*/', () => icono)
     .replace('/*{{ESTILOS}}*/', () => estilos.trim())
     .replace('/*{{GUION}}*/', () => `(function () {\n${guion}\n})();`);
 
@@ -135,6 +142,32 @@ export function armar({ version, plantilla, estilos, fuentes }) {
   if (fuga) throw new Error(fuga);
 
   return html;
+}
+
+/**
+ * Prepara el trabajador de servicio con la versión adentro, o lanza un error si
+ * no pasa su guardia. La versión va en el nombre de la caché: es lo que hace
+ * que, al publicar una versión nueva, el navegador tire la copia vieja.
+ */
+export function armarServicio(servicio, version) {
+  const fuga = buscarFugasDelServicio(servicio);
+  if (fuga) throw new Error(fuga);
+  const roto = buscarErrorDeSintaxis(servicio);
+  if (roto) throw new Error(`El trabajador de servicio no se puede leer: ${roto}`);
+  return servicio.replaceAll('{{VERSION}}', () => version);
+}
+
+/**
+ * Escribe un archivo de una sola vez: primero a uno temporal, después lo
+ * renombra. Renombrar es atómico, así que quien lo lea en ese momento ve el
+ * archivo viejo entero o el nuevo entero, nunca uno a medio escribir. Importa
+ * porque `node --test` corre los archivos de test en paralelo, y uno construye
+ * mientras otro lee `dist/`.
+ */
+async function escribir(ruta, contenido) {
+  const temporal = `${ruta}.${process.pid}.tmp`;
+  await writeFile(temporal, contenido);
+  await rename(temporal, ruta);
 }
 
 async function construir() {
@@ -148,13 +181,25 @@ async function construir() {
     plantilla: await leer('src/plantilla.html'),
     estilos: await leer('src/estilos.css'),
     fuentes,
+    icono: iconoComoDataUri(),
   });
+  const servicio = armarServicio(await leer('src/servicio.js'), version);
 
   await mkdir(join(RAIZ, 'dist'), { recursive: true });
-  await writeFile(join(RAIZ, 'dist/migranas.html'), html, 'utf8');
+  await escribir(join(RAIZ, 'dist/migranas.html'), html);
+
+  // La misma app en public/, que es lo que Vercel publica. Es una copia escrita
+  // por el build, nunca a mano: dos archivos editados por separado serían dos
+  // apps distintas con el mismo nombre.
+  await mkdir(join(RAIZ, 'public'), { recursive: true });
+  await escribir(join(RAIZ, 'public/index.html'), html);
+  await escribir(join(RAIZ, 'public/sw.js'), servicio);
+  await escribir(join(RAIZ, 'public/manifest.webmanifest'),
+    JSON.stringify(manifiesto(version), null, 2) + '\n');
+  await escribir(join(RAIZ, 'public/icono.png'), pngDelIcono());
 
   const kb = (Buffer.byteLength(html, 'utf8') / 1024).toFixed(1);
-  console.log(`dist/migranas.html — v${version} — ${kb} kB — ${MODULOS.length} módulo(s)`);
+  console.log(`dist/migranas.html + public/ — v${version} — ${kb} kB — ${MODULOS.length} módulo(s)`);
 }
 
 // Solo se construye al correr el archivo, no al importarlo desde un test.

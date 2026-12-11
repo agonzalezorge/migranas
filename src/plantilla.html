@@ -5,10 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Migrañas</title>
-<!-- Un ícono vacío, escrito adentro. Sin esta línea el navegador sale a buscar
-     un favicon por su cuenta: desde el disco no encuentra nada, pero es una
-     petición que la app no pidió, y esta app no hace ninguna (RN-06). -->
-<link rel="icon" href="data:,">
+<!-- El ícono va adentro del archivo, como `data:`: sin él, el navegador sale a
+     buscar un favicon por su cuenta, y esta app no pide nada (RN-06). Lo dibuja
+     tools/icono.mjs. El de Apple es el que usa "Agregar a la pantalla de
+     inicio" en un iPhone. -->
+<link rel="icon" href="/*{{ICONO}}*/">
+<link rel="apple-touch-icon" href="/*{{ICONO}}*/">
+<meta name="theme-color" content="#2370cd">
 <style>
 /*{{ESTILOS}}*/
 </style>

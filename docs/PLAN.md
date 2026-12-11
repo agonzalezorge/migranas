@@ -11,7 +11,12 @@ escritos.
 
 **2026-12-11 · v0.1.0** — T-001 hecha: build, guardias y un HTML que abre.
 44 tests, ronda de mutaciones limpia, recorrido en el navegador a 390×900 en
-claro y oscuro. **Lo próximo es T-002**, el modelo de datos.
+claro y oscuro.
+
+**2026-12-11 · v0.2.0** — T-018 hecha: la app queda lista para publicarse en
+Vercel, abre sin conexión y se puede agregar a la pantalla de inicio. Falta que
+el usuario cree el proyecto en Vercel (pasos en `docs/USO.md`). **Lo próximo es
+T-002**, el modelo de datos.
 
 ## El orden, y su motivo
 
@@ -23,6 +28,7 @@ se pierden al recargar no sirve de nada.
 |---|---|---|---|
 | T-000 | Leer el Excel, resolver dudas, escribir los documentos | **Hecha** | — |
 | T-001 | El esqueleto: build, tests, guardia de red, un HTML que abre | **Hecha** (v0.1.0) | — |
+| T-018 | Publicar en Vercel, abrir sin conexión, ícono | **Hecha** (v0.2.0) | T-001 |
 | T-002 | El modelo de datos y sus validaciones (`core/modelo.js`) | Pendiente | T-001 |
 | T-003 | Guardar y leer del dispositivo, con migración e incidencias | Pendiente | T-002 |
 | T-004 | **CU-01**: anotar el dolor del día, en un toque | Pendiente | T-003 |
@@ -86,6 +92,19 @@ agregaron dos guardias propias: `navegador.mjs` (regla 2, `core/` sin navegador)
 y `datos-reales.mjs` (RN-09). `formato.js` y `estilos.css` no se copiaron
 enteros: de `formato.js` solo hacían falta las fechas, y se escribieron en
 `core/fechas.js` sin la parte de dinero; de los estilos, solo la base.
+
+### T-018 · Publicar en Vercel — **Hecha** (2026-12-11)
+
+Pedido por el usuario: actualizar la app sin volver a bajar un archivo, como en
+Viajecor. Se trajo lo de Viajecor (ADR-043 a 045 allá): el build escribe además
+`public/` con la app, el trabajador de servicio, el manifiesto y el ícono, y
+`vercel.json` fija cómo se construye y la política de seguridad. Ver D-013.
+
+Lo que queda para otras tareas:
+
+- **T-005** tiene que mostrar si el navegador aceptó no borrar los datos
+  (`pedirPersistencia` ya lo pregunta y devuelve `sí`, `no` o `no se sabe`), y
+  decir con todas las letras que el respaldo es la única red de seguridad.
 
 ### T-002 · El modelo de datos
 

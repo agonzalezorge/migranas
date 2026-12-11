@@ -4,6 +4,24 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.2.0 — 2026-12-11
+
+### Agregado
+- **La app se puede publicar en Vercel** y abrirse desde una dirección web, en
+  vez de bajar el archivo. Cada cambio nuevo llega solo: la próxima vez que la
+  abrís con señal, ya es la última versión.
+- **Abre sin conexión** una vez que la abriste con señal: el navegador guarda
+  una copia y la usa cuando no hay red.
+- **Se puede agregar a la pantalla de inicio** del celular, con su ícono y su
+  nombre, y abre sin la barra del navegador.
+- **El navegador tiene prohibido conectarse a internet** desde la app
+  publicada: una cabecera de seguridad se lo impide aunque el código lo
+  pidiera. Es una segunda defensa, del otro lado, de la regla de cero red.
+
+### Sin cambios
+- Tus datos siguen viviendo solo en tu teléfono. Lo que se publica es el
+  programa, no lo que anotás.
+
 ## 0.1.0 — 2026-12-11
 
 ### Agregado

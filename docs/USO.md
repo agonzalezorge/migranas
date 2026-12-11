@@ -1,0 +1,72 @@
+# Uso — Migrañas
+
+> Cómo se abre, se publica y se cuida la app. Para el usuario, no para el código.
+
+## Dónde se abre
+
+La app vive en una dirección web, publicada en Vercel. La dirección queda
+definida al crear el proyecto (ver abajo) y se anota acá:
+
+```
+(pendiente: la dirección del proyecto en Vercel)
+```
+
+**Lo que se publica es el programa, no tus datos.** Lo que anotás vive solo en
+tu teléfono, y la app no le habla a internet una vez abierta: el navegador
+tiene prohibido conectarse desde ella.
+
+**En Android:** abrila en Chrome, tres puntos → *Agregar a la pantalla de
+inicio*. Queda con su ícono y su nombre, y abre sin la barra del navegador.
+
+**Abre sin conexión.** La primera vez necesita señal; después el navegador
+guarda una copia y la app abre igual sin red. Cuando hay señal, siempre trae la
+última versión.
+
+## Cómo llegan los cambios
+
+Cada cambio que se hace en un chat queda en una rama. **Se publica cuando llega
+a `main`**: Vercel lo construye solo, en menos de un minuto, y la próxima vez
+que abras la app con señal ya lo tenés. El número arriba a la derecha te dice
+qué versión estás usando.
+
+## Los tres riesgos que hay que conocer
+
+> **Tus datos están atados a la dirección.** Para el navegador, cada dirección es
+> un cajón distinto. Si un día la app cambia de dirección, los datos no se
+> mudan solos: hay que bajar el respaldo en la vieja y cargarlo en la nueva.
+> Por eso conviene elegir la dirección una vez y no tocarla.
+
+> **Las vistas previas de Vercel son otro cajón.** Cuando una rama que no es
+> `main` se sube, Vercel puede publicar una vista previa en otra dirección. Sirve
+> para mirar un cambio antes de que llegue; **no anotes ahí**, porque esos
+> datos no están en tu app de siempre.
+
+> **El navegador puede borrar los datos de un sitio si le falta espacio.** La app
+> le pide que no lo haga, y Chrome suele aceptar en las apps agregadas a la
+> pantalla de inicio. Igual, **el respaldo es la única garantía**: cuando exista
+> (T-005), bajalo cada tanto y guardalo fuera del teléfono.
+
+## Cómo se publica en Vercel (una sola vez)
+
+1. Entrá a **vercel.com** con la misma cuenta que usás para Viajecor.
+2. **Add New… → Project.** Si Vercel solo tiene permiso para ver `viajecor`,
+   te va a ofrecer ajustar los permisos de GitHub: agregale **`migranas`**.
+3. Al lado de `agonzalezorge/migranas`, tocá **Import**.
+4. **El nombre del proyecto es la dirección** (`<nombre>.vercel.app`). Elegilo
+   pensando en que va a ser para siempre (ver el primer riesgo).
+5. **No toques nada más.** *Framework Preset* queda en **Other**; lo demás lo
+   decide `vercel.json`, que manda sobre lo que muestre la pantalla.
+6. **Deploy.** Anotá la dirección arriba de todo en este documento.
+
+Desde ahí, cada cambio que llegue a `main` se publica solo.
+
+## Lo que dice `vercel.json`, y por qué está en el repositorio
+
+**Cómo se arma la app:** Vercel corre `node tools/build.mjs` y publica la
+carpeta `public`. Que la arme Vercel tiene una ventaja: ese build pasa por
+todas las guardias, así que **un error no llega a publicarse** — el despliegue
+falla y queda la versión anterior.
+
+**Una política de seguridad:** le prohíbe al navegador conectarse a internet
+desde la app, enviar formularios y traer nada de afuera. La regla de cero red
+ya se comprobaba en el código; esto la hace cumplir del otro lado.

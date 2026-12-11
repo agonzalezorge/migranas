@@ -19,9 +19,15 @@ anota.
 
 ## 2. Qué es Migrañas
 
-Una app que se abre desde **un solo archivo HTML**, sin instalar nada y sin
-conexión, guarda todo **en el dispositivo** y permite **bajar un respaldo** en
-cualquier momento.
+Una app que se abre **desde una dirección web**, sin instalar nada, que después
+funciona **sin conexión**, guarda todo **en el dispositivo** y permite **bajar
+un respaldo** en cualquier momento.
+
+**Se publica en Vercel** (decidido por el usuario el 2026-12-11, D-013) para que
+cada cambio llegue solo, sin volver a bajar un archivo. Lo que se publica es el
+**programa**; lo que anotás nunca sale del teléfono. La misma app sigue
+existiendo como **un solo archivo HTML** (`dist/migranas.html`) que se puede
+abrir desde el disco, byte a byte igual al publicado.
 
 ## 3. Usuario
 
@@ -88,6 +94,13 @@ de si ese valor es *bueno o malo según alguien*, no va.
 
 **RN-06 · Cero red.** Acá hay datos de salud. No salen del dispositivo salvo que
 el usuario baje un respaldo y decida qué hacer con él.
+
+Publicar la app no cambia esta regla: lo que prohíbe es que **la app** le hable
+a internet mientras se usa. Servir el programa desde algún lado es inevitable
+en un teléfono; los datos siguen sin moverse. Y en la versión publicada la regla
+tiene **dos defensas**: la guardia de construcción mira el código, y la política
+de seguridad de `vercel.json` le prohíbe al navegador conectarse aunque el
+código lo pidiera.
 
 **RN-07 · El máximo mensual de cada medicamento lo fija el usuario.** La app no
 trae ninguno de fábrica, porque el número depende del fármaco y de lo que le dijo

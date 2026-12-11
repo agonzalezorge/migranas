@@ -13,7 +13,9 @@ src/
   core/            lógica pura, sin navegador. Se prueba con node --test.
     fechas.js      fechas de calendario, día de la semana, fecha larga
     html.js        escapar texto para las pantallas
-  datos/           (T-003) guardar, leer, respaldar, importar
+  datos/           lo que toca el navegador sin dibujar
+    instalacion.js trabajador de servicio, manifiesto, almacenamiento permanente
+  servicio.js      el trabajador de servicio (va solo en la versión publicada)
   ui/
     app.js         arranca la app y dibuja la pantalla
 tools/
@@ -22,9 +24,15 @@ tools/
   sintaxis.mjs     guardia: el guión se puede leer
   navegador.mjs    guardia: core/ no toca el navegador
   datos-reales.mjs comprobación: ningún dato real en el repositorio
+  icono.mjs        dibuja el ícono (PNG armado a mano)
+  manifiesto.mjs   el manifiesto de la app publicada
 test/              node --test
 dist/
-  migranas.html    lo que se abre en el celular (se commitea)
+  migranas.html    la app en un solo archivo (se commitea)
+public/            lo que publica Vercel (NO se commitea; lo arma el build)
+  index.html       la misma app, byte a byte
+  sw.js, manifest.webmanifest, icono.png
+vercel.json        cómo construye Vercel, y la política de seguridad
 ```
 
 ## Cómo se construye
@@ -40,6 +48,17 @@ el camino, y antes de escribir nada, frena si:
 5. el HTML resultante tiene cualquier forma de salir a internet.
 
 La versión sale del archivo `VERSION` y queda en `__MIGRANAS_VERSION__`.
+
+Después escribe `dist/migranas.html` y `public/`. Cada archivo se escribe a uno
+temporal y se renombra, para que un test que lee en paralelo nunca vea un
+archivo a medio escribir.
+
+## Cómo se publica
+
+Vercel está conectado al repositorio. Cada vez que algo llega a `main`, corre
+`node tools/build.mjs` —con todas sus guardias: si una falla, no se publica y
+queda la versión anterior— y sirve `public/` con las cabeceras de
+`vercel.json`. Ver D-013 y `USO.md`.
 
 ## Por qué así
 
