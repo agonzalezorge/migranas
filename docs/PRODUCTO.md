@@ -139,7 +139,7 @@ importación no pueda conocer.
 |---|---|---|
 | CU-01 | Anotar el nivel de dolor del día | **Hecho** (v0.6.0; comentario y etiquetas, con CU-04 y CU-10) |
 | CU-02 | Anotar una toma de medicación de rescate | **Hecho** (v0.8.0) |
-| CU-03 | Marcar un tratamiento crónico por período | Pendiente |
+| CU-03 | Marcar un tratamiento crónico por período | **Hecho** (v0.12.0) |
 | CU-04 | Escribir el comentario del día | Pendiente |
 | CU-05 | Ver el mes: calendario y resumen | **Hecho** (v0.10.0; el bloque de medicación, con CU-08) |
 | CU-06 | Ver la evolución mes a mes | Pendiente |
@@ -204,6 +204,13 @@ cierra el período anterior el día antes y abre uno nuevo. Así CU-09 puede con
 medicamento, esa pregunta dejaría de tener respuesta. Para que cargar una
 titulación no sea tedioso, la pantalla ofrece "cambiar dosis" sobre un período
 abierto, que hace las dos cosas de un toque.
+
+**Cómo quedó** (v0.12.0, D-024): una pestaña "Tratamientos". Cada medicamento
+muestra sus períodos en orden, con la dosis, las fechas, cuántos días lleva o
+duró, y cuál está en curso. Sobre cada período: "Cambiar la dosis" (si sigue
+abierto), "Terminó" o "Cambiar cuándo terminó" (vacío lo reabre), y "Quitar",
+que se puede deshacer. Al pie, plegados, los comentarios anotados, para cargar
+los períodos que estaban escritos en el Excel.
 
 ### CU-05 — Ver el mes
 

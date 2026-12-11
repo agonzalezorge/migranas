@@ -4,6 +4,19 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.12.0 — 2026-12-11
+
+### Nuevo
+- **Tratamientos**: una pestaña nueva para los medicamentos que tomás todos
+  los días. Cada dosis es un período, con sus fechas y cuántos días lleva.
+  **Cambiar la dosis** cierra el período anterior y abre uno nuevo de un
+  toque; **Terminó** fija el último día (vacío, lo reabre); **Quitar** se puede
+  deshacer.
+- Al pie de esa pestaña, **los comentarios anotados**, incluidos los que
+  vinieron del Excel, para cargar los tratamientos mirándolos.
+- Las fechas de los mensajes de tratamientos dicen "1/11/2026" en vez de
+  "2026-11-01".
+
 ## 0.11.0 — 2026-12-11
 
 ### Nuevo

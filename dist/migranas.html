@@ -639,6 +639,39 @@ input[type="number"] {
 .previa .mensaje ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }
 .previa details.fechas { margin: 0 0 0.5rem; }
 .previa details.fechas summary { cursor: pointer; color: var(--acento); }
+
+/* ── Tratamientos crónicos (CU-03) ─────────────────────────────────────────── */
+
+.grupo + .grupo { margin-top: 1rem; }
+.grupo h3 { margin: 0 0 0.25rem; font-size: 1rem; }
+
+.periodos { list-style: none; padding: 0; margin: 0; }
+.periodo {
+  padding: 0.625rem 0 0.625rem 0.75rem;
+  border-left: 4px solid var(--borde);
+  margin-bottom: 0.5rem;
+}
+/* El que se toma hoy se distingue por el borde, no por un color que juzgue. */
+.periodo.en-curso { border-left-color: var(--acento); }
+.periodo p { margin: 0 0 0.375rem; }
+
+.accion-periodo { margin: 0.25rem 0; }
+/* El relleno da un blanco de toque de unos 44 px sin sacarle el triángulo. */
+.accion-periodo summary,
+.comentarios summary { cursor: pointer; color: var(--acento); padding: 0.625rem 0; }
+
+/* Los formularios de tratamientos: una etiqueta arriba de cada campo, que en
+   un teléfono angosto no se apretujan en una línea. */
+.formulario label,
+.accion-periodo label { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 0.625rem; }
+.formulario input,
+.accion-periodo input { width: 100%; box-sizing: border-box; }
+
+.lista-comentarios { list-style: none; padding: 0; margin: 0.5rem 0 0; }
+.lista-comentarios li { padding: 0.375rem 0; border-bottom: 1px solid var(--borde); overflow-wrap: anywhere; }
+.fecha-comentario { font-variant-numeric: tabular-nums; color: var(--texto-suave); margin-right: 0.375rem; }
+/* "Quitar" va alineado con el período, no centrado como en el día. */
+.periodo .enlace { display: inline-block; margin: 0.25rem 0 0; padding-left: 0; text-align: left; }
 </style>
 </head>
 <body>
@@ -652,7 +685,7 @@ input[type="number"] {
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.11.0";
+globalThis.__MIGRANAS_VERSION__ = "0.12.0";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.
@@ -740,6 +773,15 @@ function formatearMes(mes) {
 function formatearFechaCorta(iso) {
   const { mes, dia } = partesDeFecha(iso);
   return `${DIAS[diaDeLaSemana(iso)].slice(0, 3)} ${dia}/${mes}`;
+}
+
+/**
+ * La fecha en números, con año: "1/11/2026". Para un período o un motivo, donde
+ * el año sí importa y el día de la semana no.
+ */
+function formatearFechaNumerica(iso) {
+  const { anio, mes, dia } = partesDeFecha(iso);
+  return `${dia}/${mes}/${anio}`;
 }
 
 /**
@@ -1312,7 +1354,7 @@ function agregarTratamiento(estado, { medicamento, dosis, inicio, fin = null }) 
 
   const pisado = estado.tratamientos.find((t) => normalizar(t.medicamento) === normalizar(nombre) && sePisan(t, nuevo));
   if (pisado) {
-    return fallo([`Se pisa con ${pisado.medicamento} ${pisado.dosis}, desde el ${pisado.inicio}. ` +
+    return fallo([`Se pisa con ${pisado.medicamento} ${pisado.dosis}, desde el ${formatearFechaNumerica(pisado.inicio)}. ` +
       'Si cambió la dosis, usá "cambiar dosis".']);
   }
 
@@ -1326,6 +1368,33 @@ function agregarTratamiento(estado, { medicamento, dosis, inicio, fin = null }) 
 }
 
 /**
+ * Fija cuándo terminó un período, o lo reabre con `null`. Sirve para "lo
+ * dejé" y para corregir una fecha mal cargada.
+ *
+ * El período corregido se revisa entero: no puede terminar antes de empezar
+ * ni pisarse con otro período del mismo medicamento (D-005).
+ */
+function fijarFinDeTratamiento(estado, id, fin) {
+  const anterior = estado.tratamientos.find((t) => t.id === id);
+  if (!anterior) return fallo(['Ese tratamiento no existe.']);
+  const corregido = { ...anterior, fin };
+  const errores = validarTratamiento(corregido);
+  if (errores.length > 0) return fallo(errores);
+  const pisado = estado.tratamientos.find((t) => t.id !== id && t.medicamento === anterior.medicamento && sePisan(t, corregido));
+  if (pisado) {
+    return fallo([`Así se pisaría con ${pisado.medicamento} ${pisado.dosis}, desde el ${formatearFechaNumerica(pisado.inicio)}.`]);
+  }
+  return exito({ ...estado, tratamientos: estado.tratamientos.map((t) => (t.id === id ? corregido : t)) });
+}
+
+/** Quita un período por su id. El medicamento queda en el catálogo. */
+function borrarTratamiento(estado, id) {
+  const tratamiento = estado.tratamientos.find((t) => t.id === id);
+  if (!tratamiento) return fallo(['Ese tratamiento no existe.']);
+  return exito({ ...estado, tratamientos: estado.tratamientos.filter((t) => t !== tratamiento) }, { tratamiento });
+}
+
+/**
  * Cambia la dosis de un tratamiento desde una fecha: cierra el período el día
  * anterior y abre uno nuevo con la dosis nueva, que termina cuando terminaba el
  * viejo (CU-03, D-005). Es lo que hace que cargar una titulación no sea
@@ -1336,10 +1405,10 @@ function cambiarDosis(estado, id, { dosis, desde }) {
   if (!anterior) return fallo(['Ese tratamiento no existe.']);
   if (!esFecha(desde)) return fallo([`"${desde}" no es una fecha válida.`]);
   if (desde <= anterior.inicio) {
-    return fallo([`La dosis nueva tiene que empezar después del ${anterior.inicio}, cuando empezó la anterior.`]);
+    return fallo([`La dosis nueva tiene que empezar después del ${formatearFechaNumerica(anterior.inicio)}, cuando empezó la anterior.`]);
   }
   if (anterior.fin !== null && desde > anterior.fin) {
-    return fallo([`Ese período terminó el ${anterior.fin}: no se le puede cambiar la dosis el ${desde}.`]);
+    return fallo([`Ese período terminó el ${formatearFechaNumerica(anterior.fin)}: no se le puede cambiar la dosis el ${formatearFechaNumerica(desde)}.`]);
   }
   if (typeof dosis !== 'string' || dosis.trim() === '') return fallo(['Falta la dosis.']);
 
@@ -2043,12 +2112,6 @@ const PIE = { promedio: 'promedio', 'total dias': 'dias', 'total consumos': 'con
 /** Los tramos de la recodificación, para mostrar la tabla de §7 con sus conteos. */
 const TRAMOS = [[1], [2, 3], [4, 5], [6, 7], [8, 9, 10]];
 
-/** `2026-06-04` → `4/6/2026`: la fecha de un motivo, como la escribe una persona. */
-function enTexto(fecha) {
-  const [anio, mes, dia] = fecha.split('-').map(Number);
-  return `${dia}/${mes}/${anio}`;
-}
-
 const texto = (valor) => (valor === undefined || valor === null ? '' : String(valor).trim());
 
 /**
@@ -2121,7 +2184,7 @@ function interpretarLibro(hojas, hoy) {
 
       const anterior = vistas.get(leida.fecha);
       if (anterior) {
-        descartar(`el ${enTexto(leida.fecha)} ya apareció en la hoja "${anterior.hoja}", fila ${anterior.fila}.`);
+        descartar(`el ${formatearFechaNumerica(leida.fecha)} ya apareció en la hoja "${anterior.hoja}", fila ${anterior.fila}.`);
         continue;
       }
       vistas.set(leida.fecha, { hoja: hoja.nombre, fila: numero });
@@ -2187,12 +2250,12 @@ function leerFila(celdas, nombreDeHoja, mes, medicamentos, hoy) {
     const escrito = texto(celdas.get('B'));
     return {
       motivo: escrito === ''
-        ? `no dice el día de la semana, y sin él no se puede comprobar la fecha (${enTexto(fecha)}).`
-        : `dice "${escrito}", pero el ${enTexto(fecha)} fue ${esperado}.`,
+        ? `no dice el día de la semana, y sin él no se puede comprobar la fecha (${formatearFechaNumerica(fecha)}).`
+        : `dice "${escrito}", pero el ${formatearFechaNumerica(fecha)} fue ${esperado}.`,
     };
   }
 
-  if (fecha > hoy) return { motivo: `el ${enTexto(fecha)} todavía no pasó, y tiene algo anotado.` };
+  if (fecha > hoy) return { motivo: `el ${formatearFechaNumerica(fecha)} todavía no pasó, y tiene algo anotado.` };
 
   let nivel = null;
   if (texto(celdas.get('D')) !== '') {
@@ -2367,12 +2430,12 @@ function aplicarImportacion(estado, interpretado, hoy) {
   let nuevo = estado;
   for (const { fecha, dia } of plan.dias) {
     const resultado = anotarDia(nuevo, fecha, dia);
-    if (!resultado.ok) return { ok: false, errores: [`No se importó nada. El ${enTexto(fecha)}: ${resultado.errores.join(' ')}`] };
+    if (!resultado.ok) return { ok: false, errores: [`No se importó nada. El ${formatearFechaNumerica(fecha)}: ${resultado.errores.join(' ')}`] };
     nuevo = resultado.estado;
   }
   for (const toma of plan.tomas) {
     const resultado = agregarToma(nuevo, { ...toma, hora: null, cantidad: 1 });
-    if (!resultado.ok) return { ok: false, errores: [`No se importó nada. Una toma del ${enTexto(toma.fecha)}: ${resultado.errores.join(' ')}`] };
+    if (!resultado.ok) return { ok: false, errores: [`No se importó nada. Una toma del ${formatearFechaNumerica(toma.fecha)}: ${resultado.errores.join(' ')}`] };
     nuevo = resultado.estado;
   }
 
@@ -2390,6 +2453,132 @@ function aplicarImportacion(estado, interpretado, hoy) {
 /** `1 día`, `3 días`. */
 function cuantos(n, uno, varios) {
   return `${n} ${n === 1 ? uno : varios}`;
+}
+
+// ── src/core/tratamientos.js ────────────────────────────────────
+// Lo que pasa cuando se toca algo en la pantalla de tratamientos (CU-03).
+//
+// Un tratamiento crónico es un **período**, no una lista de tomas: un
+// medicamento, en una dosis, desde una fecha y hasta otra —o abierto, si se
+// sigue tomando—. Cada cambio de dosis es un período nuevo (D-005), y por eso
+// "cambiar la dosis" cierra uno y abre otro en un solo toque.
+//
+// Como en `anotar.js`, cada función devuelve `{ ok, estado, aviso }` o
+// `{ ok: false, errores }`; `deshacer: true` marca lo que saca algo (D-021).
+// Sin navegador: se prueba con `node --test`.
+
+
+
+const noSePuede = (errores) => ({ ok: false, errores });
+
+/** Un campo de fecha vacío es "sin fecha", no una fecha inválida. */
+const fechaONull = (valor) => (valor === undefined || valor === null || String(valor).trim() === '' ? null : String(valor).trim());
+
+/** `Crónico B 1 u`. */
+const nombreYDosis = (t) => `${t.medicamento} ${t.dosis}`;
+
+/**
+ * Agrega un período. `fin` vacío es "lo sigo tomando".
+ *
+ * El aviso confirma lo que se cargó: el formulario se vacía, y sin el aviso no
+ * queda a la vista qué se guardó.
+ */
+function anotarTratamiento(estado, { medicamento, dosis, inicio, fin }) {
+  if (typeof medicamento !== 'string' || medicamento.trim() === '') {
+    return noSePuede(['Escribí el medicamento, o elegilo de la lista.']);
+  }
+  if (fechaONull(inicio) === null) return noSePuede(['Falta desde cuándo lo tomás.']);
+  const resultado = agregarTratamiento(estado, {
+    medicamento, dosis, inicio: fechaONull(inicio), fin: fechaONull(fin),
+  });
+  if (!resultado.ok) return resultado;
+  const t = resultado.estado.tratamientos.find((x) => x.id === resultado.id);
+  return { ok: true, estado: resultado.estado, aviso: `Se agregó ${nombreYDosis(t)}, ${describirRango(t)}.` };
+}
+
+/**
+ * Cambia la dosis desde una fecha: el período de antes queda cerrado el día
+ * anterior, y el nuevo sigue hasta donde seguía el viejo (D-005).
+ */
+function cambiarLaDosis(estado, id, { dosis, desde }) {
+  if (fechaONull(desde) === null) return noSePuede(['Falta desde cuándo es la dosis nueva.']);
+  const resultado = cambiarDosis(estado, id, { dosis, desde: fechaONull(desde) });
+  if (!resultado.ok) return resultado;
+  const viejo = resultado.estado.tratamientos.find((t) => t.id === id);
+  const nuevo = resultado.estado.tratamientos.find((t) => t.id === resultado.id);
+  return {
+    ok: true,
+    estado: resultado.estado,
+    aviso: `Desde el ${formatearFechaNumerica(nuevo.inicio)}: ${nombreYDosis(nuevo)}. ` +
+      `El período de ${viejo.dosis} quedó cerrado el ${formatearFechaNumerica(viejo.fin)}.`,
+  };
+}
+
+/** Fija cuándo terminó un período. Vacío lo vuelve a abrir. */
+function terminarTratamiento(estado, id, fin) {
+  const resultado = fijarFinDeTratamiento(estado, id, fechaONull(fin));
+  if (!resultado.ok) return resultado;
+  const t = resultado.estado.tratamientos.find((x) => x.id === id);
+  return {
+    ok: true,
+    estado: resultado.estado,
+    aviso: t.fin === null ? `${nombreYDosis(t)} vuelve a estar en curso.` : `${nombreYDosis(t)} terminó el ${formatearFechaNumerica(t.fin)}.`,
+  };
+}
+
+/** Quita un período mal cargado. Saca algo, así que se puede deshacer. */
+function quitarTratamiento(estado, id) {
+  const resultado = borrarTratamiento(estado, id);
+  if (!resultado.ok) return resultado;
+  const t = resultado.tratamiento;
+  return { ok: true, estado: resultado.estado, aviso: `Se quitó ${nombreYDosis(t)}, ${describirRango(t)}.`, deshacer: true };
+}
+
+/** `desde el 1/11/2026, sigue` o `del 1/10/2026 al 31/10/2026`. */
+function describirRango(t) {
+  if (t.fin === null) return `desde el ${formatearFechaNumerica(t.inicio)}, sigue`;
+  return `del ${formatearFechaNumerica(t.inicio)} al ${formatearFechaNumerica(t.fin)}`;
+}
+
+/**
+ * Los períodos agrupados por medicamento, cada grupo en orden de fechas: la
+ * historia de cada uno, de la primera dosis a la última. Cada período dice
+ * cuántos días lleva (o duró), contando el primero y el último, y si está en
+ * curso hoy.
+ */
+function tratamientosPorMedicamento(estado, hoy) {
+  const grupos = new Map();
+  for (const t of estado.tratamientos) {
+    const clave = normalizar(t.medicamento);
+    if (!grupos.has(clave)) grupos.set(clave, { medicamento: t.medicamento, periodos: [] });
+    const hasta = t.fin !== null && t.fin < hoy ? t.fin : hoy;
+    grupos.get(clave).periodos.push({
+      ...t,
+      enCurso: t.inicio <= hoy && (t.fin === null || t.fin >= hoy),
+      porEmpezar: t.inicio > hoy,
+      dias: t.inicio > hoy ? 0 : diasEntre(t.inicio, hasta) + 1,
+    });
+  }
+  return [...grupos.entries()]
+    .sort(([a], [b]) => a.localeCompare(b, 'es'))
+    .map(([, grupo]) => ({ ...grupo, periodos: grupo.periodos.sort((a, b) => a.inicio.localeCompare(b.inicio)) }));
+}
+
+/** Los medicamentos crónicos del catálogo, para ofrecerlos al cargar uno. */
+function medicamentosCronicos(estado) {
+  return estado.medicamentos.filter((m) => m.tipo === 'crónico').map((m) => m.nombre);
+}
+
+/**
+ * Los días que tienen comentario, del más nuevo al más viejo. Los que vinieron
+ * del Excel tienen ahí los tratamientos en texto libre (D-006): se muestran
+ * para cargar los períodos mirándolos, no se interpretan solos.
+ */
+function comentariosDelRegistro(estado) {
+  return Object.entries(estado.dias)
+    .filter(([, dia]) => typeof dia.comentario === 'string' && dia.comentario.trim() !== '')
+    .map(([fecha, dia]) => ({ fecha, comentario: dia.comentario }))
+    .sort((a, b) => b.fecha.localeCompare(a.fecha));
 }
 
 // ── src/datos/instalacion.js ────────────────────────────────────
@@ -3681,6 +3870,133 @@ function fechasSueltas(fechas) {
   return `<details class="fechas"><summary>Ver las ${fechas.length} fechas</summary>${lista}</details>`;
 }
 
+// ── src/ui/pantallas/tratamientos.js ────────────────────────────
+// La pantalla de tratamientos crónicos (CU-03): los períodos de cada
+// medicamento, cargar uno nuevo, cambiar la dosis, terminarlo o quitarlo.
+//
+// Un período se carga una vez y casi no se toca: por eso las acciones de cada
+// uno van plegadas, y la lista se lee como la historia de cada medicamento.
+//
+// Al pie, los comentarios del registro: los del Excel tienen los tratamientos
+// en texto libre, y los períodos se cargan mirándolos (D-006).
+//
+// Devuelve texto: no toca el navegador, así que se prueba con `node --test`.
+
+
+
+
+/**
+ * @param {object} datos
+ * @param {string} datos.hoy
+ * @param {object} datos.estado
+ * @param {boolean} datos.editable
+ * @param {object|null} datos.mensaje     `{ tipo, texto, lugar, deshacer }`; `lugar` es
+ *   'tratamientos', 'nuevo-tratamiento' o `periodo-<id>`
+ * @param {object|null} datos.formulario  `{ cual, valores }`: lo escrito en un formulario
+ *   que dio error, para volver a mostrarlo abierto y lleno
+ */
+function dibujarTratamientos({ hoy, estado, editable, mensaje = null, formulario = null }) {
+  const grupos = tratamientosPorMedicamento(estado, hoy);
+  const enLugar = (lugar) => (mensaje?.lugar === lugar ? mensaje : null);
+  const apagado = editable ? '' : ' disabled';
+  const lista = grupos.length === 0
+    ? '<p>Todavía no cargaste ningún tratamiento.</p>'
+    : grupos.map((g) => dibujarGrupo(g, { enLugar, formulario, apagado })).join('');
+
+  return `
+    <section class="tarjeta tratamientos" id="tratamientos">
+      <h2>Tratamientos crónicos</h2>
+      <p class="suave">Lo que tomás todos los días, aunque no duela. Cada dosis es un período:
+      si cambia, tocá «Cambiar la dosis» y el anterior queda cerrado. No se cuentan como tomas de rescate.</p>
+      ${dibujarMensaje(enLugar('tratamientos'))}
+      ${lista}
+    </section>
+    ${tarjetaNuevo({ estado, enLugar, formulario, apagado })}
+    ${tarjetaDeComentarios(comentariosDelRegistro(estado))}`;
+}
+
+function dibujarGrupo(grupo, contexto) {
+  return `
+      <div class="grupo">
+        <h3>${escapar(grupo.medicamento)}</h3>
+        <ol class="periodos">${grupo.periodos.map((p) => dibujarPeriodo(p, contexto)).join('')}
+        </ol>
+      </div>`;
+}
+
+function dibujarPeriodo(p, { enLugar, formulario, apagado }) {
+  const estadoDelPeriodo = p.porEmpezar ? 'todavía no empezó'
+    : `${p.dias === 1 ? '1 día' : `${p.dias} días`}${p.enCurso ? ', en curso' : ''}`;
+  const valores = (cual) => (formulario?.cual === cual ? formulario.valores : null);
+  const abierto = (cual) => (formulario?.cual === cual ? ' open' : '');
+
+  const cualDosis = `dosis-${p.id}`;
+  const dosis = valores(cualDosis);
+  const cambiarDosis = p.fin !== null ? '' : `
+            <details class="accion-periodo"${abierto(cualDosis)}>
+              <summary>Cambiar la dosis</summary>
+              <form data-formulario="cambiar-dosis" data-id="${p.id}">
+                <label>Dosis nueva <input type="text" name="dosis" value="${escapar(dosis?.dosis ?? '')}" autocomplete="off"${apagado}></label>
+                <label>Desde <input type="date" name="desde" value="${escapar(dosis?.desde ?? '')}"${apagado}></label>
+                <button type="submit" class="secundario" data-enviar="${cualDosis}"${apagado}>Cambiar</button>
+              </form>
+            </details>`;
+
+  const cualFin = `fin-${p.id}`;
+  const fin = valores(cualFin);
+  return `
+          <li class="periodo${p.enCurso ? ' en-curso' : ''}">
+            <p><strong>${escapar(p.dosis)}</strong> · ${escapar(describirRango(p))} · ${escapar(estadoDelPeriodo)}</p>
+            ${dibujarMensaje(enLugar(`periodo-${p.id}`))}${cambiarDosis}
+            <details class="accion-periodo"${abierto(cualFin)}>
+              <summary>${p.fin === null ? 'Terminó' : 'Cambiar cuándo terminó'}</summary>
+              <form data-formulario="fin-tratamiento" data-id="${p.id}">
+                <label>Último día <input type="date" name="fin" value="${escapar(fin ? fin.fin : p.fin ?? '')}"${apagado}></label>
+                <p class="suave">Vacío: lo seguís tomando.</p>
+                <button type="submit" class="secundario" data-enviar="${cualFin}"${apagado}>Guardar</button>
+              </form>
+            </details>
+            <button type="button" class="enlace" data-accion="quitar-tratamiento" data-id="${p.id}"${apagado}>Quitar este período</button>
+          </li>`;
+}
+
+function tarjetaNuevo({ estado, enLugar, formulario, apagado }) {
+  const v = formulario?.cual === 'tratamiento' ? formulario.valores : {};
+  const cronicos = medicamentosCronicos(estado);
+  return `
+    <section class="tarjeta nuevo-tratamiento" id="nuevo-tratamiento">
+      <h2>Agregar un tratamiento</h2>
+      <form data-formulario="tratamiento" class="formulario">
+        <label>Medicamento <input type="text" name="medicamento" list="cronicos" autocomplete="off"
+          value="${escapar(v.medicamento ?? '')}"${apagado}></label>
+        ${cronicos.length > 0 ? `<datalist id="cronicos">${cronicos.map((n) => `<option value="${escapar(n)}"></option>`).join('')}</datalist>` : ''}
+        <label>Dosis <input type="text" name="dosis" autocomplete="off" value="${escapar(v.dosis ?? '')}"${apagado}></label>
+        <label>Desde <input type="date" name="inicio" value="${escapar(v.inicio ?? '')}"${apagado}></label>
+        <label>Hasta <input type="date" name="fin" value="${escapar(v.fin ?? '')}"${apagado}></label>
+        <p class="suave">Si lo seguís tomando, dejá «Hasta» vacío. Si la dosis cambió en el medio,
+        cargá la primera y después usá «Cambiar la dosis».</p>
+        ${dibujarMensaje(enLugar('nuevo-tratamiento'))}
+        <button type="submit" class="principal" data-enviar="tratamiento"${apagado}>Agregar</button>
+      </form>
+    </section>`;
+}
+
+/** Todos, sin tope (RN-04), plegados: son para consultar, no para leer siempre. */
+function tarjetaDeComentarios(comentarios) {
+  if (comentarios.length === 0) return '';
+  return `
+    <section class="tarjeta comentarios">
+      <details>
+        <summary>Comentarios anotados (${comentarios.length})</summary>
+        <p class="suave">Si anotabas los tratamientos en los comentarios del Excel, están acá para
+        cargarlos como períodos. La app no los interpreta sola.</p>
+        <ul class="lista-comentarios">${comentarios.map((c) => `
+          <li><span class="fecha-comentario">${escapar(formatearFechaNumerica(c.fecha))}</span> ${escapar(c.comentario)}</li>`).join('')}
+        </ul>
+      </details>
+    </section>`;
+}
+
 // ── src/ui/pantallas/inicio.js ──────────────────────────────────
 // La pantalla de inicio: el formulario del día (CU-01).
 //
@@ -3693,6 +4009,7 @@ function fechasSueltas(fechas) {
 //
 // Es una función que recibe datos y devuelve texto: no toca el navegador, así
 // que se prueba con `node --test`. Escuchar los toques es cosa de `app.js`.
+
 
 
 
@@ -3722,7 +4039,7 @@ function fechasSueltas(fechas) {
  */
 function dibujarInicio({
   version, hoy, ahora, fecha, estado, lectura, guarda, respaldo, borrador = null, mensaje = null,
-  pantalla = 'dia', mes = mesDe(fecha), importacion = null,
+  pantalla = 'dia', mes = mesDe(fecha), importacion = null, formulario = null,
 }) {
   // Si la lectura dijo que no se puede guardar sin pisar algo, no se deja
   // tocar nada: anotar algo que no se va a poder guardar es peor que no poder.
@@ -3735,7 +4052,9 @@ function dibujarInicio({
     ${guarda ? '' : avisoSinGuardar()}
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
     ${navegacion(pantalla)}
-    ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado }) : `
+    ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado }) : ''}
+    ${pantalla === 'tratamientos' ? dibujarTratamientos({ hoy, estado, editable, mensaje, formulario }) : ''}
+    ${pantalla !== 'dia' ? '' : `
     ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}
     ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, mensaje: mensajePara('detalle', mensaje) }) : ''}
     ${tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje: mensajePara('tomas', mensaje) })}
@@ -3749,7 +4068,7 @@ function dibujarInicio({
  * es una pantalla que nadie encuentra.
  */
 function navegacion(actual) {
-  const pestanias = [['dia', 'El día'], ['mes', 'El mes']];
+  const pestanias = [['dia', 'El día'], ['mes', 'El mes'], ['tratamientos', 'Tratamientos']];
   return `
     <nav class="pestanias" aria-label="Pantallas">
       ${pestanias.map(([clave, nombre]) => `<button type="button" data-accion="ir-a-pantalla" data-pantalla="${clave}"
@@ -3987,6 +4306,7 @@ function avisoDeLectura(lectura) {
 
 
 
+
 function arrancar() {
   const raiz = document.getElementById('app');
   const almacen = almacenDelNavegador();
@@ -3998,8 +4318,13 @@ function arrancar() {
   // anotar. Se olvidan al anotarla o al cambiar de día.
   // `antes`: el estado de antes del último cambio que sacó algo, mientras su
   // aviso con "Deshacer" está a la vista (D-021). Cualquier otro toque lo olvida.
-  // `pantalla`: 'dia' o 'mes'. `mes`: el que se mira en la pantalla del mes.
-  const vista = { estado: lectura.estado, fecha: hoy, mensaje: null, borrador: null, antes: null, pantalla: 'dia', mes: mesDe(hoy) };
+  // `pantalla`: 'dia', 'mes' o 'tratamientos'. `mes`: el que se mira en la pantalla del mes.
+  // `formulario`: lo escrito en un formulario de tratamientos que dio error, para
+  // volver a mostrarlo abierto y lleno en vez de vaciarlo (L-013).
+  const vista = {
+    estado: lectura.estado, fecha: hoy, mensaje: null, borrador: null, antes: null, pantalla: 'dia', mes: mesDe(hoy),
+    formulario: null,
+  };
   // Lo de la sección del respaldo. `carga` es un respaldo elegido y todavía
   // no confirmado: mientras tanto, nada cambió.
   const respaldo = { ultimoRespaldo: leerUltimoRespaldo(almacen), persistencia: null, carga: null };
@@ -4070,8 +4395,9 @@ function arrancar() {
   }
 
   function irAPantalla(pantalla) {
-    if (pantalla !== 'dia' && pantalla !== 'mes') return;
+    if (!['dia', 'mes', 'tratamientos'].includes(pantalla)) return;
     vista.pantalla = pantalla;
+    vista.formulario = null;
     // El mes que se abre es el del día que se estaba mirando.
     if (pantalla === 'mes') vista.mes = mesDe(vista.fecha);
     vista.mensaje = null;
@@ -4105,6 +4431,8 @@ function arrancar() {
     // Cualquier toque que no sea "Deshacer" lo deja atrás: deshacer después de
     // otra cosa revertiría más de lo que dice el aviso.
     if (accion !== 'deshacer') vista.antes = null;
+    // Lo escrito en un formulario que dio error se olvida con cualquier otro toque.
+    vista.formulario = null;
     if (accion === 'nivel') aplicar(elegirNivel(vista.estado, vista.fecha, Number(boton.dataset.nivel)), 'dia');
     if (accion === 'sintoma') aplicar(alternarSintoma(vista.estado, vista.fecha, boton.dataset.sintoma), 'detalle');
     if (accion === 'ir-a-fecha') irA(boton.dataset.fecha);
@@ -4120,6 +4448,7 @@ function arrancar() {
     if (accion === 'confirmar-carga') confirmarCarga();
     if (accion === 'cancelar-carga') { respaldo.carga = null; vista.mensaje = null; dibujar(); }
     if (accion === 'confirmar-importacion') confirmarImportacion();
+    if (accion === 'quitar-tratamiento') aplicar(quitarTratamiento(vista.estado, Number(boton.dataset.id)), 'tratamientos');
     if (accion === 'cancelar-importacion') { importacion = null; vista.mensaje = null; dibujar(); }
   });
 
@@ -4256,6 +4585,9 @@ function arrancar() {
     const formulario = evento.target.dataset.formulario;
     if (!formulario) return;
     evento.preventDefault();
+    if (['tratamiento', 'cambiar-dosis', 'fin-tratamiento'].includes(formulario)) {
+      return enviarTratamiento(formulario, evento.target);
+    }
     if (formulario === 'sintoma') {
       aplicar(escribirSintoma(vista.estado, vista.fecha, evento.target.elements.sintoma.value), 'detalle');
     }
@@ -4276,6 +4608,33 @@ function arrancar() {
       aplicar(resultado, 'tomas');
     }
   });
+
+  /**
+   * Un formulario de tratamientos. Si da error, lo escrito se guarda para
+   * volver a mostrarlo; si sale bien, se olvida y el formulario se vacía.
+   */
+  function enviarTratamiento(formulario, elemento) {
+    const valores = Object.fromEntries(new FormData(elemento));
+    const id = Number(elemento.dataset.id);
+    let resultado;
+    let cual;
+    let lugar;
+    if (formulario === 'tratamiento') {
+      resultado = anotarTratamiento(vista.estado, valores);
+      cual = 'tratamiento';
+      lugar = 'nuevo-tratamiento';
+    } else if (formulario === 'cambiar-dosis') {
+      resultado = cambiarLaDosis(vista.estado, id, valores);
+      cual = `dosis-${id}`;
+      lugar = resultado.ok ? 'tratamientos' : `periodo-${id}`;
+    } else {
+      resultado = terminarTratamiento(vista.estado, id, valores.fin);
+      cual = `fin-${id}`;
+      lugar = resultado.ok ? 'tratamientos' : `periodo-${id}`;
+    }
+    vista.formulario = resultado.ok ? null : { cual, valores };
+    aplicar(resultado, lugar);
+  }
 
   function leerBorrador() {
     return {
@@ -4343,7 +4702,7 @@ function descargar(nombre, contenido) {
 function claveDelFoco(elemento) {
   const datos = elemento?.dataset;
   if (!datos) return null;
-  for (const [clave, atributo] of [['pantalla', 'data-pantalla'], ['flecha', 'data-flecha'], ['toma', 'data-toma'], ['accion', 'data-accion'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha']]) {
+  for (const [clave, atributo] of [['pantalla', 'data-pantalla'], ['flecha', 'data-flecha'], ['toma', 'data-toma'], ['accion', 'data-accion'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha'], ['enviar', 'data-enviar']]) {
     if (datos[clave] !== undefined) return `[${atributo}="${CSS.escape(datos[clave])}"]`;
   }
   return null;

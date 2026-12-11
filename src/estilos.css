@@ -624,3 +624,36 @@ input[type="number"] {
 .previa .mensaje ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }
 .previa details.fechas { margin: 0 0 0.5rem; }
 .previa details.fechas summary { cursor: pointer; color: var(--acento); }
+
+/* ── Tratamientos crónicos (CU-03) ─────────────────────────────────────────── */
+
+.grupo + .grupo { margin-top: 1rem; }
+.grupo h3 { margin: 0 0 0.25rem; font-size: 1rem; }
+
+.periodos { list-style: none; padding: 0; margin: 0; }
+.periodo {
+  padding: 0.625rem 0 0.625rem 0.75rem;
+  border-left: 4px solid var(--borde);
+  margin-bottom: 0.5rem;
+}
+/* El que se toma hoy se distingue por el borde, no por un color que juzgue. */
+.periodo.en-curso { border-left-color: var(--acento); }
+.periodo p { margin: 0 0 0.375rem; }
+
+.accion-periodo { margin: 0.25rem 0; }
+/* El relleno da un blanco de toque de unos 44 px sin sacarle el triángulo. */
+.accion-periodo summary,
+.comentarios summary { cursor: pointer; color: var(--acento); padding: 0.625rem 0; }
+
+/* Los formularios de tratamientos: una etiqueta arriba de cada campo, que en
+   un teléfono angosto no se apretujan en una línea. */
+.formulario label,
+.accion-periodo label { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 0.625rem; }
+.formulario input,
+.accion-periodo input { width: 100%; box-sizing: border-box; }
+
+.lista-comentarios { list-style: none; padding: 0; margin: 0.5rem 0 0; }
+.lista-comentarios li { padding: 0.375rem 0; border-bottom: 1px solid var(--borde); overflow-wrap: anywhere; }
+.fecha-comentario { font-variant-numeric: tabular-nums; color: var(--texto-suave); margin-right: 0.375rem; }
+/* "Quitar" va alineado con el período, no centrado como en el día. */
+.periodo .enlace { display: inline-block; margin: 0.25rem 0 0; padding-left: 0; text-align: left; }

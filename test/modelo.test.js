@@ -352,9 +352,9 @@ test('cambiar la dosis de un período cerrado mantiene su fin en el nuevo', () =
 
 test('cambiar la dosis fuera del período, o sin dosis, se rechaza', () => {
   const estado = bien(agregarTratamiento(estadoVacio(), { medicamento: 'B', dosis: '1', inicio: '2026-10-01', fin: '2026-10-31' }));
-  assert.match(mal(cambiarDosis(estado, 1, { dosis: '2', desde: '2026-10-01' })), /después del 2026-10-01/);
+  assert.match(mal(cambiarDosis(estado, 1, { dosis: '2', desde: '2026-10-01' })), /después del 1\/10\/2026, cuando empezó la anterior/);
   assert.match(mal(cambiarDosis(estado, 1, { dosis: '2', desde: '2026-09-15' })), /después del/);
-  assert.match(mal(cambiarDosis(estado, 1, { dosis: '2', desde: '2026-11-01' })), /terminó el 2026-10-31/);
+  assert.match(mal(cambiarDosis(estado, 1, { dosis: '2', desde: '2026-11-01' })), /terminó el 31\/10\/2026: no se le puede cambiar la dosis el 1\/11\/2026/);
   assert.match(mal(cambiarDosis(estado, 1, { dosis: '', desde: '2026-10-10' })), /Falta la dosis/);
   assert.match(mal(cambiarDosis(estado, 1, { dosis: '2', desde: 'mañana' })), /fecha válida/);
   assert.match(mal(cambiarDosis(estado, 99, { dosis: '2', desde: '2026-10-10' })), /no existe/);

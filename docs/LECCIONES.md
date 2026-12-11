@@ -239,3 +239,15 @@ la regla 7 dice que una captura de datos reales nunca entra, y el día que el
 recorrido use un respaldo real la misma costumbre la sube. Se borraron en
 T-009 y `.gitignore` ahora deja afuera `/*.png`. Las capturas van al
 directorio de trabajo temporal, nunca al repositorio.
+
+## L-023 · "Redundante" depende de por qué puerta entra el dato
+
+En T-010, la ronda de mutaciones marcó dos cosas que parecían iguales y no lo
+eran. Convertir la dosis a texto antes de pasársela al modelo sobraba: el
+modelo ya rechaza una dosis que no es texto, en la misma puerta, y se borró.
+Filtrar los comentarios en blanco también parecía sobrar, porque al anotar el
+modelo ya los limpia. Pero un día también entra por otra puerta —un respaldo
+editado a mano, que la lectura no limpia—, y por ahí un comentario de puros
+espacios sí llega. Ese filtro se quedó, con un test que entra por esa puerta.
+Antes de borrar una guarda "repetida", mirar todas las puertas por las que
+llega el dato, no solo la del formulario.

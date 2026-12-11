@@ -21,6 +21,7 @@ src/
     respaldo.js    armar y leer el archivo del respaldo, y la previa (D-019)
     mes.js         las cuentas de un mes: cada día y el resumen (D-022)
     importar.js    del Excel viejo a días y tomas: filas, contraste, plan y escritura (D-023)
+    tratamientos.js  qué cambia con cada toque de la pantalla de tratamientos, y cómo se listan (D-024)
   datos/           lo que toca el navegador sin dibujar
     instalacion.js trabajador de servicio, manifiesto, almacenamiento permanente
     almacenamiento.js  la única puerta a localStorage: leer, guardar, apartar
@@ -35,6 +36,7 @@ src/
       mensaje.js   un aviso, con "Deshacer" si corresponde; lo usan varias pantallas
       datos.js     la sección del respaldo, como texto
       importar.js  la sección para importar el Excel, con su previa
+      tratamientos.js  los períodos de cada medicamento crónico, y cargar uno
       mes.js       el calendario del mes y su resumen
 tools/
   build.mjs        concatena src/ en dist/migranas.html, con las guardias

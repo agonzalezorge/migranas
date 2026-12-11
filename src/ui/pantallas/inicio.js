@@ -20,6 +20,7 @@ import { dibujarDatos } from './datos.js';
 import { dibujarMensaje } from './mensaje.js';
 import { dibujarImportacion } from './importar.js';
 import { dibujarMes } from './mes.js';
+import { dibujarTratamientos } from './tratamientos.js';
 import { mesDe } from '../../core/mes.js';
 
 /**
@@ -40,7 +41,7 @@ import { mesDe } from '../../core/mes.js';
  */
 export function dibujarInicio({
   version, hoy, ahora, fecha, estado, lectura, guarda, respaldo, borrador = null, mensaje = null,
-  pantalla = 'dia', mes = mesDe(fecha), importacion = null,
+  pantalla = 'dia', mes = mesDe(fecha), importacion = null, formulario = null,
 }) {
   // Si la lectura dijo que no se puede guardar sin pisar algo, no se deja
   // tocar nada: anotar algo que no se va a poder guardar es peor que no poder.
@@ -53,7 +54,9 @@ export function dibujarInicio({
     ${guarda ? '' : avisoSinGuardar()}
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
     ${navegacion(pantalla)}
-    ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado }) : `
+    ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado }) : ''}
+    ${pantalla === 'tratamientos' ? dibujarTratamientos({ hoy, estado, editable, mensaje, formulario }) : ''}
+    ${pantalla !== 'dia' ? '' : `
     ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}
     ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, mensaje: mensajePara('detalle', mensaje) }) : ''}
     ${tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje: mensajePara('tomas', mensaje) })}
@@ -67,7 +70,7 @@ export function dibujarInicio({
  * es una pantalla que nadie encuentra.
  */
 function navegacion(actual) {
-  const pestanias = [['dia', 'El día'], ['mes', 'El mes']];
+  const pestanias = [['dia', 'El día'], ['mes', 'El mes'], ['tratamientos', 'Tratamientos']];
   return `
     <nav class="pestanias" aria-label="Pantallas">
       ${pestanias.map(([clave, nombre]) => `<button type="button" data-accion="ir-a-pantalla" data-pantalla="${clave}"

@@ -402,3 +402,32 @@ que decidir al escribirlo. Se puede cambiar.
 - **Lo importado se aparta antes de escribir** (`reemplazarConRespaldo`, como al
   cargar un respaldo) **y queda "Deshacer"** (D-021). Si no se puede apartar, no
   se importa.
+
+## D-024 · Cómo se cargan los tratamientos (agente, 2026-12-11)
+
+CU-03 y D-005 dejaron el qué; esto es el cómo, y se puede cambiar.
+
+- **Una pestaña propia**, "Tratamientos", al lado de "El día" y "El mes". Un
+  período se carga una vez y casi no se toca: no tiene que ocupar lugar en la
+  pantalla de todos los días.
+- **Agrupados por medicamento, en orden de fechas**: cada grupo se lee como la
+  historia de ese medicamento, dosis por dosis, que es lo que CU-09 va a
+  comparar.
+- **Las acciones de cada período van plegadas** ("Cambiar la dosis", "Terminó",
+  "Quitar"). "Cambiar la dosis" aparece solo en el período abierto: es el caso
+  de una titulación. Corregir otra cosa de un período viejo es quitarlo y
+  cargarlo de nuevo, como con las tomas (D-021).
+- **"Terminó" también corrige y reabre**: un fin vacío vuelve a dejar el
+  período en curso. Se revisa igual que al agregarlo: no puede terminar antes de
+  empezar ni pisarse con otro período del mismo medicamento.
+- **Quitar se puede deshacer**; agregar, cambiar la dosis y terminar dicen lo
+  que hicieron en un aviso, y se corrigen con otro toque.
+- **Un formulario que da error vuelve abierto y con lo escrito**: volver a
+  escribir tres campos por un error en uno es la forma más rápida de que no se
+  cargue nada (L-013).
+- **No hay límite de fechas contra hoy**: un período puede empezar mañana (el
+  médico lo indicó) o terminar en el futuro (un ciclo de diez días). La lista
+  dice "todavía no empezó" en vez de contarlo.
+- **Los comentarios del registro van al pie, plegados**: los del Excel tienen
+  los tratamientos en texto libre, y no se interpretan solos (D-006). Se
+  muestran para cargar los períodos mirándolos.

@@ -1,0 +1,121 @@
+// La pantalla de tratamientos, como texto. Datos inventados (RN-09).
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { dibujarTratamientos } from '../src/ui/pantallas/tratamientos.js';
+import { dibujarInicio } from '../src/ui/pantallas/inicio.js';
+import { estadoVacio, agregarTratamiento, anotarDia, agregarToma } from '../src/core/modelo.js';
+
+const HOY = '2026-12-11';
+const dibujar = (cambios = {}) => dibujarTratamientos({ hoy: HOY, estado: estadoVacio(), editable: true, ...cambios });
+const con = (...periodos) => periodos.reduce((e, p) => agregarTratamiento(e, { medicamento: 'Crónico B', ...p }).estado, estadoVacio());
+const plano = (html) => html.replace(/\s+/g, ' ');
+const periodos = (html) => html.match(/<li class="periodo[\s\S]*?<\/li>/g) ?? [];
+
+test('sin tratamientos, lo dice y deja cargar uno', () => {
+  const html = dibujar();
+  assert.match(html, /Todavía no cargaste ningún tratamiento\./);
+  assert.match(html, /<form data-formulario="tratamiento" class="formulario">/);
+  for (const nombre of ['medicamento', 'dosis', 'inicio', 'fin']) assert.match(html, new RegExp(`name="${nombre}"`));
+  assert.match(html, /<input type="date" name="inicio" value="">/);
+  assert.match(html, /data-enviar="tratamiento">Agregar</);
+  assert.doesNotMatch(html, /<datalist/, 'sin crónicos no hay lista que ofrecer');
+  assert.doesNotMatch(html, /Comentarios anotados/, 'sin comentarios no hay sección');
+});
+
+test('cada período: dosis, rango, días y si está en curso', () => {
+  const e = con({ dosis: '1 u', inicio: '2026-10-01', fin: '2026-10-31' }, { dosis: '2 u', inicio: '2026-11-01' });
+  const html = dibujar({ estado: e });
+  assert.match(html, /<h3>Crónico B<\/h3>/);
+  const [viejo, nuevo] = periodos(html);
+  assert.match(plano(viejo), /<li class="periodo"> <p><strong>1 u<\/strong> · del 1\/10\/2026 al 31\/10\/2026 · 31 días<\/p>/);
+  assert.match(plano(nuevo), /<li class="periodo en-curso"> <p><strong>2 u<\/strong> · desde el 1\/11\/2026, sigue · 41 días, en curso<\/p>/);
+});
+
+test('uno que todavía no empezó, y uno de un solo día', () => {
+  const e = con({ dosis: '1 u', inicio: '2026-12-20' }, { dosis: '2 u', inicio: '2026-12-01', fin: '2026-12-01' });
+  const html = plano(dibujar({ estado: e }));
+  assert.match(html, /del 1\/12\/2026 al 1\/12\/2026 · 1 día</);
+  assert.match(html, /desde el 20\/12\/2026, sigue · todavía no empezó</);
+});
+
+test('"Cambiar la dosis" solo en el período abierto; "Terminó" o "Cambiar cuándo terminó" en todos', () => {
+  const e = con({ dosis: '1 u', inicio: '2026-10-01', fin: '2026-10-31' }, { dosis: '2 u', inicio: '2026-11-01' });
+  const [viejo, nuevo] = periodos(dibujar({ estado: e }));
+  assert.doesNotMatch(viejo, /cambiar-dosis/);
+  assert.match(viejo, /<summary>Cambiar cuándo terminó<\/summary>/);
+  assert.match(viejo, /<input type="date" name="fin" value="2026-10-31">/, 'trae puesta la fecha que tiene');
+  assert.match(nuevo, /<form data-formulario="cambiar-dosis" data-id="2">/);
+  assert.match(nuevo, /<summary>Terminó<\/summary>/);
+  assert.match(nuevo, /<input type="date" name="fin" value="">/);
+  assert.match(nuevo, /data-accion="quitar-tratamiento" data-id="2">Quitar este período</);
+  assert.doesNotMatch(nuevo, / open/, 'las acciones van plegadas');
+});
+
+test('un formulario que dio error vuelve abierto y con lo escrito', () => {
+  const e = con({ dosis: '1 u', inicio: '2026-11-01' });
+  const dosis = periodos(dibujar({ estado: e, formulario: { cual: 'dosis-1', valores: { dosis: '<2 u>', desde: '2026-10-01' } } }))[0];
+  assert.match(dosis, /<details class="accion-periodo" open>\s*<summary>Cambiar la dosis/);
+  assert.match(dosis, /name="dosis" value="&lt;2 u&gt;"/);
+  assert.match(dosis, /name="desde" value="2026-10-01"/);
+  assert.match(dosis, /<details class="accion-periodo">\s*<summary>Terminó/, 'el otro sigue plegado');
+
+  const fin = periodos(dibujar({ estado: e, formulario: { cual: 'fin-1', valores: { fin: '2026-10-01' } } }))[0];
+  assert.match(fin, /<details class="accion-periodo" open>\s*<summary>Terminó/);
+  assert.match(fin, /name="fin" value="2026-10-01"/);
+  const finVacio = periodos(dibujar({ estado: con({ dosis: '1 u', inicio: '2026-10-01', fin: '2026-10-31' }), formulario: { cual: 'fin-1', valores: { fin: '' } } }))[0];
+  assert.match(finVacio, /name="fin" value=""/, 'lo escrito gana aunque sea vacío');
+
+  const nuevo = dibujar({ formulario: { cual: 'tratamiento', valores: { medicamento: 'X', dosis: '3 u', inicio: '2026-11-01', fin: '2026-11-02' } } });
+  for (const [nombre, valor] of [['medicamento', 'X'], ['dosis', '3 u'], ['inicio', '2026-11-01'], ['fin', '2026-11-02']]) {
+    assert.match(nuevo, new RegExp(`name="${nombre}"[^>]*value="${valor}"|value="${valor}"[^>]*name="${nombre}"`), nombre);
+  }
+});
+
+test('cada mensaje va en su lugar', () => {
+  const e = con({ dosis: '1 u', inicio: '2026-11-01' });
+  const arriba = dibujar({ estado: e, mensaje: { tipo: 'aviso', texto: 'Se quitó algo.', lugar: 'tratamientos', deshacer: true } });
+  assert.match(arriba, /id="tratamientos">[\s\S]*Se quitó algo\.[\s\S]*data-accion="deshacer"[\s\S]*<div class="grupo">/);
+  const enPeriodo = periodos(dibujar({ estado: e, mensaje: { tipo: 'error', texto: 'Mal.', lugar: 'periodo-1' } }))[0];
+  assert.match(enPeriodo, /role="alert">Mal\./);
+  const enNuevo = dibujar({ mensaje: { tipo: 'error', texto: 'Falta.', lugar: 'nuevo-tratamiento' } });
+  assert.match(enNuevo, /id="nuevo-tratamiento">[\s\S]*role="alert">Falta\.[\s\S]*Agregar/);
+  assert.doesNotMatch(dibujar({ mensaje: { tipo: 'error', texto: 'Otro.', lugar: 'dia' } }), /Otro\./);
+});
+
+test('la lista de crónicos para elegir, sin los de rescate', () => {
+  let e = agregarToma(estadoVacio(), { fecha: HOY, medicamento: 'Remedio A' }).estado;
+  e = agregarTratamiento(e, { medicamento: 'Crónico B', dosis: '1 u', inicio: '2026-11-01' }).estado;
+  const html = dibujar({ estado: e });
+  assert.match(html, /<datalist id="cronicos"><option value="Crónico B"><\/option><\/datalist>/);
+  assert.match(html, /name="medicamento" list="cronicos"/);
+});
+
+test('sin poder guardar, todo está apagado', () => {
+  const html = dibujar({ estado: con({ dosis: '1 u', inicio: '2026-11-01' }), editable: false });
+  const campos = html.match(/<(input|button)[^>]*>/g);
+  assert.ok(campos.length > 5);
+  for (const campo of campos) assert.match(campo, / disabled>$/, campo);
+});
+
+test('los comentarios del registro, plegados, todos y escapados', () => {
+  let e = anotarDia(estadoVacio(), '2026-06-01', { nivel: 3, nivelOriginal: 5, comentario: 'nota <vieja>' }).estado;
+  e = anotarDia(e, '2026-11-01', { nivel: 2, comentario: 'nota nueva' }).estado;
+  const html = plano(dibujar({ estado: e }));
+  assert.match(html, /<details> <summary>Comentarios anotados \(2\)<\/summary>/);
+  assert.match(html, /<li><span class="fecha-comentario">1\/11\/2026<\/span> nota nueva<\/li> <li><span class="fecha-comentario">1\/6\/2026<\/span> nota &lt;vieja&gt;<\/li>/);
+});
+
+test('la pestaña Tratamientos muestra esta pantalla y no las otras', () => {
+  const lectura = { estado: estadoVacio(), incidencias: [], puedeGuardar: true };
+  const base = { version: '9.9.9', hoy: HOY, ahora: '10:00', fecha: HOY, estado: estadoVacio(), lectura, guarda: true,
+    respaldo: { ultimoRespaldo: null, persistencia: null, carga: null, copias: [] } };
+  const html = dibujarInicio({ ...base, pantalla: 'tratamientos' });
+  assert.match(html, /data-pantalla="tratamientos"\s+aria-current="page">Tratamientos</);
+  assert.match(html, /id="tratamientos"/);
+  assert.doesNotMatch(html, /id="respaldo"|class="calendario"|data-accion="nivel"/);
+  assert.doesNotMatch(dibujarInicio({ ...base, pantalla: 'dia' }), /id="tratamientos"/);
+  assert.doesNotMatch(dibujarInicio({ ...base, pantalla: 'mes' }), /id="tratamientos"|id="respaldo"/);
+  assert.match(dibujarInicio({ ...base, pantalla: 'tratamientos', editable: true, lectura: { ...lectura, puedeGuardar: false } }), /name="dosis"[^>]* disabled>/);
+});

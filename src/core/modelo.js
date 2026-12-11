@@ -19,7 +19,7 @@
 // `{ ok: false, errores: [...] }`, con los errores escritos para una persona.
 // No lanzan: un dato mal cargado es algo que pasa, no una excepción.
 
-import { esFecha, sumarDias } from './fechas.js';
+import { esFecha, sumarDias, formatearFechaNumerica } from './fechas.js';
 import { esNivel, esEscalaVieja, recodificar, SIN_DOLOR } from './escala.js';
 import { normalizar } from './texto.js';
 
@@ -434,7 +434,7 @@ export function agregarTratamiento(estado, { medicamento, dosis, inicio, fin = n
 
   const pisado = estado.tratamientos.find((t) => normalizar(t.medicamento) === normalizar(nombre) && sePisan(t, nuevo));
   if (pisado) {
-    return fallo([`Se pisa con ${pisado.medicamento} ${pisado.dosis}, desde el ${pisado.inicio}. ` +
+    return fallo([`Se pisa con ${pisado.medicamento} ${pisado.dosis}, desde el ${formatearFechaNumerica(pisado.inicio)}. ` +
       'Si cambió la dosis, usá "cambiar dosis".']);
   }
 
@@ -448,6 +448,33 @@ export function agregarTratamiento(estado, { medicamento, dosis, inicio, fin = n
 }
 
 /**
+ * Fija cuándo terminó un período, o lo reabre con `null`. Sirve para "lo
+ * dejé" y para corregir una fecha mal cargada.
+ *
+ * El período corregido se revisa entero: no puede terminar antes de empezar
+ * ni pisarse con otro período del mismo medicamento (D-005).
+ */
+export function fijarFinDeTratamiento(estado, id, fin) {
+  const anterior = estado.tratamientos.find((t) => t.id === id);
+  if (!anterior) return fallo(['Ese tratamiento no existe.']);
+  const corregido = { ...anterior, fin };
+  const errores = validarTratamiento(corregido);
+  if (errores.length > 0) return fallo(errores);
+  const pisado = estado.tratamientos.find((t) => t.id !== id && t.medicamento === anterior.medicamento && sePisan(t, corregido));
+  if (pisado) {
+    return fallo([`Así se pisaría con ${pisado.medicamento} ${pisado.dosis}, desde el ${formatearFechaNumerica(pisado.inicio)}.`]);
+  }
+  return exito({ ...estado, tratamientos: estado.tratamientos.map((t) => (t.id === id ? corregido : t)) });
+}
+
+/** Quita un período por su id. El medicamento queda en el catálogo. */
+export function borrarTratamiento(estado, id) {
+  const tratamiento = estado.tratamientos.find((t) => t.id === id);
+  if (!tratamiento) return fallo(['Ese tratamiento no existe.']);
+  return exito({ ...estado, tratamientos: estado.tratamientos.filter((t) => t !== tratamiento) }, { tratamiento });
+}
+
+/**
  * Cambia la dosis de un tratamiento desde una fecha: cierra el período el día
  * anterior y abre uno nuevo con la dosis nueva, que termina cuando terminaba el
  * viejo (CU-03, D-005). Es lo que hace que cargar una titulación no sea
@@ -458,10 +485,10 @@ export function cambiarDosis(estado, id, { dosis, desde }) {
   if (!anterior) return fallo(['Ese tratamiento no existe.']);
   if (!esFecha(desde)) return fallo([`"${desde}" no es una fecha válida.`]);
   if (desde <= anterior.inicio) {
-    return fallo([`La dosis nueva tiene que empezar después del ${anterior.inicio}, cuando empezó la anterior.`]);
+    return fallo([`La dosis nueva tiene que empezar después del ${formatearFechaNumerica(anterior.inicio)}, cuando empezó la anterior.`]);
   }
   if (anterior.fin !== null && desde > anterior.fin) {
-    return fallo([`Ese período terminó el ${anterior.fin}: no se le puede cambiar la dosis el ${desde}.`]);
+    return fallo([`Ese período terminó el ${formatearFechaNumerica(anterior.fin)}: no se le puede cambiar la dosis el ${formatearFechaNumerica(desde)}.`]);
   }
   if (typeof dosis !== 'string' || dosis.trim() === '') return fallo(['Falta la dosis.']);
 

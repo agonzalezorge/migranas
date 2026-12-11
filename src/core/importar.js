@@ -18,7 +18,7 @@
 // Este archivo no toca el navegador (regla 2): recibe las hojas ya leídas por
 // `datos/libro.js`.
 
-import { esFecha, diaDeLaSemana } from './fechas.js';
+import { esFecha, diaDeLaSemana, formatearFechaNumerica } from './fechas.js';
 import { esNivel, esEscalaVieja, recodificar } from './escala.js';
 import { normalizar } from './texto.js';
 import { anotarDia, agregarToma } from './modelo.js';
@@ -47,12 +47,6 @@ const PIE = { promedio: 'promedio', 'total dias': 'dias', 'total consumos': 'con
 
 /** Los tramos de la recodificación, para mostrar la tabla de §7 con sus conteos. */
 export const TRAMOS = [[1], [2, 3], [4, 5], [6, 7], [8, 9, 10]];
-
-/** `2026-06-04` → `4/6/2026`: la fecha de un motivo, como la escribe una persona. */
-function enTexto(fecha) {
-  const [anio, mes, dia] = fecha.split('-').map(Number);
-  return `${dia}/${mes}/${anio}`;
-}
 
 const texto = (valor) => (valor === undefined || valor === null ? '' : String(valor).trim());
 
@@ -126,7 +120,7 @@ export function interpretarLibro(hojas, hoy) {
 
       const anterior = vistas.get(leida.fecha);
       if (anterior) {
-        descartar(`el ${enTexto(leida.fecha)} ya apareció en la hoja "${anterior.hoja}", fila ${anterior.fila}.`);
+        descartar(`el ${formatearFechaNumerica(leida.fecha)} ya apareció en la hoja "${anterior.hoja}", fila ${anterior.fila}.`);
         continue;
       }
       vistas.set(leida.fecha, { hoja: hoja.nombre, fila: numero });
@@ -192,12 +186,12 @@ function leerFila(celdas, nombreDeHoja, mes, medicamentos, hoy) {
     const escrito = texto(celdas.get('B'));
     return {
       motivo: escrito === ''
-        ? `no dice el día de la semana, y sin él no se puede comprobar la fecha (${enTexto(fecha)}).`
-        : `dice "${escrito}", pero el ${enTexto(fecha)} fue ${esperado}.`,
+        ? `no dice el día de la semana, y sin él no se puede comprobar la fecha (${formatearFechaNumerica(fecha)}).`
+        : `dice "${escrito}", pero el ${formatearFechaNumerica(fecha)} fue ${esperado}.`,
     };
   }
 
-  if (fecha > hoy) return { motivo: `el ${enTexto(fecha)} todavía no pasó, y tiene algo anotado.` };
+  if (fecha > hoy) return { motivo: `el ${formatearFechaNumerica(fecha)} todavía no pasó, y tiene algo anotado.` };
 
   let nivel = null;
   if (texto(celdas.get('D')) !== '') {
@@ -372,12 +366,12 @@ export function aplicarImportacion(estado, interpretado, hoy) {
   let nuevo = estado;
   for (const { fecha, dia } of plan.dias) {
     const resultado = anotarDia(nuevo, fecha, dia);
-    if (!resultado.ok) return { ok: false, errores: [`No se importó nada. El ${enTexto(fecha)}: ${resultado.errores.join(' ')}`] };
+    if (!resultado.ok) return { ok: false, errores: [`No se importó nada. El ${formatearFechaNumerica(fecha)}: ${resultado.errores.join(' ')}`] };
     nuevo = resultado.estado;
   }
   for (const toma of plan.tomas) {
     const resultado = agregarToma(nuevo, { ...toma, hora: null, cantidad: 1 });
-    if (!resultado.ok) return { ok: false, errores: [`No se importó nada. Una toma del ${enTexto(toma.fecha)}: ${resultado.errores.join(' ')}`] };
+    if (!resultado.ok) return { ok: false, errores: [`No se importó nada. Una toma del ${formatearFechaNumerica(toma.fecha)}: ${resultado.errores.join(' ')}`] };
     nuevo = resultado.estado;
   }
 

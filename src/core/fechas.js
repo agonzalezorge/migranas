@@ -86,6 +86,15 @@ export function formatearFechaCorta(iso) {
 }
 
 /**
+ * La fecha en números, con año: "1/11/2026". Para un período o un motivo, donde
+ * el año sí importa y el día de la semana no.
+ */
+export function formatearFechaNumerica(iso) {
+  const { anio, mes, dia } = partesDeFecha(iso);
+  return `${dia}/${mes}/${anio}`;
+}
+
+/**
  * Cuántos días hay de `desde` a `hasta`: positivo si `hasta` es después.
  * Las dos son fechas de calendario, así que se cuentan en UTC, donde todos los
  * días duran lo mismo (un cambio de hora no hace que un día "dure" 23 horas).

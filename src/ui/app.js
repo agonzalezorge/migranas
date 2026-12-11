@@ -12,6 +12,7 @@ import {
 } from '../core/anotar.js';
 import { mesDe, esMes } from '../core/mes.js';
 import { interpretarLibro, aplicarImportacion } from '../core/importar.js';
+import { anotarTratamiento, cambiarLaDosis, terminarTratamiento, quitarTratamiento } from '../core/tratamientos.js';
 import { nombreDelRespaldo, contenidoDelRespaldo, leerRespaldo, previsualizar } from '../core/respaldo.js';
 import { prepararLaWeb } from '../datos/instalacion.js';
 import { leerLibro } from '../datos/libro.js';
@@ -33,8 +34,13 @@ function arrancar() {
   // anotar. Se olvidan al anotarla o al cambiar de día.
   // `antes`: el estado de antes del último cambio que sacó algo, mientras su
   // aviso con "Deshacer" está a la vista (D-021). Cualquier otro toque lo olvida.
-  // `pantalla`: 'dia' o 'mes'. `mes`: el que se mira en la pantalla del mes.
-  const vista = { estado: lectura.estado, fecha: hoy, mensaje: null, borrador: null, antes: null, pantalla: 'dia', mes: mesDe(hoy) };
+  // `pantalla`: 'dia', 'mes' o 'tratamientos'. `mes`: el que se mira en la pantalla del mes.
+  // `formulario`: lo escrito en un formulario de tratamientos que dio error, para
+  // volver a mostrarlo abierto y lleno en vez de vaciarlo (L-013).
+  const vista = {
+    estado: lectura.estado, fecha: hoy, mensaje: null, borrador: null, antes: null, pantalla: 'dia', mes: mesDe(hoy),
+    formulario: null,
+  };
   // Lo de la sección del respaldo. `carga` es un respaldo elegido y todavía
   // no confirmado: mientras tanto, nada cambió.
   const respaldo = { ultimoRespaldo: leerUltimoRespaldo(almacen), persistencia: null, carga: null };
@@ -105,8 +111,9 @@ function arrancar() {
   }
 
   function irAPantalla(pantalla) {
-    if (pantalla !== 'dia' && pantalla !== 'mes') return;
+    if (!['dia', 'mes', 'tratamientos'].includes(pantalla)) return;
     vista.pantalla = pantalla;
+    vista.formulario = null;
     // El mes que se abre es el del día que se estaba mirando.
     if (pantalla === 'mes') vista.mes = mesDe(vista.fecha);
     vista.mensaje = null;
@@ -140,6 +147,8 @@ function arrancar() {
     // Cualquier toque que no sea "Deshacer" lo deja atrás: deshacer después de
     // otra cosa revertiría más de lo que dice el aviso.
     if (accion !== 'deshacer') vista.antes = null;
+    // Lo escrito en un formulario que dio error se olvida con cualquier otro toque.
+    vista.formulario = null;
     if (accion === 'nivel') aplicar(elegirNivel(vista.estado, vista.fecha, Number(boton.dataset.nivel)), 'dia');
     if (accion === 'sintoma') aplicar(alternarSintoma(vista.estado, vista.fecha, boton.dataset.sintoma), 'detalle');
     if (accion === 'ir-a-fecha') irA(boton.dataset.fecha);
@@ -155,6 +164,7 @@ function arrancar() {
     if (accion === 'confirmar-carga') confirmarCarga();
     if (accion === 'cancelar-carga') { respaldo.carga = null; vista.mensaje = null; dibujar(); }
     if (accion === 'confirmar-importacion') confirmarImportacion();
+    if (accion === 'quitar-tratamiento') aplicar(quitarTratamiento(vista.estado, Number(boton.dataset.id)), 'tratamientos');
     if (accion === 'cancelar-importacion') { importacion = null; vista.mensaje = null; dibujar(); }
   });
 
@@ -291,6 +301,9 @@ function arrancar() {
     const formulario = evento.target.dataset.formulario;
     if (!formulario) return;
     evento.preventDefault();
+    if (['tratamiento', 'cambiar-dosis', 'fin-tratamiento'].includes(formulario)) {
+      return enviarTratamiento(formulario, evento.target);
+    }
     if (formulario === 'sintoma') {
       aplicar(escribirSintoma(vista.estado, vista.fecha, evento.target.elements.sintoma.value), 'detalle');
     }
@@ -311,6 +324,33 @@ function arrancar() {
       aplicar(resultado, 'tomas');
     }
   });
+
+  /**
+   * Un formulario de tratamientos. Si da error, lo escrito se guarda para
+   * volver a mostrarlo; si sale bien, se olvida y el formulario se vacía.
+   */
+  function enviarTratamiento(formulario, elemento) {
+    const valores = Object.fromEntries(new FormData(elemento));
+    const id = Number(elemento.dataset.id);
+    let resultado;
+    let cual;
+    let lugar;
+    if (formulario === 'tratamiento') {
+      resultado = anotarTratamiento(vista.estado, valores);
+      cual = 'tratamiento';
+      lugar = 'nuevo-tratamiento';
+    } else if (formulario === 'cambiar-dosis') {
+      resultado = cambiarLaDosis(vista.estado, id, valores);
+      cual = `dosis-${id}`;
+      lugar = resultado.ok ? 'tratamientos' : `periodo-${id}`;
+    } else {
+      resultado = terminarTratamiento(vista.estado, id, valores.fin);
+      cual = `fin-${id}`;
+      lugar = resultado.ok ? 'tratamientos' : `periodo-${id}`;
+    }
+    vista.formulario = resultado.ok ? null : { cual, valores };
+    aplicar(resultado, lugar);
+  }
 
   function leerBorrador() {
     return {
@@ -378,7 +418,7 @@ function descargar(nombre, contenido) {
 function claveDelFoco(elemento) {
   const datos = elemento?.dataset;
   if (!datos) return null;
-  for (const [clave, atributo] of [['pantalla', 'data-pantalla'], ['flecha', 'data-flecha'], ['toma', 'data-toma'], ['accion', 'data-accion'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha']]) {
+  for (const [clave, atributo] of [['pantalla', 'data-pantalla'], ['flecha', 'data-flecha'], ['toma', 'data-toma'], ['accion', 'data-accion'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha'], ['enviar', 'data-enviar']]) {
     if (datos[clave] !== undefined) return `[${atributo}="${CSS.escape(datos[clave])}"]`;
   }
   return null;

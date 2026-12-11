@@ -71,6 +71,14 @@ archivo real **en este entorno, sin guardar nada**: todas las hojas se leen y
 coinciden con su resumen. 399 tests, ronda de mutaciones limpia, recorrido a
 390 y 320 px. **Lo próximo es T-010** (tratamientos crónicos por período).
 
+**2026-12-11 · v0.12.0** — T-010 hecha: pestaña "Tratamientos" con los
+períodos de cada medicamento crónico, agregar uno, cambiar la dosis (cierra
+el anterior), terminarlo o reabrirlo, y quitarlo con deshacer (D-024). Al pie,
+los comentarios del registro, para cargar los períodos mirando lo que se
+anotaba en el Excel (D-006). 429 tests, ronda de mutaciones limpia, recorrido
+a 390 y 320 px. **Lo próximo es T-011** (la medicación del mes, con el máximo
+mensual).
+
 ## El orden, y su motivo
 
 Primero lo que hace que los datos existan y no se pierdan (T-001 a T-005).
@@ -90,7 +98,7 @@ se pierden al recargar no sirve de nada.
 | T-007 | **CU-13**: corregir y borrar, con deshacer | **Hecha** (v0.9.0) | T-004 |
 | T-008 | **CU-05**: el mes, con calendario | **Hecha** (v0.10.0) | T-004 |
 | T-009 | **CU-12**: importar el Excel, con previa y recodificación | **Hecha** (v0.11.0) | T-005 |
-| T-010 | **CU-03**: tratamientos crónicos por período | Pendiente | T-006 |
+| T-010 | **CU-03**: tratamientos crónicos por período | **Hecha** (v0.12.0) | T-006 |
 | T-011 | **CU-08**: la medicación del mes, por medicamento | Pendiente | T-006, T-010 |
 | T-012 | **CU-06**: evolución mes a mes | Pendiente | T-008 |
 | T-013 | **CU-07**: promedio por día de la semana | Pendiente | T-008 |

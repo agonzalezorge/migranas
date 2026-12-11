@@ -60,6 +60,15 @@ Al final de la pantalla, en **Tu respaldo**:
   qué trae y qué se perdería. **Reemplaza todo** lo que hay; lo de antes queda
   en **Copias apartadas**, de donde se puede volver a bajar.
 
+## Los tratamientos crónicos
+
+En la pestaña **Tratamientos** se carga lo que tomás todos los días, aunque no
+duela: medicamento, dosis, desde cuándo y —si ya lo dejaste— hasta cuándo.
+Cuando el médico cambia la dosis, tocá **Cambiar la dosis** sobre el período
+que está en curso: la app cierra el anterior el día antes y abre uno nuevo. No
+se cuentan como tomas de rescate. Al pie están los comentarios que anotaste
+(los del Excel también), por si tenías ahí escritos los cambios de dosis.
+
 ## Importar el Excel viejo (una vez)
 
 Debajo del respaldo, en **Importar el Excel**:
