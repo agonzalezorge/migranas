@@ -624,3 +624,19 @@ de decisiones anteriores:
   verde se confunden con daltonismo y propuso un semáforo que además oscurece
   paso a paso; el usuario eligió el puro. El número en cada celda pasa a ser
   la única forma segura de leer un nivel, y por eso no se saca nunca.
+
+## D-033 · La barra de abajo (usuario y agente, 2026-12-12)
+
+El usuario pidió la estructura de Viajecor: cuatro pantallas en una barra
+abajo, **Día, Resumen, Tratamientos y Datos**; Resumen con el mes y la
+evolución, y Datos con las instrucciones. El cómo lo eligió el agente:
+
+- **Barra fija abajo, con ícono y nombre**, como Viajecor. Los íconos son
+  símbolos de texto (●, ▦, ℞, ⇅): no hay archivos que bajar (regla 1).
+- **Resumen tiene arriba dos botones, Mes y Evolución**, con el mismo estilo
+  que tenían las pestañas. Tocar Resumen vuelve al último que se miró: quien
+  está siguiendo la evolución no quiere caer en el calendario cada vez.
+- **Datos, en este orden: el respaldo, el Excel y "Cómo se usa"**. Lo que se
+  hace seguido va arriba; las instrucciones, que se leen una vez, al final.
+  La invitación del Día lleva directo a ellas.
+- **El encabezado vuelve a ser solo el nombre y la versión.**

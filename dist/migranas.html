@@ -52,7 +52,8 @@ body {
 .app {
   max-width: 40rem;
   margin: 0 auto;
-  padding: 1.25rem 1rem calc(4rem + env(safe-area-inset-bottom, 0));
+  /* Abajo, lugar para la barra fija de las pantallas. */
+  padding: 1.25rem 1rem calc(5.5rem + env(safe-area-inset-bottom, 0));
 }
 
 /* El encabezado: nombre a la izquierda, versión a la derecha. `flex-wrap`
@@ -847,12 +848,9 @@ input[type="number"] {
 
 /* ── Las instrucciones (CU-14) ───────────────────────────────────────────── */
 
-/* El botón del encabezado va junto a la versión; si no entra, baja entero. */
-.encabezado-lado { display: inline-flex; align-items: center; gap: 0.75rem; }
 
 .primera-vez p { margin: 0; }
-/* Abiertas, el botón se ve elegido, como una pestaña. */
-.encabezado button[aria-current="page"] { background: var(--acento); color: var(--superficie); }
+
 .primera-vez button { margin-top: 0.5rem; }
 
 .instruccion { border-top: 1px solid var(--borde); }
@@ -871,6 +869,48 @@ input[type="number"] {
 .instruccion[open] summary::after { content: ' ⌄'; }
 .instruccion summary::-webkit-details-marker { display: none; }
 .instruccion p { margin: 0 0 0.75rem; line-height: 1.5; }
+
+/* ── La barra de abajo (D-033) ───────────────────────────────────────────── */
+
+/* Fija abajo, como en Viajecor: en un teléfono sostenido con una mano, arriba
+   es donde el pulgar no llega. En una pantalla ancha, centrada con la app.
+   (No `.barra`: ese nombre ya es la barra de cada día de la semana.) */
+.barra-pantallas {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  background: var(--superficie);
+  border-top: 1px solid var(--borde);
+  /* El teléfono con muesca: que la barra no quede debajo del borde. */
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+.pestania {
+  flex: 1 1 0;
+  max-width: 10rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.5rem 0.125rem;
+  min-height: 3.5rem;
+  font: inherit;
+  font-size: 0.75rem;
+  color: var(--texto-suave);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.pestania .icono { font-size: 1.25rem; line-height: 1; }
+/* Lo que el navegador trae a la vista (el foco del teclado, un salto a una
+   tarjeta) no queda escondido detrás de la barra. */
+html { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0)); }
+.pestania[aria-current="page"] { color: var(--acento); font-weight: 700; }
 </style>
 </head>
 <body>
@@ -884,7 +924,7 @@ input[type="number"] {
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.19.1";
+globalThis.__MIGRANAS_VERSION__ = "0.20.0";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.
@@ -5183,7 +5223,7 @@ function dibujarInstrucciones() {
       <p><strong>Tus datos están solo en este teléfono.</strong> La app no tiene
       cuenta ni nube, y no se conecta a internet: tiene prohibido hacerlo. La
       contracara es que, si perdés el teléfono sin haber bajado un respaldo, los
-      datos se van con él (ver <em>8 · El respaldo</em>).</p>
+      datos se van con él (ver <em>8 · El respaldo</em>, acá abajo).</p>
       <p><strong>La app cuenta, no interpreta.</strong> Muestra números y
       gráficos; no diagnostica, no aconseja y no te dice si algo está bien o mal.
       Eso lo hablás con tu médico.</p>
@@ -5191,7 +5231,9 @@ function dibujarInstrucciones() {
 
     <section class="tarjeta instrucciones">
       ${seccion('1 · Anotar el día', `
-        <p>La pestaña <strong>Día</strong> abre en hoy. Tocá cuánto te dolió:
+        <p>Las pantallas están en la barra de abajo: <strong>Día</strong>,
+        <strong>Resumen</strong>, <strong>Tratamientos</strong> y <strong>Datos</strong>.</p>
+        <p><strong>Día</strong> abre en hoy. Tocá cuánto te dolió:
         del <strong>1</strong> (leve) al <strong>5</strong> (el más fuerte), o
         <strong>0</strong> si no te dolió. Con ese toque ya queda guardado.</p>
         <p>Para cambiarlo, tocá otro número. Para sacarlo del todo, <strong>Borrar
@@ -5251,8 +5293,10 @@ function dibujarInstrucciones() {
         número para llevar a la consulta.</p>
       `)}
 
-      ${seccion('6 · El mes', `
-        <p>La pestaña <strong>Mes</strong> es un calendario con el color de cada
+      ${seccion('6 · Resumen: el mes', `
+        <p>En <strong>Resumen</strong>, arriba elegís <strong>Mes</strong> o
+        <strong>Evolución</strong>.</p>
+        <p><strong>Mes</strong> es un calendario con el color de cada
         día. Tocá un día para ir a anotarlo. Un puntito marca los días con
         medicación de rescate.</p>
         <p>Debajo, el <strong>Resumen</strong>: el promedio, cuántos días con
@@ -5264,7 +5308,7 @@ function dibujarInstrucciones() {
         frena.</p>
       `)}
 
-      ${seccion('7 · Evolución: mirar todo junto', `
+      ${seccion('7 · Resumen: la evolución, todo junto', `
         <p><strong>Evolución mes a mes</strong>: dos gráficos, el promedio de
         cada mes y cuántos días dolió. Tocá un mes para ver sus números. Un punto
         hueco es un mes incompleto, como el actual: sus números son solo los de
@@ -5281,7 +5325,7 @@ function dibujarInstrucciones() {
       `)}
 
       ${seccion('8 · El respaldo', `
-        <p>Al pie de la pestaña Día, en <strong>Tu respaldo</strong>.
+        <p>En <strong>Datos</strong>, arriba de todo: <strong>Tu respaldo</strong>.
         <strong>Bajar un respaldo</strong> deja un archivo en Descargas con todo
         lo anotado. Guardalo fuera del teléfono: es la única garantía de no
         perder los datos si el teléfono se pierde, se rompe o el navegador borra
@@ -5295,7 +5339,7 @@ function dibujarInstrucciones() {
 
       ${seccion('9 · Importar el Excel viejo', `
         <p>Si llevabas el registro en una planilla, <strong>Importar el
-        Excel</strong> (al pie de la pestaña Día) la trae una sola vez. Antes de
+        Excel</strong>, en Datos, la trae una sola vez. Antes de
         guardar nada muestra qué va a entrar, y lo que ya anotaste en la app no se
         toca. Los días anotados en la escala vieja de 1 a 10 se convierten a la de
         1 a 5, y las pantallas avisan cuando un número viene de ahí.</p>
@@ -5351,7 +5395,7 @@ function dibujarInstrucciones() {
  * @param {string} datos.ahora     la hora de ahora, HH:MM: la que trae una toma nueva de hoy
  * @param {object|null} datos.borrador  `{ hora, cantidad }` escritos y todavía sin anotar
  * @param {object} datos.respaldo  `{ ultimoRespaldo, persistencia, carga, copias }`, ver `datos.js`
- * @param {string} datos.pantalla  'dia', 'mes', 'evolucion', 'tratamientos' o 'instrucciones'
+ * @param {string} datos.pantalla  'dia', 'mes', 'evolucion' (las dos de Resumen), 'tratamientos' o 'datos'
  * @param {string|null} datos.mesEvolucion  el mes elegido en el gráfico de la evolución
  * @param {string} datos.mes       el mes que se mira en la pantalla del mes, AAAA-MM
  * @param {object|null} datos.mensaje  `{ tipo: 'error' | 'aviso', texto, lugar: 'dia' | 'detalle' }`;
@@ -5367,51 +5411,70 @@ function dibujarInicio({
   return `
     <header class="encabezado">
       <h1>Migrañas</h1>
-      <span class="encabezado-lado">
-        <button type="button" class="secundario chico" data-accion="ir-a-pantalla" data-pantalla="instrucciones"
-          aria-current="${pantalla === 'instrucciones' ? 'page' : 'false'}">Cómo se usa</button>
-        <span class="version">v${escapar(version)}</span>
-      </span>
+      <span class="version">v${escapar(version)}</span>
     </header>
     ${guarda ? '' : avisoSinGuardar()}
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
-    ${navegacion(pantalla)}
+    ${pantalla === 'mes' || pantalla === 'evolucion' ? navegacionDelResumen(pantalla) : ''}
     ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado, editable, mensaje, formulario }) : ''}
     ${pantalla === 'evolucion' ? dibujarEvolucion({ hoy, estado, mesEvolucion }) + dibujarRejilla({ hoy, estado }) + dibujarSemana({ hoy, estado }) + dibujarEtiquetas({ hoy, estado }) : ''}
     ${pantalla === 'tratamientos' ? dibujarTratamientos({ hoy, estado, editable, mensaje, formulario }) : ''}
-    ${pantalla === 'instrucciones' ? dibujarInstrucciones() : ''}
+    ${pantalla !== 'datos' ? '' : `
+    ${dibujarDatos({ hoy, ...respaldo, editable, mensaje: mensajePara('respaldo', mensaje) })}
+    ${dibujarImportacion({ estado, importacion, editable, mensaje: mensajePara('importar', mensaje) })}
+    ${dibujarInstrucciones()}`}
     ${pantalla !== 'dia' ? '' : `
     ${Object.keys(estado.dias).length === 0 ? primeraVez() : ''}
     ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}
     ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, mensaje: mensajePara('detalle', mensaje) }) : ''}
     ${tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje: mensajePara('tomas', mensaje) })}
-    ${tarjetaDeHuecos({ hoy, fecha, estado })}
-    ${dibujarDatos({ hoy, ...respaldo, editable, mensaje: mensajePara('respaldo', mensaje) })}
-    ${dibujarImportacion({ estado, importacion, editable, mensaje: mensajePara('importar', mensaje) })}`}`;
+    ${tarjetaDeHuecos({ hoy, fecha, estado })}`}
+    ${navegacion(pantalla)}`;
 }
 
 /**
- * Las pantallas. Son pocas y van siempre a la vista, arriba: un menú escondido
- * es una pantalla que nadie encuentra.
+ * Las cuatro pantallas, en una barra fija **abajo**, como en Viajecor: en un
+ * teléfono sostenido con una mano, arriba es donde el pulgar no llega (D-033).
+ * Van siempre a la vista: un menú escondido es una pantalla que nadie
+ * encuentra. "Resumen" agrupa el mes y la evolución.
  */
+const PESTANIAS = [
+  ['dia', 'Día', '●'],
+  ['resumen', 'Resumen', '▦'],
+  ['tratamientos', 'Tratamientos', '℞'],
+  ['datos', 'Datos', '⇅'],
+];
+
+/** La pestaña de la barra que corresponde a una pantalla. */
+const pestaniaDe = (pantalla) => (pantalla === 'mes' || pantalla === 'evolucion' ? 'resumen' : pantalla);
+
 function navegacion(actual) {
-  const pestanias = [['dia', 'Día'], ['mes', 'Mes'], ['evolucion', 'Evolución'], ['tratamientos', 'Tratamientos']];
+  const elegida = pestaniaDe(actual);
   return `
-    <nav class="pestanias" aria-label="Pantallas">
-      ${pestanias.map(([clave, nombre]) => `<button type="button" data-accion="ir-a-pantalla" data-pantalla="${clave}"
+    <nav class="barra-pantallas" aria-label="Pantallas">
+      ${PESTANIAS.map(([clave, nombre, icono]) => `<button type="button" class="pestania" data-accion="ir-a-pantalla" data-pantalla="${clave}"
+        aria-current="${clave === elegida ? 'page' : 'false'}"><span class="icono" aria-hidden="true">${icono}</span><span>${nombre}</span></button>`).join('')}
+    </nav>`;
+}
+
+/** Dentro de Resumen, el mes o la evolución: dos vistas de los mismos datos. */
+function navegacionDelResumen(actual) {
+  return `
+    <nav class="pestanias" aria-label="Qué resumen">
+      ${[['mes', 'Mes'], ['evolucion', 'Evolución']].map(([clave, nombre]) => `<button type="button" data-accion="ir-a-pantalla" data-pantalla="${clave}"
         aria-current="${clave === actual ? 'page' : 'false'}">${nombre}</button>`).join('')}
     </nav>`;
 }
 
 /**
  * Mientras no haya nada anotado, una invitación a las instrucciones (CU-14).
- * Con el primer día anotado desaparece: el botón del encabezado queda siempre.
+ * Con el primer día anotado desaparece; las instrucciones quedan en Datos.
  */
 function primeraVez() {
   return `
     <section class="tarjeta primera-vez">
       <p>¿Es la primera vez? Tocá cuánto te duele hoy y listo. Para todo lo demás:</p>
-      <button type="button" class="secundario chico" data-accion="ir-a-pantalla" data-pantalla="instrucciones">Cómo se usa</button>
+      <button type="button" class="secundario chico" data-accion="ver-instrucciones">Cómo se usa</button>
     </section>`;
 }
 
@@ -5679,7 +5742,7 @@ function arrancar() {
   // anotar. Se olvidan al anotarla o al cambiar de día.
   // `antes`: el estado de antes del último cambio que sacó algo, mientras su
   // aviso con "Deshacer" está a la vista (D-021). Cualquier otro toque lo olvida.
-  // `pantalla`: 'dia', 'mes', 'evolucion', 'tratamientos' o 'instrucciones'. `mes`: el que se mira en la pantalla del mes.
+  // `pantalla`: 'dia', 'mes', 'evolucion', 'tratamientos' o 'datos'. `mes`: el que se mira en la pantalla del mes.
   // `formulario`: lo escrito en un formulario de tratamientos que dio error, para
   // volver a mostrarlo abierto y lleno en vez de vaciarlo (L-013).
   const vista = {
@@ -5800,8 +5863,14 @@ function arrancar() {
     dibujar();
   }
 
-  function irAPantalla(pantalla) {
-    if (!['dia', 'mes', 'evolucion', 'tratamientos', 'instrucciones'].includes(pantalla)) return;
+  // La pestaña Resumen vuelve a la vista que se miró la última vez: el mes o
+  // la evolución.
+  let ultimoResumen = 'mes';
+
+  function irAPantalla(destino) {
+    const pantalla = destino === 'resumen' ? ultimoResumen : destino;
+    if (!['dia', 'mes', 'evolucion', 'tratamientos', 'datos'].includes(pantalla)) return;
+    if (pantalla === 'mes' || pantalla === 'evolucion') ultimoResumen = pantalla;
     vista.pantalla = pantalla;
     vista.formulario = null;
     // El mes que se abre es el del día que se estaba mirando.
@@ -5815,6 +5884,7 @@ function arrancar() {
   function verMes(mes) {
     if (!esMes(mes) || mes > mesDe(hoy)) return;
     vista.pantalla = 'mes';
+    ultimoResumen = 'mes';
     vista.mes = mes;
     vista.mensaje = null;
     dibujar();
@@ -5854,6 +5924,10 @@ function arrancar() {
     if (accion === 'etiqueta') aplicar(alternarEtiqueta(vista.estado, vista.fecha, boton.dataset.etiqueta), 'detalle');
     if (accion === 'ir-a-fecha') irA(boton.dataset.fecha);
     if (accion === 'ir-a-pantalla') irAPantalla(boton.dataset.pantalla);
+    if (accion === 'ver-instrucciones') {
+      irAPantalla('datos');
+      document.getElementById('instrucciones')?.scrollIntoView({ block: 'start' });
+    }
     if (accion === 'ir-a-mes') irAMes(boton.dataset.mes);
     if (accion === 'elegir-mes-evolucion') { vista.mesEvolucion = boton.dataset.mes; dibujar(); }
     if (accion === 'ver-mes') verMes(boton.dataset.mes);

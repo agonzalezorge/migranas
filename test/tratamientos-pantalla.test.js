@@ -112,7 +112,7 @@ test('la pestaña Tratamientos muestra esta pantalla y no las otras', () => {
   const base = { version: '9.9.9', hoy: HOY, ahora: '10:00', fecha: HOY, estado: estadoVacio(), lectura, guarda: true,
     respaldo: { ultimoRespaldo: null, persistencia: null, carga: null, copias: [] } };
   const html = dibujarInicio({ ...base, pantalla: 'tratamientos' });
-  assert.match(html, /data-pantalla="tratamientos"\s+aria-current="page">Tratamientos</);
+  assert.match(html, /data-pantalla="tratamientos"\s+aria-current="page">[\s\S]{0,80}Tratamientos</);
   assert.match(html, /id="tratamientos"/);
   assert.doesNotMatch(html, /id="respaldo"|class="calendario"|data-accion="nivel"/);
   assert.doesNotMatch(dibujarInicio({ ...base, pantalla: 'dia' }), /id="tratamientos"/);

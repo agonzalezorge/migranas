@@ -153,6 +153,11 @@ importación no pueda conocer.
 | CU-14 | Entender la app sin que nadie la explique | **Hecho** (v0.19.0) |
 | CU-15 | **La rejilla**: meses en columnas, alineados por día de la semana | **Hecho** (v0.18.0) |
 
+**Las pantallas** (v0.20.0, D-033): una barra fija abajo con **Día**,
+**Resumen** (el mes y la evolución, que se eligen arriba), **Tratamientos** y
+**Datos** (el respaldo, la importación del Excel y las instrucciones). Las
+notas de "Cómo quedó" de más abajo dicen dónde estaba cada cosa en su versión.
+
 ### CU-01 — Anotar el nivel de dolor del día
 
 **Lo que tiene que ser rápido**: abrir la app y anotar el día en **un toque**.
@@ -295,6 +300,8 @@ interpreta. Debajo, diez secciones plegables en el orden en que se necesitan:
 anotar el día, sin dolor contra sin anotar, el detalle, la medicación de
 rescate, los tratamientos, el mes, la evolución, el respaldo, el Excel e
 instalarla. Mientras no haya nada anotado, la pestaña Día invita a leerlas.
+Desde v0.20.0 están al final de la pantalla **Datos**, y la invitación lleva
+ahí.
 
 ### CU-15 — La rejilla: todos los meses juntos, alineados por día de la semana
 

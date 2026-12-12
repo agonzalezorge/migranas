@@ -4,6 +4,16 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.20.0 — 2026-12-12
+
+### Cambios
+- **Las pantallas pasan a una barra abajo**, como en Viajecor: Día, Resumen,
+  Tratamientos y Datos.
+- **Resumen** junta el Mes y la Evolución; arriba se elige cuál. Vuelve al que
+  miraste la última vez.
+- **Datos** junta el respaldo, la importación del Excel y las instrucciones
+  ("Cómo se usa"), que salen del Día y del encabezado.
+
 ## 0.19.1 — 2026-12-12
 
 ### Arreglos

@@ -38,7 +38,7 @@ src/
   ui/
     app.js         arranca la app y dibuja la pantalla
     pantallas/
-      inicio.js    el formulario del día, como texto (se prueba sin navegador)
+      inicio.js    el armazón (encabezado, barra de abajo, qué pantalla va) y el formulario del día
       mensaje.js   un aviso, con "Deshacer" si corresponde; lo usan varias pantallas
       datos.js     la sección del respaldo, como texto
       importar.js  la sección para importar el Excel, con su previa

@@ -24,8 +24,9 @@ directo es un marcador con ícono que abre una pestaña común.
 guarda una copia y la app abre igual sin red. Cuando hay señal, siempre trae la
 última versión.
 
-**Cómo se usa.** El botón de arriba, al lado de la versión, abre las
-instrucciones: qué hace cada pantalla, en el orden en que se necesitan.
+**Las pantallas** están en la barra de abajo: **Día** (anotar), **Resumen**
+(arriba elegís **Mes** o **Evolución**), **Tratamientos** y **Datos** (el
+respaldo, el Excel y **Cómo se usa**, las instrucciones de la app).
 
 ## Cómo llegan los cambios
 
@@ -53,7 +54,7 @@ qué versión estás usando.
 
 ## El respaldo
 
-Al final de la pantalla, en **Tu respaldo**:
+En la pantalla **Datos**, arriba de todo, en **Tu respaldo**:
 
 - **Bajar un respaldo** deja un archivo `migranas-AAAA-MM-DD.json` en la carpeta
   **Descargas** del teléfono. Pasalo a la computadora o a donde guardes tus
@@ -79,7 +80,7 @@ cambio lo haya hecho el tratamiento.
 
 ## La medicación del mes
 
-En **Mes**, debajo del resumen, la tarjeta **Medicación** dice, por cada
+En **Resumen → Mes**, debajo del resumen, la tarjeta **Medicación** dice, por cada
 medicamento de rescate, en cuántos días lo tomaste y cuántas unidades en total
 (dos pastillas juntas son dos). Si tu médico te dio un máximo de días por mes,
 tocá **Fijar un máximo** debajo del medicamento y escribilo: el número pasa a
@@ -98,7 +99,7 @@ En la tarjeta **Si querés, más detalle** de cada día, debajo de los síntomas
 
 ## La evolución
 
-En **Evolución** hay dos gráficos, uno arriba del otro: el promedio de dolor
+En **Resumen → Evolución** hay dos gráficos, uno arriba del otro: el promedio de dolor
 de cada mes y cuántos días te dolió. Tocá cerca de un mes, o usá las flechas,
 y abajo aparecen sus números, sobre cuántos días anotados y cuántos faltan. Un
 punto hueco es un mes incompleto (el actual, casi siempre): sus números son
@@ -124,7 +125,7 @@ los días que la tienen al lado del de los demás días.
 
 ## Importar el Excel viejo (una vez)
 
-Debajo del respaldo, en **Importar el Excel**:
+En **Datos**, debajo del respaldo, en **Importar el Excel**:
 
 1. Pasá el Excel al teléfono (por ejemplo, desde el mail o el Drive, a
    **Descargas**). Conviene **bajar un respaldo antes**.

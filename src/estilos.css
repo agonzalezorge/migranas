@@ -37,7 +37,8 @@ body {
 .app {
   max-width: 40rem;
   margin: 0 auto;
-  padding: 1.25rem 1rem calc(4rem + env(safe-area-inset-bottom, 0));
+  /* Abajo, lugar para la barra fija de las pantallas. */
+  padding: 1.25rem 1rem calc(5.5rem + env(safe-area-inset-bottom, 0));
 }
 
 /* El encabezado: nombre a la izquierda, versión a la derecha. `flex-wrap`
@@ -832,12 +833,9 @@ input[type="number"] {
 
 /* ── Las instrucciones (CU-14) ───────────────────────────────────────────── */
 
-/* El botón del encabezado va junto a la versión; si no entra, baja entero. */
-.encabezado-lado { display: inline-flex; align-items: center; gap: 0.75rem; }
 
 .primera-vez p { margin: 0; }
-/* Abiertas, el botón se ve elegido, como una pestaña. */
-.encabezado button[aria-current="page"] { background: var(--acento); color: var(--superficie); }
+
 .primera-vez button { margin-top: 0.5rem; }
 
 .instruccion { border-top: 1px solid var(--borde); }
@@ -856,3 +854,45 @@ input[type="number"] {
 .instruccion[open] summary::after { content: ' ⌄'; }
 .instruccion summary::-webkit-details-marker { display: none; }
 .instruccion p { margin: 0 0 0.75rem; line-height: 1.5; }
+
+/* ── La barra de abajo (D-033) ───────────────────────────────────────────── */
+
+/* Fija abajo, como en Viajecor: en un teléfono sostenido con una mano, arriba
+   es donde el pulgar no llega. En una pantalla ancha, centrada con la app.
+   (No `.barra`: ese nombre ya es la barra de cada día de la semana.) */
+.barra-pantallas {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  background: var(--superficie);
+  border-top: 1px solid var(--borde);
+  /* El teléfono con muesca: que la barra no quede debajo del borde. */
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+.pestania {
+  flex: 1 1 0;
+  max-width: 10rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.5rem 0.125rem;
+  min-height: 3.5rem;
+  font: inherit;
+  font-size: 0.75rem;
+  color: var(--texto-suave);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.pestania .icono { font-size: 1.25rem; line-height: 1; }
+/* Lo que el navegador trae a la vista (el foco del teclado, un salto a una
+   tarjeta) no queda escondido detrás de la barra. */
+html { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0)); }
+.pestania[aria-current="page"] { color: var(--acento); font-weight: 700; }

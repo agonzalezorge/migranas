@@ -50,20 +50,16 @@ test('cada botón o tarjeta que nombran existe con ese nombre en la app', () => 
   }
 });
 
-test('se llega desde el encabezado, en cualquier pestaña', () => {
+test('están en la pantalla Datos, y en ninguna otra', () => {
+  assert.match(dibujarInicio(base(conUnDia, 'datos')), /id="instrucciones"/);
   for (const pantalla of ['dia', 'mes', 'evolucion', 'tratamientos']) {
-    assert.match(dibujarInicio(base(conUnDia, pantalla)),
-      /data-pantalla="instrucciones"\s+aria-current="false">Cómo se usa<\/button>/);
+    assert.doesNotMatch(dibujarInicio(base(conUnDia, pantalla)), /id="instrucciones"/, pantalla);
   }
-  const abierta = dibujarInicio(base(conUnDia, 'instrucciones'));
-  assert.match(abierta, /aria-current="page">Cómo se usa<\/button>/);
-  assert.match(abierta, /id="instrucciones"/);
-  assert.doesNotMatch(abierta, /aria-current="page">Día</, 'ninguna pestaña queda marcada');
-  assert.doesNotMatch(dibujarInicio(base(conUnDia, 'dia')), /id="instrucciones"/);
 });
 
 test('sin nada anotado, la pestaña Día invita a leerlas; con el primer día, ya no', () => {
-  assert.match(dibujarInicio(base(estadoVacio(), 'dia')), /class="tarjeta primera-vez"/);
+  assert.match(dibujarInicio(base(estadoVacio(), 'dia')),
+    /class="tarjeta primera-vez"[\s\S]*data-accion="ver-instrucciones">Cómo se usa<\/button>/);
   assert.doesNotMatch(dibujarInicio(base(estadoVacio(), 'mes')), /primera-vez/);
   assert.doesNotMatch(dibujarInicio(base(conUnDia, 'dia')), /primera-vez/);
 });

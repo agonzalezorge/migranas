@@ -39,7 +39,7 @@ import { mesDe } from '../../core/mes.js';
  * @param {string} datos.ahora     la hora de ahora, HH:MM: la que trae una toma nueva de hoy
  * @param {object|null} datos.borrador  `{ hora, cantidad }` escritos y todavía sin anotar
  * @param {object} datos.respaldo  `{ ultimoRespaldo, persistencia, carga, copias }`, ver `datos.js`
- * @param {string} datos.pantalla  'dia', 'mes', 'evolucion', 'tratamientos' o 'instrucciones'
+ * @param {string} datos.pantalla  'dia', 'mes', 'evolucion' (las dos de Resumen), 'tratamientos' o 'datos'
  * @param {string|null} datos.mesEvolucion  el mes elegido en el gráfico de la evolución
  * @param {string} datos.mes       el mes que se mira en la pantalla del mes, AAAA-MM
  * @param {object|null} datos.mensaje  `{ tipo: 'error' | 'aviso', texto, lugar: 'dia' | 'detalle' }`;
@@ -55,51 +55,70 @@ export function dibujarInicio({
   return `
     <header class="encabezado">
       <h1>Migrañas</h1>
-      <span class="encabezado-lado">
-        <button type="button" class="secundario chico" data-accion="ir-a-pantalla" data-pantalla="instrucciones"
-          aria-current="${pantalla === 'instrucciones' ? 'page' : 'false'}">Cómo se usa</button>
-        <span class="version">v${escapar(version)}</span>
-      </span>
+      <span class="version">v${escapar(version)}</span>
     </header>
     ${guarda ? '' : avisoSinGuardar()}
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
-    ${navegacion(pantalla)}
+    ${pantalla === 'mes' || pantalla === 'evolucion' ? navegacionDelResumen(pantalla) : ''}
     ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado, editable, mensaje, formulario }) : ''}
     ${pantalla === 'evolucion' ? dibujarEvolucion({ hoy, estado, mesEvolucion }) + dibujarRejilla({ hoy, estado }) + dibujarSemana({ hoy, estado }) + dibujarEtiquetas({ hoy, estado }) : ''}
     ${pantalla === 'tratamientos' ? dibujarTratamientos({ hoy, estado, editable, mensaje, formulario }) : ''}
-    ${pantalla === 'instrucciones' ? dibujarInstrucciones() : ''}
+    ${pantalla !== 'datos' ? '' : `
+    ${dibujarDatos({ hoy, ...respaldo, editable, mensaje: mensajePara('respaldo', mensaje) })}
+    ${dibujarImportacion({ estado, importacion, editable, mensaje: mensajePara('importar', mensaje) })}
+    ${dibujarInstrucciones()}`}
     ${pantalla !== 'dia' ? '' : `
     ${Object.keys(estado.dias).length === 0 ? primeraVez() : ''}
     ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}
     ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, mensaje: mensajePara('detalle', mensaje) }) : ''}
     ${tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje: mensajePara('tomas', mensaje) })}
-    ${tarjetaDeHuecos({ hoy, fecha, estado })}
-    ${dibujarDatos({ hoy, ...respaldo, editable, mensaje: mensajePara('respaldo', mensaje) })}
-    ${dibujarImportacion({ estado, importacion, editable, mensaje: mensajePara('importar', mensaje) })}`}`;
+    ${tarjetaDeHuecos({ hoy, fecha, estado })}`}
+    ${navegacion(pantalla)}`;
 }
 
 /**
- * Las pantallas. Son pocas y van siempre a la vista, arriba: un menú escondido
- * es una pantalla que nadie encuentra.
+ * Las cuatro pantallas, en una barra fija **abajo**, como en Viajecor: en un
+ * teléfono sostenido con una mano, arriba es donde el pulgar no llega (D-033).
+ * Van siempre a la vista: un menú escondido es una pantalla que nadie
+ * encuentra. "Resumen" agrupa el mes y la evolución.
  */
+export const PESTANIAS = [
+  ['dia', 'Día', '●'],
+  ['resumen', 'Resumen', '▦'],
+  ['tratamientos', 'Tratamientos', '℞'],
+  ['datos', 'Datos', '⇅'],
+];
+
+/** La pestaña de la barra que corresponde a una pantalla. */
+export const pestaniaDe = (pantalla) => (pantalla === 'mes' || pantalla === 'evolucion' ? 'resumen' : pantalla);
+
 function navegacion(actual) {
-  const pestanias = [['dia', 'Día'], ['mes', 'Mes'], ['evolucion', 'Evolución'], ['tratamientos', 'Tratamientos']];
+  const elegida = pestaniaDe(actual);
   return `
-    <nav class="pestanias" aria-label="Pantallas">
-      ${pestanias.map(([clave, nombre]) => `<button type="button" data-accion="ir-a-pantalla" data-pantalla="${clave}"
+    <nav class="barra-pantallas" aria-label="Pantallas">
+      ${PESTANIAS.map(([clave, nombre, icono]) => `<button type="button" class="pestania" data-accion="ir-a-pantalla" data-pantalla="${clave}"
+        aria-current="${clave === elegida ? 'page' : 'false'}"><span class="icono" aria-hidden="true">${icono}</span><span>${nombre}</span></button>`).join('')}
+    </nav>`;
+}
+
+/** Dentro de Resumen, el mes o la evolución: dos vistas de los mismos datos. */
+function navegacionDelResumen(actual) {
+  return `
+    <nav class="pestanias" aria-label="Qué resumen">
+      ${[['mes', 'Mes'], ['evolucion', 'Evolución']].map(([clave, nombre]) => `<button type="button" data-accion="ir-a-pantalla" data-pantalla="${clave}"
         aria-current="${clave === actual ? 'page' : 'false'}">${nombre}</button>`).join('')}
     </nav>`;
 }
 
 /**
  * Mientras no haya nada anotado, una invitación a las instrucciones (CU-14).
- * Con el primer día anotado desaparece: el botón del encabezado queda siempre.
+ * Con el primer día anotado desaparece; las instrucciones quedan en Datos.
  */
 function primeraVez() {
   return `
     <section class="tarjeta primera-vez">
       <p>¿Es la primera vez? Tocá cuánto te duele hoy y listo. Para todo lo demás:</p>
-      <button type="button" class="secundario chico" data-accion="ir-a-pantalla" data-pantalla="instrucciones">Cómo se usa</button>
+      <button type="button" class="secundario chico" data-accion="ver-instrucciones">Cómo se usa</button>
     </section>`;
 }
 

@@ -150,17 +150,19 @@ test('el mensaje va en la tarjeta donde se tocó', () => {
   assert.equal(enDia.match(/Nivel<\/p>/g).length, 1);
 });
 
-test('la sección del respaldo está al final, y recibe su mensaje', () => {
-  const html = dibujar({ mensaje: { tipo: 'aviso', texto: 'Bajado', lugar: 'respaldo' } });
-  assert.ok(html.indexOf('Tu respaldo') > html.indexOf('Nivel de dolor'));
+test('el respaldo está en la pantalla Datos, y recibe su mensaje', () => {
+  const html = dibujar({ pantalla: 'datos', mensaje: { tipo: 'aviso', texto: 'Bajado', lugar: 'respaldo' } });
   assert.match(html, /Tu respaldo[\s\S]*Bajado/);
   assert.equal(html.match(/Bajado/g).length, 1);
-  assert.match(dibujar({ lectura: { ...lecturaBuena, puedeGuardar: false } }), /data-cambio="archivo" class="oculto" disabled/);
+  assert.doesNotMatch(html, /Nivel de dolor/);
+  assert.doesNotMatch(dibujar(), /Tu respaldo/, 'ya no va en el Día');
+  assert.match(dibujar({ pantalla: 'datos', lectura: { ...lecturaBuena, puedeGuardar: false } }), /data-cambio="archivo" class="oculto" disabled/);
 });
 
 test('un mensaje sin lugar va en la tarjeta del día', () => {
   const html = dibujar({ mensaje: { tipo: 'aviso', texto: 'Suelto' } });
-  assert.ok(html.indexOf('Suelto') < html.indexOf('Tu respaldo'));
+  assert.ok(html.indexOf('Suelto') > html.indexOf('Nivel de dolor'));
+  assert.ok(html.indexOf('Suelto') < html.indexOf('Medicación de rescate'));
 });
 
 test('un día convertido de la escala vieja dice su número de entonces (RN-08)', () => {
@@ -171,10 +173,24 @@ test('un día convertido de la escala vieja dice su número de entonces (RN-08)'
   assert.match(dibujar({ estado: nuevo }), /<p class="estado-del-dia">Anotado: nivel 3\.<\/p>/);
 });
 
-test('la sección del Excel va al pie de la pantalla del día, y no en la del mes', () => {
-  const html = dibujar();
-  assert.match(html, /id="respaldo"[\s\S]*id="importar"/);
-  assert.doesNotMatch(dibujar({ pantalla: 'mes' }), /id="importar"/);
-  assert.match(dibujar({ mensaje: { tipo: 'aviso', texto: 'Importado.', lugar: 'importar', deshacer: true } }),
+test('Datos: el respaldo, después el Excel y al final cómo se usa; en ninguna otra pantalla', () => {
+  const html = dibujar({ pantalla: 'datos' });
+  assert.match(html, /id="respaldo"[\s\S]*id="importar"[\s\S]*id="instrucciones"/);
+  for (const pantalla of ['dia', 'mes', 'evolucion', 'tratamientos']) {
+    assert.doesNotMatch(dibujar({ pantalla }), /id="importar"|id="respaldo"|id="instrucciones"/, pantalla);
+  }
+  assert.match(dibujar({ pantalla: 'datos', mensaje: { tipo: 'aviso', texto: 'Importado.', lugar: 'importar', deshacer: true } }),
     /id="importar"[\s\S]*Importado\.[\s\S]*data-accion="deshacer"/);
+});
+
+test('la barra de abajo: cuatro pantallas, siempre, después del contenido', async () => {
+  const { PESTANIAS, pestaniaDe } = await import('../src/ui/pantallas/inicio.js');
+  assert.deepEqual(PESTANIAS.map(([, nombre]) => nombre), ['Día', 'Resumen', 'Tratamientos', 'Datos']);
+  assert.deepEqual(['dia', 'mes', 'evolucion', 'tratamientos', 'datos'].map(pestaniaDe), ['dia', 'resumen', 'resumen', 'tratamientos', 'datos']);
+  for (const pantalla of ['dia', 'mes', 'evolucion', 'tratamientos', 'datos']) {
+    const html = dibujar({ pantalla });
+    assert.equal(html.split('class="pestania"').length - 1, 4, pantalla);
+    assert.equal(html.split('aria-current="page"').length - 1, pantalla === 'mes' || pantalla === 'evolucion' ? 2 : 1, pantalla);
+    assert.ok(html.trimEnd().endsWith('</nav>'), `${pantalla}: la barra va al final`);
+  }
 });

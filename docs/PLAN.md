@@ -138,6 +138,11 @@ plano, y al volver un redibujo reemplazaba el campo antes de que llegara la
 elección (L-031). Reproducido con un recorrido que simula al teléfono, y
 arreglado. **Lo próximo es T-020** (la barra de abajo).
 
+**2026-12-12 · v0.20.0** — T-020 hecha: barra fija abajo con Día, Resumen
+(Mes y Evolución), Tratamientos y Datos (respaldo, Excel y cómo se usa)
+(D-033). El recorrido encontró un nombre de clase repetido en el CSS (L-032).
+532 tests, recorrido a 390 y 320 px. **Lo próximo es T-021** (los colores).
+
 ## El orden, y su motivo
 
 Primero lo que hace que los datos existan y no se pierdan (T-001 a T-005).
@@ -166,7 +171,7 @@ se pierden al recargar no sirve de nada.
 | T-016 | **CU-15**: la rejilla por día de la semana | **Hecha** (v0.18.0) | T-012, T-013 |
 | T-017 | **CU-14**: instrucciones de la app | **Hecha** (v0.19.0) | T-011 |
 | T-019 | Arreglo: elegir un archivo en el celular no hacía nada | **Hecha** (v0.19.1) | — |
-| T-020 | La barra de abajo: Día, Resumen, Tratamientos, Datos | Pendiente | — |
+| T-020 | La barra de abajo: Día, Resumen, Tratamientos, Datos | **Hecha** (v0.20.0) | — |
 | T-021 | Los colores del dolor, de semáforo | Pendiente | — |
 | T-022 | Fuera "sin dolor" de las cuentas; menos de 3, 3 y más de 3 | Pendiente | T-020 |
 | T-023 | Varios horarios de dolor en un mismo día | Pendiente | — |

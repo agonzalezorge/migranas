@@ -37,7 +37,7 @@ function arrancar() {
   // anotar. Se olvidan al anotarla o al cambiar de día.
   // `antes`: el estado de antes del último cambio que sacó algo, mientras su
   // aviso con "Deshacer" está a la vista (D-021). Cualquier otro toque lo olvida.
-  // `pantalla`: 'dia', 'mes', 'evolucion', 'tratamientos' o 'instrucciones'. `mes`: el que se mira en la pantalla del mes.
+  // `pantalla`: 'dia', 'mes', 'evolucion', 'tratamientos' o 'datos'. `mes`: el que se mira en la pantalla del mes.
   // `formulario`: lo escrito en un formulario de tratamientos que dio error, para
   // volver a mostrarlo abierto y lleno en vez de vaciarlo (L-013).
   const vista = {
@@ -158,8 +158,14 @@ function arrancar() {
     dibujar();
   }
 
-  function irAPantalla(pantalla) {
-    if (!['dia', 'mes', 'evolucion', 'tratamientos', 'instrucciones'].includes(pantalla)) return;
+  // La pestaña Resumen vuelve a la vista que se miró la última vez: el mes o
+  // la evolución.
+  let ultimoResumen = 'mes';
+
+  function irAPantalla(destino) {
+    const pantalla = destino === 'resumen' ? ultimoResumen : destino;
+    if (!['dia', 'mes', 'evolucion', 'tratamientos', 'datos'].includes(pantalla)) return;
+    if (pantalla === 'mes' || pantalla === 'evolucion') ultimoResumen = pantalla;
     vista.pantalla = pantalla;
     vista.formulario = null;
     // El mes que se abre es el del día que se estaba mirando.
@@ -173,6 +179,7 @@ function arrancar() {
   function verMes(mes) {
     if (!esMes(mes) || mes > mesDe(hoy)) return;
     vista.pantalla = 'mes';
+    ultimoResumen = 'mes';
     vista.mes = mes;
     vista.mensaje = null;
     dibujar();
@@ -212,6 +219,10 @@ function arrancar() {
     if (accion === 'etiqueta') aplicar(alternarEtiqueta(vista.estado, vista.fecha, boton.dataset.etiqueta), 'detalle');
     if (accion === 'ir-a-fecha') irA(boton.dataset.fecha);
     if (accion === 'ir-a-pantalla') irAPantalla(boton.dataset.pantalla);
+    if (accion === 'ver-instrucciones') {
+      irAPantalla('datos');
+      document.getElementById('instrucciones')?.scrollIntoView({ block: 'start' });
+    }
     if (accion === 'ir-a-mes') irAMes(boton.dataset.mes);
     if (accion === 'elegir-mes-evolucion') { vista.mesEvolucion = boton.dataset.mes; dibujar(); }
     if (accion === 'ver-mes') verMes(boton.dataset.mes);

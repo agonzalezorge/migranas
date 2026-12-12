@@ -355,3 +355,13 @@ La lección general: **todo lo que el navegador entrega después de un rato** (u
 archivo, un permiso, una respuesta) **puede llegar a un elemento que un
 redibujo ya reemplazó**. Y un recorrido en el navegador de la computadora no
 es un recorrido en el teléfono: el de T-019 simula el segundo plano a mano.
+
+## L-032 · Los nombres de clase del CSS son de todos
+
+La barra de abajo se llamó primero `.barra`, que ya era el nombre de la barra
+de cada día de la semana (T-013). La regla nueva —`position: fixed`— se aplicó
+también a esas siete barras, que quedaron flotando sobre la pantalla y
+tapando botones. Ningún test de Node lo podía ver, porque el HTML era correcto;
+lo vio el recorrido, cuando un toque no llegó a su botón. La guardia de
+nombres repetidos del build cubre el JavaScript, no el CSS. **Antes de usar un
+nombre de clase nuevo, buscarlo** (`grep -n "\.nombre\b" src/estilos.css`).

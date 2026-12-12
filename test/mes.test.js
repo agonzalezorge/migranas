@@ -192,13 +192,20 @@ test('las pestañas cambian de pantalla y marcan la actual', () => {
     lectura: { estado: estadoVacio(), incidencias: [], puedeGuardar: true }, guarda: true,
     respaldo: { ultimoRespaldo: null, persistencia: null, carga: null, copias: [] },
   };
+  const pestania = (clave, marcada) => new RegExp(`data-pantalla="${clave}"\\s+aria-current="${marcada ? 'page' : 'false'}">`);
   const dia = dibujarInicio(base);
-  assert.match(dia, /data-pantalla="dia"\s+aria-current="page">Día/);
-  assert.match(dia, /data-pantalla="mes"\s+aria-current="false">Mes/);
+  assert.match(dia, pestania('dia', true));
+  assert.match(dia, pestania('resumen', false));
   assert.match(dia, /Nivel de dolor/);
-  assert.doesNotMatch(dia, /class="calendario"/);
+  assert.doesNotMatch(dia, /class="calendario"|aria-label="Qué resumen"/);
   const mes = dibujarInicio({ ...base, pantalla: 'mes', mes: '2026-11' });
-  assert.match(mes, /data-pantalla="mes"\s+aria-current="page"/);
+  assert.match(mes, pestania('resumen', true), 'el mes es parte de Resumen');
+  assert.match(mes, pestania('dia', false));
+  assert.match(mes, /data-pantalla="mes"\s+aria-current="page">Mes/);
+  assert.match(mes, /data-pantalla="evolucion"\s+aria-current="false">Evolución/);
+  const evolucion = dibujarInicio({ ...base, pantalla: 'evolucion' });
+  assert.match(evolucion, pestania('resumen', true));
+  assert.match(evolucion, /data-pantalla="mes"\s+aria-current="false">Mes/);
   assert.match(mes, /Noviembre de 2026/);
   assert.doesNotMatch(mes, /Nivel de dolor|Tu respaldo/);
   assert.match(dibujarInicio({ ...base, pantalla: 'mes', fecha: '2026-10-05' }), /Octubre de 2026/, 'sin mes, el del día');

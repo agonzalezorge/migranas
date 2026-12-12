@@ -36,7 +36,7 @@ export function dibujarInstrucciones() {
       <p><strong>Tus datos están solo en este teléfono.</strong> La app no tiene
       cuenta ni nube, y no se conecta a internet: tiene prohibido hacerlo. La
       contracara es que, si perdés el teléfono sin haber bajado un respaldo, los
-      datos se van con él (ver <em>8 · El respaldo</em>).</p>
+      datos se van con él (ver <em>8 · El respaldo</em>, acá abajo).</p>
       <p><strong>La app cuenta, no interpreta.</strong> Muestra números y
       gráficos; no diagnostica, no aconseja y no te dice si algo está bien o mal.
       Eso lo hablás con tu médico.</p>
@@ -44,7 +44,9 @@ export function dibujarInstrucciones() {
 
     <section class="tarjeta instrucciones">
       ${seccion('1 · Anotar el día', `
-        <p>La pestaña <strong>Día</strong> abre en hoy. Tocá cuánto te dolió:
+        <p>Las pantallas están en la barra de abajo: <strong>Día</strong>,
+        <strong>Resumen</strong>, <strong>Tratamientos</strong> y <strong>Datos</strong>.</p>
+        <p><strong>Día</strong> abre en hoy. Tocá cuánto te dolió:
         del <strong>1</strong> (leve) al <strong>5</strong> (el más fuerte), o
         <strong>0</strong> si no te dolió. Con ese toque ya queda guardado.</p>
         <p>Para cambiarlo, tocá otro número. Para sacarlo del todo, <strong>Borrar
@@ -104,8 +106,10 @@ export function dibujarInstrucciones() {
         número para llevar a la consulta.</p>
       `)}
 
-      ${seccion('6 · El mes', `
-        <p>La pestaña <strong>Mes</strong> es un calendario con el color de cada
+      ${seccion('6 · Resumen: el mes', `
+        <p>En <strong>Resumen</strong>, arriba elegís <strong>Mes</strong> o
+        <strong>Evolución</strong>.</p>
+        <p><strong>Mes</strong> es un calendario con el color de cada
         día. Tocá un día para ir a anotarlo. Un puntito marca los días con
         medicación de rescate.</p>
         <p>Debajo, el <strong>Resumen</strong>: el promedio, cuántos días con
@@ -117,7 +121,7 @@ export function dibujarInstrucciones() {
         frena.</p>
       `)}
 
-      ${seccion('7 · Evolución: mirar todo junto', `
+      ${seccion('7 · Resumen: la evolución, todo junto', `
         <p><strong>Evolución mes a mes</strong>: dos gráficos, el promedio de
         cada mes y cuántos días dolió. Tocá un mes para ver sus números. Un punto
         hueco es un mes incompleto, como el actual: sus números son solo los de
@@ -134,7 +138,7 @@ export function dibujarInstrucciones() {
       `)}
 
       ${seccion('8 · El respaldo', `
-        <p>Al pie de la pestaña Día, en <strong>Tu respaldo</strong>.
+        <p>En <strong>Datos</strong>, arriba de todo: <strong>Tu respaldo</strong>.
         <strong>Bajar un respaldo</strong> deja un archivo en Descargas con todo
         lo anotado. Guardalo fuera del teléfono: es la única garantía de no
         perder los datos si el teléfono se pierde, se rompe o el navegador borra
@@ -148,7 +152,7 @@ export function dibujarInstrucciones() {
 
       ${seccion('9 · Importar el Excel viejo', `
         <p>Si llevabas el registro en una planilla, <strong>Importar el
-        Excel</strong> (al pie de la pestaña Día) la trae una sola vez. Antes de
+        Excel</strong>, en Datos, la trae una sola vez. Antes de
         guardar nada muestra qué va a entrar, y lo que ya anotaste en la app no se
         toca. Los días anotados en la escala vieja de 1 a 10 se convierten a la de
         1 a 5, y las pantallas avisan cuando un número viene de ahí.</p>
