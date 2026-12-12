@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { estadoVacio, agregarToma, agregarTratamiento, fijarFamilia, fijarReglas } from '../src/core/modelo.js';
-import { medicacionDelMes, consumoPorFamilia, rescatePorFamilia, elegirFamilia } from '../src/core/medicacion.js';
+import { medicacionDelMes, consumoPorFamilia, rescatePorFamilia, elegirFamilia, escribirMarca } from '../src/core/medicacion.js';
 import { dibujarMes } from '../src/ui/pantallas/mes.js';
 
 const HOY = '2026-12-11';
@@ -151,3 +151,31 @@ test('elegir la familia dice adónde fue; vacío es sin familia', () => {
   assert.equal(elegirFamilia(e, 'Remedio A', 'opioides').ok, false);
 });
 
+
+// ── Agregar una marca (T-027) ──
+
+test('una marca nueva entra al catálogo en su familia, sin ninguna toma', () => {
+  const r = escribirMarca(estadoVacio(), 'triptanes', '  Marca X ');
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.estado.medicamentos, [{ nombre: 'Marca X', tipo: 'rescate', familia: 'triptanes' }]);
+  assert.deepEqual(r.estado.tomas, []);
+  assert.equal(r.aviso, '"Marca X" quedó en Triptanes. Ya está entre los botones del Día.');
+  assert.deepEqual(rescatePorFamilia(r.estado).find((g) => g.familia === 'triptanes').medicamentos, ['Marca X']);
+});
+
+test('una marca que ya estaba no se duplica ni cambia de familia: se dice dónde está', () => {
+  const e = escribirMarca(estadoVacio(), 'triptanes', 'Marca X').estado;
+  assert.deepEqual(escribirMarca(e, 'analgesicos', 'marca x').errores,
+    ['"Marca X" ya está en tu lista, en Triptanes. Para cambiarle la familia, usá su selector.']);
+  const suelto = tomas(['2026-11-03', 'Suelto']);
+  assert.deepEqual(escribirMarca(suelto, 'triptanes', 'Suelto').errores,
+    ['"Suelto" ya está en tu lista, sin familia. Para cambiarle la familia, usá su selector.']);
+  const cronico = tratamientos(estadoVacio(), { medicamento: 'Crónico B', dosis: '1 u', inicio: '2026-11-01' });
+  assert.equal(escribirMarca(cronico, 'triptanes', 'Crónico B').ok, false, 'un crónico no pasa a ser de rescate');
+});
+
+test('sin nombre, o con una familia que no existe, no se agrega nada', () => {
+  assert.deepEqual(escribirMarca(estadoVacio(), 'triptanes', '   ').errores, ['Escribí el nombre de la marca.']);
+  assert.deepEqual(escribirMarca(estadoVacio(), 'otra', 'Marca X').errores, ['"otra" no es una familia.']);
+  assert.deepEqual(escribirMarca(estadoVacio(), null, 'Marca X').errores, ['"null" no es una familia.']);
+});

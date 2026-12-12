@@ -4,6 +4,13 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.27.0 — 2026-12-12
+
+### Nuevo
+- **Agregar una marca** desde **Tratamientos**: cada familia tiene su campo.
+  La marca queda en esa familia y ya aparece como botón en el Día, sin tener
+  que anotar una toma. Si ya estaba, la app dice dónde.
+
 ## 0.26.0 — 2026-12-12
 
 ### Nuevo

@@ -794,3 +794,21 @@ marcas de una familia sean siempre la familia (D-032). Cómo quedó:
   dolor anota también lo que toma.
 - Se sacó el mensaje de la tarjeta de medicación del Mes: era del formulario
   de máximo, que se fue en T-025, y ya nadie lo mandaba.
+
+## D-040 · Agregar una marca desde Tratamientos (agente, 2026-12-12)
+
+Al probar la v0.26.0 el usuario notó que no había cómo ingresar una marca:
+solo aparecía escribiéndola en el Día al anotar una toma, y quedaba sin
+familia. Cómo quedó:
+
+- **Un campo por familia**, debajo de sus marcas, y no uno general con un
+  selector de familia: se agrega donde se va a ver, y no hay un paso más.
+  El grupo "Sin familia" no tiene campo: nadie quiere crear algo sin familia.
+- **No anota ninguna toma.** La marca entra al catálogo con su familia, y por
+  eso ya es un botón en el Día.
+- **Una que ya está no se duplica ni se mueve**, aunque se escriba distinto
+  (regla 5): se dice en qué familia está y que para moverla está su selector.
+  Mover en silencio una marca con tomas cambiaría las cuentas de meses pasados
+  sin que nadie lo decida.
+- Escribirla en el Día sigue andando como antes, para el día que aparece una
+  marca nueva en la mano.

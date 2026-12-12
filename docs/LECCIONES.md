@@ -428,3 +428,12 @@ con más de 3: el recorte se llevaba el gráfico nuevo, que tiene otras marcas.
 Y la ronda de mutaciones mostró que el gráfico nuevo podía usar la escala del
 otro sin que nadie se quejara: dos gráficos parecidos necesitan un test que
 los distinga.
+
+## L-038 · Una mutación por texto puede caer en otra función con el mismo texto
+
+En la ronda de T-027, la mutación "sacar la guarda de familia inválida" buscaba
+la línea por su texto, y ese texto estaba igual en dos funciones. El script lo
+vio dos veces y no aplicó nada; la segunda prueba, a mano, borró la de
+`fijarReglas` en vez de la de `agregarMarca`, y los tests que fallaron eran de
+otra cosa. **Una mutación hay que verificar que cayó donde se quería**: con un
+texto que sea único, o con el número de línea mirado antes de borrar.

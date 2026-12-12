@@ -981,7 +981,7 @@ html { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0)); }
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.26.0";
+globalThis.__MIGRANAS_VERSION__ = "0.27.0";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.
@@ -1719,6 +1719,25 @@ function fijarFamilia(estado, nombre, familia) {
     ...estado,
     medicamentos: estado.medicamentos.map((m) => (m === medicamento ? { ...m, familia } : m)),
   });
+}
+
+/**
+ * Agrega una marca de rescate al catálogo, ya en su familia, sin anotar
+ * ninguna toma (T-027): así sus botones están en el Día desde antes de la
+ * primera vez que se toma. Si ya estaba, no se duplica ni se le cambia la
+ * familia: se dice dónde está.
+ */
+function agregarMarca(estado, nombre, familia) {
+  if (typeof nombre !== 'string' || nombre.trim() === '') return fallo(['Escribí el nombre de la marca.']);
+  if (nombreDeFamilia(familia) === null) return fallo([`"${familia}" no es una familia.`]);
+  const existente = buscarMedicamento(estado, nombre);
+  if (existente?.tipo === 'rescate') {
+    const donde = existente.familia === null ? 'sin familia' : `en ${nombreDeFamilia(existente.familia)}`;
+    return fallo([`"${existente.nombre}" ya está en tu lista, ${donde}. Para cambiarle la familia, usá su selector.`]);
+  }
+  const catalogo = asegurarMedicamento(estado, nombre, 'rescate');
+  if (!catalogo.ok) return catalogo;
+  return fijarFamilia(catalogo.estado, catalogo.medicamento.nombre, familia);
 }
 
 // ── Tomas ────────────────────────────────────────────────────────────────────
@@ -3393,6 +3412,18 @@ function rescatePorFamilia(estado) {
         .sort((a, b) => normalizar(a).localeCompare(normalizar(b))),
     }))
     .filter((g) => g.familia !== null || g.medicamentos.length > 0);
+}
+
+/** Lo que pasa al agregar una marca desde Tratamientos (T-027), con su aviso. */
+function escribirMarca(estado, familia, texto) {
+  const resultado = agregarMarca(estado, texto, familia);
+  if (!resultado.ok) return resultado;
+  const medicamento = buscarMedicamento(resultado.estado, texto);
+  return {
+    ok: true,
+    estado: resultado.estado,
+    aviso: `"${medicamento.nombre}" quedó en ${nombreDeFamilia(familia)}. Ya está entre los botones del Día.`,
+  };
 }
 
 /**
@@ -5204,9 +5235,10 @@ function tarjetaDeRescate({ estado, apagado, enLugar, formulario }) {
         <h3>${escapar(g.nombre)}</h3>
         ${g.familia === null ? '' : reglasDeLaFamilia(g.familia, estado.reglas[g.familia], { apagado, formulario, mensaje: enLugar(`reglas-${g.familia}`) })}
         ${g.medicamentos.length === 0
-    ? '<p class="suave">Ninguna marca todavía. Aparecen acá la primera vez que anotás una toma en el Día.</p>'
+    ? '<p class="suave">Ninguna marca todavía. Agregala acá, o escribila la primera vez que anotás una toma en el Día.</p>'
     : `<ul class="marcas">${g.medicamentos.map((nombre) => marca(nombre, g.familia, apagado)).join('')}
         </ul>`}
+        ${g.familia === null ? '' : nuevaMarca(g, { apagado, formulario, mensaje: enLugar(`marca-${g.familia}`) })}
       </div>`).join('');
   return `
     <section class="tarjeta rescate" id="rescate">
@@ -5217,6 +5249,20 @@ function tarjetaDeRescate({ estado, apagado, enLugar, formulario }) {
       ${dibujarMensaje(enLugar('familias'))}
       ${lista}
     </section>`;
+}
+
+/**
+ * El campo para agregar una marca a la familia (T-027), sin tener que anotar
+ * una toma. Si dio error, vuelve con lo escrito.
+ */
+function nuevaMarca(g, { apagado, formulario, mensaje }) {
+  const escrito = formulario?.cual === `marca-${g.familia}` ? formulario.valores.nombre : '';
+  return `${dibujarMensaje(mensaje)}
+        <form class="agregar" data-formulario="marca" data-familia="${g.familia}">
+          <input type="text" name="nombre" value="${escapar(escrito)}" placeholder="Agregar una marca"
+            aria-label="Agregar una marca a ${escapar(g.nombre)}" autocomplete="off" enterkeyhint="done"${apagado}>
+          <button type="submit" data-enviar="marca-${g.familia}"${apagado}>Agregar</button>
+        </form>`;
 }
 
 /** Las etiquetas de cada regla en el formulario. */
@@ -5992,9 +6038,11 @@ function dibujarInstrucciones() {
         <p>Para sacar una toma, <strong>Quitar</strong>.</p>
         <p><strong>Las familias</strong>: cada medicamento va en una de tres,
         antiinflamatorios, triptanes o analgésicos u otros. Cada marca se anota
-        aparte, y las de una misma familia suman juntas. Se eligen en la pestaña
-        Tratamientos; uno nuevo queda sin familia hasta que elijas una, y la
-        app te lo recuerda.</p>
+        aparte, y las de una misma familia suman juntas. Una marca nueva se
+        agrega en la pestaña Tratamientos, en su familia, con <strong>Agregar
+        una marca</strong>, y desde ahí ya es un botón en el Día. También se
+        puede escribir en el Día al anotar la toma: ahí queda sin familia hasta
+        que elijas una en Tratamientos, y la app te lo recuerda.</p>
         <p><strong>Las reglas</strong>: en Tratamientos, cada familia tiene
         <strong>Fijar las reglas</strong>: cuántos consumos por día, cuántos en
         los últimos 7 días, cuántas horas entre tomas y en cuántos días del mes.
@@ -6972,6 +7020,13 @@ function arrancar() {
       const resultado = escribirReglas(vista.estado, familia, valores);
       vista.formulario = resultado.ok ? null : { cual: `reglas-${familia}`, valores };
       return aplicar(resultado, `reglas-${familia}`);
+    }
+    if (formulario === 'marca') {
+      const { familia } = evento.target.dataset;
+      const nombre = evento.target.elements.nombre.value;
+      const resultado = escribirMarca(vista.estado, familia, nombre);
+      vista.formulario = resultado.ok ? null : { cual: `marca-${familia}`, valores: { nombre } };
+      return aplicar(resultado, `marca-${familia}`);
     }
     if (formulario === 'sintoma') {
       aplicar(escribirSintoma(vista.estado, vista.fecha, evento.target.elements.sintoma.value), 'detalle');

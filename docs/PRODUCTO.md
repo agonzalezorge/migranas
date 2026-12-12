@@ -168,7 +168,7 @@ importación no pueda conocer.
 | # | Caso | Estado |
 |---|---|---|
 | CU-01 | Anotar el nivel de dolor del día | **Hecho** (v0.6.0; comentario y etiquetas, v0.16.0; varios horarios, v0.23.0) |
-| CU-02 | Anotar una toma de medicación de rescate | **Hecho** (v0.8.0; familias, v0.24.0; reglas y lo disponible, v0.25.0) |
+| CU-02 | Anotar una toma de medicación de rescate | **Hecho** (v0.8.0; familias, v0.24.0; reglas y lo disponible, v0.25.0; agregar una marca, v0.27.0) |
 | CU-03 | Marcar un tratamiento crónico por período | **Hecho** (v0.12.0) |
 | CU-04 | Escribir el comentario del día | **Hecho** (v0.16.0) |
 | CU-05 | Ver el mes: calendario y resumen | **Hecho** (v0.10.0; el bloque de medicación, v0.13.0) |
@@ -243,6 +243,11 @@ tiene que saber qué hacer con ellas.
 elige en Tratamientos. Uno escrito por primera vez queda sin familia, y se avisa
 en ese momento; en Tratamientos aparece primero, con la cuenta de cuántos no
 tienen familia.
+
+**Agregar una marca** (v0.27.0): en Tratamientos, cada familia tiene un campo
+para agregar una marca sin anotar ninguna toma; desde ese momento es un botón
+en el Día. Una que ya está no se duplica ni cambia de familia: se dice dónde
+está.
 
 **Las reglas** (RN-13, v0.25.0): en Tratamientos, cada familia tiene sus reglas
 y "Fijar las reglas". En el Día, la tarjeta de medicación de rescate muestra lo

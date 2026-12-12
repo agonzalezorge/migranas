@@ -97,9 +97,11 @@ export function dibujarInstrucciones() {
         <p>Para sacar una toma, <strong>Quitar</strong>.</p>
         <p><strong>Las familias</strong>: cada medicamento va en una de tres,
         antiinflamatorios, triptanes o analgésicos u otros. Cada marca se anota
-        aparte, y las de una misma familia suman juntas. Se eligen en la pestaña
-        Tratamientos; uno nuevo queda sin familia hasta que elijas una, y la
-        app te lo recuerda.</p>
+        aparte, y las de una misma familia suman juntas. Una marca nueva se
+        agrega en la pestaña Tratamientos, en su familia, con <strong>Agregar
+        una marca</strong>, y desde ahí ya es un botón en el Día. También se
+        puede escribir en el Día al anotar la toma: ahí queda sin familia hasta
+        que elijas una en Tratamientos, y la app te lo recuerda.</p>
         <p><strong>Las reglas</strong>: en Tratamientos, cada familia tiene
         <strong>Fijar las reglas</strong>: cuántos consumos por día, cuántos en
         los últimos 7 días, cuántas horas entre tomas y en cuántos días del mes.

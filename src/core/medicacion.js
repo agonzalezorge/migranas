@@ -13,7 +13,7 @@
 // No toca el navegador (regla 2).
 
 import {
-  buscarMedicamento, sePisan, fijarFamilia, FAMILIAS, nombreDeFamilia,
+  buscarMedicamento, sePisan, fijarFamilia, agregarMarca, FAMILIAS, nombreDeFamilia,
 } from './modelo.js';
 import { normalizar } from './texto.js';
 import { fechasDelMes } from './mes.js';
@@ -103,6 +103,18 @@ export function rescatePorFamilia(estado) {
         .sort((a, b) => normalizar(a).localeCompare(normalizar(b))),
     }))
     .filter((g) => g.familia !== null || g.medicamentos.length > 0);
+}
+
+/** Lo que pasa al agregar una marca desde Tratamientos (T-027), con su aviso. */
+export function escribirMarca(estado, familia, texto) {
+  const resultado = agregarMarca(estado, texto, familia);
+  if (!resultado.ok) return resultado;
+  const medicamento = buscarMedicamento(resultado.estado, texto);
+  return {
+    ok: true,
+    estado: resultado.estado,
+    aviso: `"${medicamento.nombre}" quedó en ${nombreDeFamilia(familia)}. Ya está entre los botones del Día.`,
+  };
 }
 
 /**

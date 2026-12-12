@@ -202,3 +202,34 @@ test('sin poder guardar, los selectores se apagan; el aviso de la familia va en 
   assert.match(rescate(html), /Movido\./);
 });
 
+
+// ── Agregar una marca desde Tratamientos (T-027) ──
+
+const grupoEntero = (html, familia) => {
+  const desde = html.indexOf(`id="familia-${familia}"`);
+  const hasta = html.indexOf('<div class="grupo"', desde + 1);
+  return plano(html.slice(desde, hasta === -1 ? undefined : hasta));
+};
+
+test('cada familia tiene su campo para agregar una marca; los sin familia, no', () => {
+  const html = dibujar({ estado: conTomas('Suelto') });
+  for (const familia of ['antiinflamatorios', 'triptanes', 'analgesicos']) {
+    assert.match(grupoEntero(html, familia), new RegExp(`<form class="agregar" data-formulario="marca" data-familia="${familia}">`));
+  }
+  assert.doesNotMatch(grupoEntero(html, 'ninguna'), /data-formulario="marca"/);
+  assert.match(grupoEntero(html, 'triptanes'), /aria-label="Agregar una marca a Triptanes"/);
+  assert.match(grupoEntero(html, 'triptanes'), /data-enviar="marca-triptanes"/);
+  assert.match(rescate(html), /Agregala acá, o escribila la primera vez/);
+});
+
+test('el campo de la marca: con lo escrito si dio error, con su mensaje, y apagado si no se puede editar', () => {
+  const html = dibujar({
+    formulario: { cual: 'marca-triptanes', valores: { nombre: '<b>x' } },
+    mensaje: { tipo: 'error', texto: 'Error de prueba.', lugar: 'marca-triptanes' },
+  });
+  assert.match(grupoEntero(html, 'triptanes'), /name="nombre" value="&lt;b&gt;x"/);
+  assert.match(grupoEntero(html, 'triptanes'), /Error de prueba\./);
+  assert.doesNotMatch(grupoEntero(html, 'analgesicos'), /value="&lt;b&gt;x"|Error de prueba/);
+  const apagado = dibujar({ editable: false });
+  assert.match(grupoEntero(apagado, 'triptanes'), /enterkeyhint="done" disabled>/);
+});

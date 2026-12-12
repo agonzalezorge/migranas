@@ -481,6 +481,25 @@ export function fijarFamilia(estado, nombre, familia) {
   });
 }
 
+/**
+ * Agrega una marca de rescate al catálogo, ya en su familia, sin anotar
+ * ninguna toma (T-027): así sus botones están en el Día desde antes de la
+ * primera vez que se toma. Si ya estaba, no se duplica ni se le cambia la
+ * familia: se dice dónde está.
+ */
+export function agregarMarca(estado, nombre, familia) {
+  if (typeof nombre !== 'string' || nombre.trim() === '') return fallo(['Escribí el nombre de la marca.']);
+  if (nombreDeFamilia(familia) === null) return fallo([`"${familia}" no es una familia.`]);
+  const existente = buscarMedicamento(estado, nombre);
+  if (existente?.tipo === 'rescate') {
+    const donde = existente.familia === null ? 'sin familia' : `en ${nombreDeFamilia(existente.familia)}`;
+    return fallo([`"${existente.nombre}" ya está en tu lista, ${donde}. Para cambiarle la familia, usá su selector.`]);
+  }
+  const catalogo = asegurarMedicamento(estado, nombre, 'rescate');
+  if (!catalogo.ok) return catalogo;
+  return fijarFamilia(catalogo.estado, catalogo.medicamento.nombre, familia);
+}
+
 // ── Tomas ────────────────────────────────────────────────────────────────────
 
 /**

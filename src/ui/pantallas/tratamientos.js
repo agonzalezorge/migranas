@@ -71,9 +71,10 @@ function tarjetaDeRescate({ estado, apagado, enLugar, formulario }) {
         <h3>${escapar(g.nombre)}</h3>
         ${g.familia === null ? '' : reglasDeLaFamilia(g.familia, estado.reglas[g.familia], { apagado, formulario, mensaje: enLugar(`reglas-${g.familia}`) })}
         ${g.medicamentos.length === 0
-    ? '<p class="suave">Ninguna marca todavía. Aparecen acá la primera vez que anotás una toma en el Día.</p>'
+    ? '<p class="suave">Ninguna marca todavía. Agregala acá, o escribila la primera vez que anotás una toma en el Día.</p>'
     : `<ul class="marcas">${g.medicamentos.map((nombre) => marca(nombre, g.familia, apagado)).join('')}
         </ul>`}
+        ${g.familia === null ? '' : nuevaMarca(g, { apagado, formulario, mensaje: enLugar(`marca-${g.familia}`) })}
       </div>`).join('');
   return `
     <section class="tarjeta rescate" id="rescate">
@@ -84,6 +85,20 @@ function tarjetaDeRescate({ estado, apagado, enLugar, formulario }) {
       ${dibujarMensaje(enLugar('familias'))}
       ${lista}
     </section>`;
+}
+
+/**
+ * El campo para agregar una marca a la familia (T-027), sin tener que anotar
+ * una toma. Si dio error, vuelve con lo escrito.
+ */
+function nuevaMarca(g, { apagado, formulario, mensaje }) {
+  const escrito = formulario?.cual === `marca-${g.familia}` ? formulario.valores.nombre : '';
+  return `${dibujarMensaje(mensaje)}
+        <form class="agregar" data-formulario="marca" data-familia="${g.familia}">
+          <input type="text" name="nombre" value="${escapar(escrito)}" placeholder="Agregar una marca"
+            aria-label="Agregar una marca a ${escapar(g.nombre)}" autocomplete="off" enterkeyhint="done"${apagado}>
+          <button type="submit" data-enviar="marca-${g.familia}"${apagado}>Agregar</button>
+        </form>`;
 }
 
 /** Las etiquetas de cada regla en el formulario. */

@@ -187,6 +187,11 @@ consumo de cada familia en la lectura y la tabla (D-039). 595 tests, ronda de
 mutaciones limpia, recorrido a 390 y 320 px. **Con esto queda hecha la
 segunda tanda** (T-019 a T-026).
 
+**2026-12-12 · v0.27.0** — T-027 hecha, pedida por el usuario al probar la
+v0.26.0: no había cómo ingresar una marca sin anotar una toma. Ahora cada
+familia tiene "Agregar una marca" en Tratamientos (D-040). 600 tests, ronda de
+mutaciones limpia, recorrido a 390 y 320 px.
+
 ## El orden, y su motivo
 
 Primero lo que hace que los datos existan y no se pierdan (T-001 a T-005).
@@ -222,6 +227,7 @@ se pierden al recargar no sirve de nada.
 | T-024 | Familias de rescate, y marcas dentro de una familia | **Hecha** (v0.24.0) | — |
 | T-025 | Las reglas de cada familia, y lo disponible ahora en el Día | **Hecha** (v0.25.0) | T-020, T-024 |
 | T-026 | El consumo de rescate en el Día, el Mes y la Evolución | **Hecha** (v0.26.0) | T-024, T-025 |
+| T-027 | Agregar una marca desde Tratamientos | **Hecha** (v0.27.0) | T-024 |
 
 ## La segunda tanda (2026-12-12)
 

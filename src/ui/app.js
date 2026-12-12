@@ -13,7 +13,7 @@ import {
 } from '../core/anotar.js';
 import { mesDe, esMes } from '../core/mes.js';
 import { interpretarLibro, aplicarImportacion } from '../core/importar.js';
-import { elegirFamilia } from '../core/medicacion.js';
+import { elegirFamilia, escribirMarca } from '../core/medicacion.js';
 import { escribirReglas } from '../core/reglas.js';
 import { REGLAS } from '../core/modelo.js';
 import { anotarTratamiento, cambiarLaDosis, terminarTratamiento, quitarTratamiento } from '../core/tratamientos.js';
@@ -426,6 +426,13 @@ function arrancar() {
       const resultado = escribirReglas(vista.estado, familia, valores);
       vista.formulario = resultado.ok ? null : { cual: `reglas-${familia}`, valores };
       return aplicar(resultado, `reglas-${familia}`);
+    }
+    if (formulario === 'marca') {
+      const { familia } = evento.target.dataset;
+      const nombre = evento.target.elements.nombre.value;
+      const resultado = escribirMarca(vista.estado, familia, nombre);
+      vista.formulario = resultado.ok ? null : { cual: `marca-${familia}`, valores: { nombre } };
+      return aplicar(resultado, `marca-${familia}`);
     }
     if (formulario === 'sintoma') {
       aplicar(escribirSintoma(vista.estado, vista.fecha, evento.target.elements.sintoma.value), 'detalle');
