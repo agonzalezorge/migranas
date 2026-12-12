@@ -4,6 +4,15 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.31.2 — 2026-12-12
+
+### Cambios
+- En **Resumen → Mes**, los días con medicación de rescate llevan una trama
+  de rayas diagonales cruzadas encima de su color, en vez del circulito de la
+  esquina. Los números quedan sobre un parche liso y se leen igual.
+- El número grande de cada día baja un poco, para no tocar la fecha chica en
+  pantallas angostas.
+
 ## 0.31.1 — 2026-12-12
 
 ### Cambios

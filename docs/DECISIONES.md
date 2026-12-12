@@ -949,3 +949,22 @@ botón**, tenga marcas o no su familia.
 - El campo para escribir otro medicamento queda como está: escribir
   "Triptanes" a mano todavía anota esa toma. Es una salida, no la forma de
   anotar, y cerrarla sería decidir por el usuario qué puede escribir.
+
+## D-047 · La medicación de rescate en el mes, como trama cruzada (usuario y agente, 2026-12-12)
+
+El usuario pidió reemplazar el circulito de la esquina, que se veía poco, por
+una trama de diagonales —de ser posible cruzadas— en el fondo del día. Lo que
+decidió el agente:
+
+- **Diagonales cruzadas del color de la tinta de la celda**, al 45 %: blancas
+  sobre los colores oscuros y oscuras sobre los claros, así se ven sobre
+  cualquier paso de la rampa. El color del día no cambia: sigue siendo el del
+  dolor.
+- **Los números van sobre un parche liso del color del día**
+  (`background-color: inherit`), así las rayas no los cruzan y el contraste
+  que controla `test/colores.test.js` sigue valiendo.
+- Un día sin anotar con tomas también lleva la trama: hubo rescate aunque no
+  se haya anotado el dolor.
+- En Evolución, la tabla por día de la semana ya usa una raya diagonal simple
+  para "este mes no tuvo ese día". Es otra pantalla y otro dibujo (una sola
+  dirección, sin color de fondo), así que no se confunden.

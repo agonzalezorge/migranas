@@ -484,3 +484,12 @@ la celda mide 32 px en vez de 42, y el "10" de la fecha quedó pegado al número
 Los tests pasaban y el ancho de la página daba bien: **ninguna medida lo
 detecta, solo mirar la captura**. Al reusar un componente en un lugar más
 chico, mirar la captura en el ancho más angosto, no solo los números.
+
+## L-044 · Darle fondo a un texto deja ver lo que antes se pisaba sin que se notara
+
+A 320 px, la fecha chica de la esquina y el número grande de cada día ya se
+tocaban, pero sin fondo no se notaba. Al darles un parche liso para que la
+trama no los cruzara, uno tapó al otro: primero la fecha cortaba el número,
+después el número tapaba la fecha. El arreglo no era cuál va encima sino
+separarlos (el número baja medio rem). **Antes de darle fondo a un elemento,
+mirar si ya se superponía con otro.**

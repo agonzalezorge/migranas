@@ -39,7 +39,7 @@ export function dibujarMes({ hoy, mes, estado }) {
       ${calendario(resumen, hoy)}
       <p class="leyenda suave">
         <span class="item"><span class="muestra sin-anotar"></span> sin anotar</span>
-        <span class="item"><span class="punto-ejemplo" aria-hidden="true"></span> con medicación de rescate</span>
+        <span class="item"><span class="muestra con-tomas" aria-hidden="true"></span> con medicación de rescate</span>
       </p>
     </section>
     ${tarjetaDeResumen(resumen)}
@@ -67,11 +67,10 @@ function celda(d, hoy) {
   }
   const clase = d.nivel === undefined ? 'sin-anotar' : `nivel-${d.nivel}`;
   const nivel = d.nivel === undefined ? '' : `<span class="nivel-celda">${d.nivel}</span>`;
-  const marca = d.conTomas ? '<span class="marca" aria-hidden="true"></span>' : '';
   const estado = d.nivel === undefined ? d.tipo : `nivel ${d.nivel}`;
   const etiqueta = `${formatearFechaLarga(d.fecha)}: ${estado}${d.conTomas ? ', con medicación' : ''}`;
-  return `<button type="button" class="celda ${clase}${d.fecha === hoy ? ' hoy' : ''}" data-accion="ir-a-fecha"
-          data-fecha="${d.fecha}" aria-label="${escapar(etiqueta)}"><span class="fecha-celda">${numero}</span>${nivel}${marca}</button>`;
+  return `<button type="button" class="celda ${clase}${d.conTomas ? ' con-tomas' : ''}${d.fecha === hoy ? ' hoy' : ''}" data-accion="ir-a-fecha"
+          data-fecha="${d.fecha}" aria-label="${escapar(etiqueta)}"><span class="fecha-celda">${numero}</span>${nivel}</button>`;
 }
 
 /**

@@ -226,6 +226,11 @@ escala de azules según los consumos (D-045). 627 tests, ronda de mutaciones
 medicamentos que se llaman como una familia ya no son botones; solo las
 marcas (D-046).
 
+**2026-12-12 · v0.31.2** — T-034 hecha, pedida por el usuario: en el
+calendario del mes, los días con rescate llevan una trama de diagonales
+cruzadas en vez del circulito (D-047). 630 tests, ronda de mutaciones limpia,
+recorrido a 390 y 320 px, claro y oscuro.
+
 ## El orden, y su motivo
 
 Primero lo que hace que los datos existan y no se pierdan (T-001 a T-005).
@@ -268,6 +273,7 @@ se pierden al recargar no sirve de nada.
 | T-031 | Las etiquetas se cruzan desde el primer día con alguna | **Hecha** (v0.30.1) | T-028 |
 | T-032 | En el mes, el calendario de consumos de cada familia, en azules | **Hecha** (v0.31.0) | T-026 |
 | T-033 | En el Día, solo las marcas: sin la familia sola como botón | **Hecha** (v0.31.1) | T-027 |
+| T-034 | En el mes, la medicación de rescate como trama cruzada | **Hecha** (v0.31.2) | T-021 |
 
 ## La segunda tanda (2026-12-12)
 

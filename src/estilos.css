@@ -581,7 +581,7 @@ input[type="number"] {
 .celda.sin-tomas { background: none; border: 1px solid var(--borde); color: var(--texto-suave); cursor: default; }
 /* Las celdas son más chicas que las del calendario del dolor (van dentro de una
    tarjeta): el número baja un poco para no pisar la fecha a 320 px. */
-.calendario.consumos .nivel-celda { font-size: 1rem; margin-top: 0.5rem; }
+.calendario.consumos .nivel-celda { font-size: 1rem; }
 
 .celda.sin-anotar .fecha-celda, .celda.futuro .fecha-celda, .celda.sin-tomas .fecha-celda {
   position: static;
@@ -589,18 +589,31 @@ input[type="number"] {
 }
 
 .nivel-celda { font-size: 1.125rem; font-weight: 700; }
+/* El número baja un poco, para no tocar la fecha de la esquina en una celda
+   angosta (320 px). */
+.calendario .nivel-celda { margin-top: 0.5rem; line-height: 1.2; }
 
-/* La marca de medicación: un anillo del color de la tinta de la celda, que se
-   ve sobre cualquier paso de la rampa y sobre el fondo. */
-.marca {
-  position: absolute;
-  bottom: 0.25rem;
-  right: 0.25rem;
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 50%;
-  border: 2px solid currentColor;
+/* La medicación de rescate (T-034): una trama de diagonales cruzadas, del
+   color de la tinta de la celda, encima del color del día. Se ve de un vistazo
+   y no tapa el nivel: el color sigue siendo el del dolor. Dos clases, para
+   ganarle al `background` de `.nivel-N`. */
+.celda.con-tomas, .muestra.con-tomas {
+  background-image:
+    repeating-linear-gradient(45deg, color-mix(in srgb, currentColor 45%, transparent) 0 1.5px, transparent 1.5px 7px),
+    repeating-linear-gradient(-45deg, color-mix(in srgb, currentColor 45%, transparent) 0 1.5px, transparent 1.5px 7px);
 }
+.muestra.con-tomas { color: var(--texto); border: 1px solid var(--texto-suave); }
+/* Los números, sobre un parche liso del color del día (`background-color:
+   inherit` toma el color, no la trama): las rayas no los cruzan, y se leen
+   con el mismo contraste que sin trama. */
+.celda.con-tomas .nivel-celda, .celda.con-tomas .fecha-celda {
+  background-color: inherit;
+  border-radius: 4px;
+  padding: 0 0.15rem;
+}
+/* En una celda chica la fecha se acerca al número: el número va arriba, para
+   que el parche de la fecha no le corte la parte de arriba (L-044). */
+.celda.con-tomas .nivel-celda { position: relative; }
 
 .leyenda {
   display: flex;
@@ -620,14 +633,6 @@ input[type="number"] {
 }
 
 .muestra.sin-anotar { border: 1px dashed var(--texto-suave); background: var(--superficie); }
-
-.punto-ejemplo {
-  display: inline-block;
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 50%;
-  border: 2px solid var(--texto-suave);
-}
 
 .promedio { font-size: 1.0625rem; }
 .numero-grande { font-size: 1.75rem; font-weight: 700; font-variant-numeric: tabular-nums; }

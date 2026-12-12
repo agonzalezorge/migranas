@@ -137,8 +137,8 @@ export function dibujarInstrucciones() {
         <p>En <strong>Resumen</strong>, arriba elegís <strong>Mes</strong> o
         <strong>Evolución</strong>.</p>
         <p><strong>Mes</strong> es un calendario con el color de cada
-        día. Tocá un día para ir a anotarlo. Un puntito marca los días con
-        medicación de rescate.</p>
+        día. Tocá un día para ir a anotarlo. Los días con medicación de rescate
+        llevan rayas diagonales cruzadas encima de su color.</p>
         <p>Debajo, el <strong>Resumen</strong>: el promedio, cuántos días con
         menos de 3, con 3 y con más de 3, y cuántos sin anotar.</p>
         <p>Y la <strong>Medicación</strong> del mes, por familia: en cuántos días

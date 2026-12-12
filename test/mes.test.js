@@ -2,6 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { resumenDelMes, fechasDelMes, moverMes, mesDe, esMes, formatearDecimal } from '../src/core/mes.js';
 import { formatearMes } from '../src/core/fechas.js';
@@ -130,13 +131,28 @@ test('cada día anotado lleva su color y su número; sin anotar, ni color ni nú
   assert.match(uno, /class="celda nivel-3"/);
   assert.match(uno, /<span class="nivel-celda">3<\/span>/);
   assert.match(uno, /aria-label="domingo 1 de noviembre de 2026: nivel 3"/);
-  assert.doesNotMatch(uno, /marca/, 'sin tomas, sin marca');
-  assert.match(dos, /class="celda nivel-0"/);
-  assert.match(dos, /<span class="nivel-celda">0<\/span><span class="marca"/);
+  assert.doesNotMatch(uno, /con-tomas/, 'sin tomas, sin trama');
+  assert.match(dos, /class="celda nivel-0 con-tomas"/, 'con tomas, la trama encima de su color (T-034)');
+  assert.match(dos, /<span class="nivel-celda">0<\/span><\/button>/);
   assert.match(dos, /nivel 0, con medicación"/);
   assert.match(tres, /class="celda sin-anotar"/);
   assert.doesNotMatch(tres, /nivel-celda|nivel-\d/, 'sin anotar no usa la rampa (PRODUCTO §8)');
   assert.match(tres, /: sin anotar"/);
+});
+
+test('un día sin anotar con tomas también lleva la trama, y hoy su contorno', () => {
+  const e = agregarToma(conDias({}), { fecha: '2026-11-05', medicamento: 'A' }).estado;
+  assert.match(dibujarMes({ hoy: HOY, mes: '2026-11', estado: e }), /class="celda sin-anotar con-tomas" data-accion="ir-a-fecha"\s+data-fecha="2026-11-05"/);
+  const hoy = agregarToma(conDias({ [HOY]: 2 }), { fecha: HOY, medicamento: 'A' }).estado;
+  assert.match(dibujarMes({ hoy: HOY, mes: HOY.slice(0, 7), estado: hoy }), new RegExp(`class="celda nivel-2 con-tomas hoy" data-accion="ir-a-fecha"\\s+data-fecha="${HOY}"`));
+});
+
+test('la trama: diagonales cruzadas, del color de la tinta, que le ganan al fondo del nivel (T-034)', () => {
+  const css = readFileSync(new URL('../src/estilos.css', import.meta.url), 'utf8');
+  const regla = css.match(/\.celda\.con-tomas, \.muestra\.con-tomas \{([^}]*)\}/)?.[1];
+  assert.ok(regla, 'falta la regla de la trama');
+  assert.match(regla, /background-image:[^;]*45deg[^;]*currentColor[^;]*-45deg[^;]*currentColor/, 'las dos diagonales, con la tinta');
+  assert.match(dibujarMes({ hoy: HOY, mes: '2026-11', estado: conDias({}) }), /<span class="muestra con-tomas" aria-hidden="true"><\/span> con medicación de rescate/);
 });
 
 test('todas las celdas del mes llevan a anotar ese día; las del futuro, no', () => {

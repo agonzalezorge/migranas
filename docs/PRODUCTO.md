@@ -178,7 +178,7 @@ importación no pueda conocer.
 | CU-02 | Anotar una toma de medicación de rescate | **Hecho** (v0.8.0; familias, v0.24.0; reglas y lo disponible, v0.25.0; agregar una marca, v0.27.0; reglas de días y disponibles arriba, v0.29.0; editar una marca, v0.30.0; solo marcas, v0.31.1) |
 | CU-03 | Marcar un tratamiento crónico por período | **Hecho** (v0.12.0) |
 | CU-04 | Escribir el comentario del día | **Hecho** (v0.16.0) |
-| CU-05 | Ver el mes: calendario y resumen | **Hecho** (v0.10.0; el bloque de medicación, v0.13.0) |
+| CU-05 | Ver el mes: calendario y resumen | **Hecho** (v0.10.0; el bloque de medicación, v0.13.0; trama de rescate, v0.31.2) |
 | CU-06 | Ver la evolución mes a mes | **Hecho** (v0.14.0; medicación de rescate, v0.26.0) |
 | CU-07 | Ver el promedio por día de la semana | **Hecho** (v0.15.0) |
 | CU-08 | Ver la medicación del mes, por familia | **Hecho** (v0.13.0; por familia, v0.26.0; calendario de consumos, v0.31.0) |
@@ -307,7 +307,9 @@ los períodos que estaban escritos en el Excel.
 Un **calendario del mes** donde cada día es un cuadrito del color de su nivel
 —la misma rampa de §8, de modo que un mes se compara con otro de un vistazo—, los
 días sin anotar se distinguen a simple vista por no tener relleno, y los días con
-medicación llevan una marca. Debajo:
+medicación llevan una marca: desde v0.31.2 (T-034, pedido por el usuario), una
+trama de rayas diagonales cruzadas encima del color del día, en vez de un
+circulito en la esquina que se veía poco. Debajo:
 
 - Promedio del mes, **con cuántos días lo calculó y cuántos faltan** (RN-02).
 - Días con menos de 3, con 3 y con más de 3, y días sin anotar (RN-11; hasta
