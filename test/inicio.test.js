@@ -74,7 +74,7 @@ test('si la lectura no deja guardar, lo dice y no deja tocar nada', () => {
   const html = dibujar({ estado, lectura: { ...lecturaBuena, incidencias: ['Algo'], puedeGuardar: false } });
   assert.match(html, /la app no va a guardar cambios/);
   for (const b of niveles(html)) assert.match(b, / disabled/);
-  assert.match(html, /data-cambio="horaInicio" value=""( disabled)/);
+  assert.match(html, /data-campo="inicio" value=""( disabled)/);
   assert.match(html, /data-sintoma="Uno"\s+aria-pressed="false" disabled/);
   assert.match(html, /<button type="submit" disabled>/);
   // Moverse entre días sí se puede: mirar no pisa nada.
@@ -88,25 +88,64 @@ test('la flecha al día siguiente se apaga en hoy: no se anota el futuro', () =>
   assert.match(dibujar(), /type="date" data-cambio="fecha" value="2026-12-11" max="2026-12-11"/);
 });
 
-test('las horas aparecen con nivel, y no en un día sin dolor', () => {
-  const html = dibujar({ estado: con(HOY, { nivel: 3, horaInicio: '09:00', horaFin: '12:30' }) });
-  assert.match(html, /data-cambio="horaInicio" value="09:00">/);
-  assert.match(html, /data-cambio="horaFin" value="12:30">/);
+const horario = (i, campo, valor, resto = '') => `data-cambio="hora" data-horario="${i}" data-campo="${campo}" value="${valor}"${resto}>`;
+
+test('las horas aparecen con nivel, y no en un día con 0', () => {
+  const html = dibujar({ estado: con(HOY, { nivel: 3, horarios: [{ inicio: '09:00', fin: '12:30' }] }) });
+  assert.ok(html.includes(horario(0, 'inicio', '09:00')));
+  assert.ok(html.includes(horario(0, 'fin', '12:30')));
   assert.match(html, /Duró 3 h 30 min\./);
   assert.doesNotMatch(dibujar({ estado: con(HOY, { nivel: 0 }) }), /Horas del dolor/);
 });
 
-test('sin hora de inicio, la de fin está apagada', () => {
-  assert.match(dibujar({ estado: con(HOY, { nivel: 3 }) }), /data-cambio="horaFin" value="" disabled>/);
+test('sin horarios hay un renglón vacío para el primero, sin "Quitar" ni "Agregar otro"', () => {
+  const html = dibujar({ estado: con(HOY, { nivel: 3 }) });
+  assert.ok(html.includes(horario(0, 'inicio', '')));
+  assert.ok(html.includes(horario(0, 'fin', '', ' disabled')), 'sin hora de inicio, la de fin está apagada');
+  assert.equal((html.match(/data-cambio="hora"/g) ?? []).length, 2);
+  assert.doesNotMatch(html, /quitar-horario|otro-horario/);
+  assert.match(html, /aria-label="Horario"/);
+});
+
+test('con horarios: uno por renglón, cada uno con "Quitar", y "Agregar otro horario" (T-023)', () => {
+  const estado = con(HOY, { nivel: 3, horarios: [{ inicio: '09:00', fin: '10:00' }, { inicio: '20:00' }] });
+  const html = dibujar({ estado });
+  assert.ok(html.includes(horario(1, 'inicio', '20:00')));
+  assert.ok(html.includes(horario(1, 'fin', '')), 'con inicio, el fin se puede escribir');
+  assert.equal((html.match(/data-cambio="hora"/g) ?? []).length, 4, 'sin renglón vacío de más');
+  assert.match(html, /data-accion="quitar-horario" data-horario="0">Quitar/);
+  assert.match(html, /data-accion="quitar-horario" data-horario="1">Quitar/);
+  assert.match(html, /data-accion="otro-horario">Agregar otro horario/);
+  assert.match(html, /aria-label="Horario 1"[\s\S]*aria-label="Horario 2"/);
+
+  // Tocado "Agregar otro horario": un renglón vacío más, y el botón se va.
+  const otro = dibujar({ estado, horarioNuevo: true });
+  assert.ok(otro.includes(horario(2, 'inicio', '')));
+  assert.match(otro, /aria-label="Horario 3"/);
+  const unoYNuevo = dibujar({ estado: con(HOY, { nivel: 3, horarios: [{ inicio: '09:00' }] }), horarioNuevo: true });
+  assert.match(unoYNuevo, /aria-label="Horario 1"[\s\S]*aria-label="Horario 2"/, 'con el renglón nuevo ya son dos');
+  assert.doesNotMatch(otro, /data-accion="otro-horario"|data-accion="quitar-horario" data-horario="2"/);
+});
+
+test('el renglón vacío del primero no depende de "Agregar otro horario"', () => {
+  const html = dibujar({ estado: con(HOY, { nivel: 3 }), horarioNuevo: true });
+  assert.equal((html.match(/data-cambio="hora"/g) ?? []).length, 2);
 });
 
 test('la duración se cuenta bien en horas justas, en minutos y pasando la medianoche', () => {
-  const duro = (dia) => dibujar({ estado: con(HOY, { nivel: 3, ...dia }) }).match(/Duró [^<]*/)?.[0];
-  assert.equal(duro({ horaInicio: '09:00', horaFin: '11:00' }), 'Duró 2 h.');
-  assert.equal(duro({ horaInicio: '09:00', horaFin: '09:40' }), 'Duró 40 min.');
-  assert.equal(duro({ horaInicio: '23:00', horaFin: '01:30' }), 'Duró 2 h 30 min, pasando la medianoche.');
-  assert.match(dibujar({ estado: con(HOY, { nivel: 3, horaInicio: '09:00' }) }), /Sin hora de fin/);
+  const duro = (h) => dibujar({ estado: con(HOY, { nivel: 3, horarios: [h] }) }).match(/Duró [^<]*/)?.[0];
+  assert.equal(duro({ inicio: '09:00', fin: '11:00' }), 'Duró 2 h.');
+  assert.equal(duro({ inicio: '09:00', fin: '09:40' }), 'Duró 40 min.');
+  assert.equal(duro({ inicio: '23:00', fin: '01:30' }), 'Duró 2 h 30 min, pasando la medianoche.');
+  assert.match(dibujar({ estado: con(HOY, { nivel: 3, horarios: [{ inicio: '09:00' }] }) }), /Sin hora de fin/);
   assert.doesNotMatch(dibujar({ estado: con(HOY, { nivel: 3 }) }), /Duró|Sin hora de fin/);
+});
+
+test('con dos o más horarios, el total del día, solo si todos terminaron', () => {
+  const total = (horarios) => dibujar({ estado: con(HOY, { nivel: 3, horarios }) }).match(/En total, [^<]*/)?.[0];
+  assert.equal(total([{ inicio: '09:00', fin: '10:30' }, { inicio: '23:00', fin: '00:15' }]), 'En total, 2 h 45 min de dolor.');
+  assert.equal(total([{ inicio: '09:00', fin: '10:30' }, { inicio: '20:00' }]), undefined, 'uno sin fin: el total no estaría completo');
+  assert.equal(total([{ inicio: '09:00', fin: '10:30' }]), undefined, 'con uno solo, el total es lo que duró');
 });
 
 test('los síntomas son botones, marcados los del día, escapados', () => {

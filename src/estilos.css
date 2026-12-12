@@ -252,6 +252,24 @@ legend { font-weight: 600; padding: 0; margin-bottom: 0.5rem; }
 
 .horas input:disabled { opacity: 0.5; }
 
+/* Cada dolor del día en su renglón (T-023), separado del siguiente. */
+.horario {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 1rem;
+  padding-bottom: 0.5rem;
+  margin-bottom: 0.5rem;
+  border-bottom: 1px solid var(--borde);
+}
+
+.horario label { margin-right: 0; }
+/* La duración y "Quitar", en un renglón abajo de las horas: "Quitar" a la
+   derecha, lejos de los campos, para no tocarlo queriendo cambiar una hora. */
+.horario .suave { flex: 1 1 auto; margin: 0; }
+.horario .enlace { margin: 0 0 0 auto; padding-right: 0; }
+.total-horarios { font-weight: 600; margin: 0.5rem 0 0; }
+
 .fichas {
   display: flex;
   flex-wrap: wrap;

@@ -6,14 +6,14 @@
 // acá, sin navegador, para poder probarlo con `node --test`.
 //
 // `aviso` es un texto para mostrar cuando el toque cambió **algo más** que lo
-// que se tocó —por ejemplo, borrar las horas al marcar "sin dolor"—: un cambio
+// que se tocó —por ejemplo, borrar las horas al marcar el 0—: un cambio
 // que el usuario no pidió tiene que decirse.
 //
 // `deshacer: true` marca los cambios que **sacan algo**: borrar un día, quitar
 // una toma, perder las horas. Junto a su aviso, la pantalla ofrece deshacerlo
 // (CU-13, D-021). Los demás se corrigen con otro toque.
 
-import { anotarDia, borrarDia, agregarToma, borrarToma } from './modelo.js';
+import { anotarDia, borrarDia, agregarToma, borrarToma, describirHorario } from './modelo.js';
 import { SIN_DOLOR } from './escala.js';
 import { sumarDias } from './fechas.js';
 import { normalizar } from './texto.js';
@@ -45,10 +45,9 @@ export function elegirNivel(estado, fecha, nivel) {
 
   const dia = { ...anterior, nivel };
   const avisos = [];
-  if (nivel === SIN_DOLOR && 'horaInicio' in dia) {
-    avisos.push(`Un día con 0 no lleva horas: se sacaron (${rango(dia)}).`);
-    delete dia.horaInicio;
-    delete dia.horaFin;
+  if (nivel === SIN_DOLOR && 'horarios' in dia) {
+    avisos.push(`Un día con 0 no lleva horas: se sacaron (${horariosEnPalabras(dia)}).`);
+    delete dia.horarios;
   }
   if ('nivelOriginal' in dia) {
     avisos.push(`El nivel venía de la escala vieja (${dia.nivelOriginal} de 10); ahora queda el que elegiste.`);
@@ -61,33 +60,62 @@ export function elegirNivel(estado, fecha, nivel) {
   return { ok: true, estado: resultado.estado, aviso: avisos.join(' '), deshacer: true };
 }
 
-function rango(dia) {
-  return dia.horaFin ? `de ${dia.horaInicio} a ${dia.horaFin}` : `desde las ${dia.horaInicio}`;
+/** Los horarios de un día en palabras, para un aviso: "de 08:00 a 10:00 y desde las 20:00". */
+function horariosEnPalabras(dia) {
+  return dia.horarios.map(describirHorario).join(' y ');
 }
 
 /**
- * Fija o borra una de las dos horas. `valor` vacío la borra.
+ * Fija o borra la hora de inicio o de fin de uno de los horarios del día
+ * (T-023). `indice` es su lugar en la lista; **el que sigue al último es uno
+ * nuevo**, y nace con la hora de inicio. `valor` vacío la borra.
  *
- * Borrar el inicio borra también el fin, con aviso: un fin sin inicio no se
- * puede guardar (D-016), y dejarlo trabado obligaría a borrar en un orden.
+ * Borrar el inicio quita el horario entero: un fin sin inicio no se puede
+ * guardar, y dejarlo trabado obligaría a borrar en un orden. Si tenía fin, se
+ * avisa y se puede deshacer, porque se borró algo que no se tocó.
  */
-export function fijarHora(estado, fecha, campo, valor) {
-  if (campo !== 'horaInicio' && campo !== 'horaFin') return rechazo([`"${campo}" no es una hora del día.`]);
+export function fijarHora(estado, fecha, indice, campo, valor) {
+  if (campo !== 'inicio' && campo !== 'fin') return rechazo([`"${campo}" no es una hora del día.`]);
   const dia = estado.dias[fecha];
   if (!dia) return rechazo(['Primero elegí el nivel de dolor.']);
+  const horarios = dia.horarios ?? [];
+  if (!Number.isInteger(indice) || indice < 0 || indice > horarios.length) {
+    return rechazo(['Ese horario ya no está. Volvé a mirar el día.']);
+  }
 
-  if (campo === 'horaInicio' && !valor && dia.horaFin) {
-    const resultado = anotarDia(estado, fecha, { horaInicio: null, horaFin: null });
-    if (!resultado.ok) return resultado;
+  if (indice === horarios.length) {
+    // Uno nuevo: sin inicio no hay horario que guardar.
+    if (!valor) return { ok: true, estado, aviso: null };
+    if (campo === 'fin') return rechazo(['Primero poné la hora en que empezó.']);
+    return anotarHorarios(estado, fecha, [...horarios, { inicio: valor }]);
+  }
+
+  const horario = horarios[indice];
+  if (campo === 'inicio' && !valor) {
+    const resultado = anotarHorarios(estado, fecha, horarios.filter((_, i) => i !== indice));
+    if (!resultado.ok || !horario.fin) return resultado;
     return {
-      ok: true,
-      estado: resultado.estado,
-      aviso: `Sin hora de inicio no hay hora de fin: se sacó también la de fin (${dia.horaFin}).`,
+      ...resultado,
+      aviso: `Sin hora de inicio no hay horario: se quitó el de ${horario.inicio} a ${horario.fin}.`,
       deshacer: true,
     };
   }
+  // Un fin vacío lo saca `anotarDia`, como cualquier campo vacío.
+  const cambiado = { ...horario, [campo]: valor };
+  return anotarHorarios(estado, fecha, horarios.map((h, i) => (i === indice ? cambiado : h)));
+}
 
-  const resultado = anotarDia(estado, fecha, { [campo]: valor });
+/** Quita un horario entero, con aviso y para poder deshacerlo. */
+export function quitarHorario(estado, fecha, indice) {
+  const horario = estado.dias[fecha]?.horarios?.[indice];
+  if (!horario) return rechazo(['Ese horario ya no está. Volvé a mirar el día.']);
+  const resultado = anotarHorarios(estado, fecha, estado.dias[fecha].horarios.filter((_, i) => i !== indice));
+  if (!resultado.ok) return resultado;
+  return { ...resultado, aviso: `Se quitó el horario ${describirHorario(horario)}.`, deshacer: true };
+}
+
+function anotarHorarios(estado, fecha, horarios) {
+  const resultado = anotarDia(estado, fecha, { horarios });
   if (!resultado.ok) return resultado;
   return { ok: true, estado: resultado.estado, aviso: null };
 }
@@ -220,7 +248,7 @@ export function borrarLoAnotado(estado, fecha) {
   const resultado = borrarDia(estado, fecha);
   if (!resultado.ok) return resultado;
   const partes = [`nivel ${dia.nivel}`];
-  if (dia.horaInicio) partes.push(`horas ${rango(dia)}`);
+  if (dia.horarios) partes.push(`horas ${horariosEnPalabras(dia)}`);
   if (dia.sintomas) partes.push(`síntomas: ${dia.sintomas.join(', ')}`);
   if (dia.comentario) partes.push('comentario');
   if (dia.etiquetas) partes.push(`etiquetas: ${dia.etiquetas.join(', ')}`);

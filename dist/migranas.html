@@ -267,6 +267,24 @@ legend { font-weight: 600; padding: 0; margin-bottom: 0.5rem; }
 
 .horas input:disabled { opacity: 0.5; }
 
+/* Cada dolor del día en su renglón (T-023), separado del siguiente. */
+.horario {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 1rem;
+  padding-bottom: 0.5rem;
+  margin-bottom: 0.5rem;
+  border-bottom: 1px solid var(--borde);
+}
+
+.horario label { margin-right: 0; }
+/* La duración y "Quitar", en un renglón abajo de las horas: "Quitar" a la
+   derecha, lejos de los campos, para no tocarlo queriendo cambiar una hora. */
+.horario .suave { flex: 1 1 auto; margin: 0; }
+.horario .enlace { margin: 0 0 0 auto; padding-right: 0; }
+.total-horarios { font-weight: 600; margin: 0.5rem 0 0; }
+
 .fichas {
   display: flex;
   flex-wrap: wrap;
@@ -926,7 +944,7 @@ html { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0)); }
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.22.0";
+globalThis.__MIGRANAS_VERSION__ = "0.23.0";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.
@@ -1189,7 +1207,7 @@ function escapar(texto) {
 //
 // ── Las cuatro cosas que se guardan ──────────────────────────────────────────
 //
-//   días           el nivel de dolor de una fecha, con horas, síntomas,
+//   días           el nivel de dolor de una fecha, con horarios, síntomas,
 //                  comentario y etiquetas
 //   tomas          cada vez que se tomó un medicamento de rescate
 //   tratamientos   un medicamento crónico en una dosis, durante un período
@@ -1212,7 +1230,10 @@ function escapar(texto) {
  * La versión de la forma de los datos. Sube cuando la forma cambia, y la lectura
  * (T-003) usa este número para saber qué migración aplicar a un estado viejo.
  */
-const VERSION_DEL_MODELO = 1;
+const VERSION_DEL_MODELO = 2;
+// 1 → 2 (T-023): las dos horas sueltas del día (`horaInicio`, `horaFin`) pasan a
+// ser una lista de horarios, `horarios: [{ inicio, fin }]`, para poder anotar
+// dos dolores separados en un mismo día. La lectura convierte lo viejo.
 
 /** Los dos tipos de medicamento. Separados porque se cuentan distinto (CU-03). */
 const TIPOS_DE_MEDICAMENTO = ['rescate', 'crónico'];
@@ -1251,8 +1272,11 @@ const exito = (estado, extra = {}) => ({ ok: true, estado, ...extra });
 
 /** Los campos que tiene un día además de la fecha, que es su clave. */
 const CAMPOS_DEL_DIA = [
-  'nivel', 'nivelOriginal', 'horaInicio', 'horaFin', 'sintomas', 'comentario', 'etiquetas',
+  'nivel', 'nivelOriginal', 'horarios', 'sintomas', 'comentario', 'etiquetas',
 ];
+
+/** Los campos de un horario: el inicio es obligatorio, el fin no. */
+const CAMPOS_DEL_HORARIO = ['inicio', 'fin'];
 
 /** Una hora del día, `HH:MM`, de 00:00 a 23:59. */
 const PATRON_HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -1264,21 +1288,34 @@ function minutos(hora) {
 }
 
 /**
- * Cuánto duró el dolor de un día, en minutos, o `null` si no se anotaron las
- * dos horas.
+ * Cuánto duró un horario de dolor, en minutos, o `null` si no tiene hora de
+ * fin.
  *
  * **Si la hora de fin es anterior a la de inicio, el dolor cruzó la
  * medianoche** (de 22:00 a 03:00 son 5 horas): es la única lectura en la que
  * esas dos horas tienen sentido juntas. El dolor queda anotado en el día en que
  * empezó.
  */
-function duracionEnMinutos(dia) {
-  if (!dia?.horaInicio || !dia?.horaFin) return null;
+function duracionEnMinutos(horario) {
+  if (!horario?.inicio || !horario?.fin) return null;
   // Sumar un día entero y quedarse con el resto hace las dos cosas en una
   // cuenta: si el fin es después, el día sumado se descarta; si es antes,
   // queda contado.
   const UN_DIA = 24 * 60;
-  return (minutos(dia.horaFin) - minutos(dia.horaInicio) + UN_DIA) % UN_DIA;
+  return (minutos(horario.fin) - minutos(horario.inicio) + UN_DIA) % UN_DIA;
+}
+
+/** ¿Este horario cruza la medianoche? Termina "antes" de empezar. */
+function cruzaLaMedianoche(horario) {
+  return Boolean(horario?.inicio && horario?.fin) && minutos(horario.fin) < minutos(horario.inicio);
+}
+
+/**
+ * Un horario en palabras: "de 08:00 a 10:30", o "desde las 08:00" si todavía
+ * no tiene fin. Lo usan los avisos que dicen qué se borró.
+ */
+function describirHorario(horario) {
+  return horario.fin ? `de ${horario.inicio} a ${horario.fin}` : `desde las ${horario.inicio}`;
 }
 
 // ── Días ─────────────────────────────────────────────────────────────────────
@@ -1336,28 +1373,45 @@ function validarDia(fecha, dia) {
 }
 
 /**
- * Las horas del dolor: de inicio y de fin, en `HH:MM`. Se puede anotar solo el
- * inicio —todavía duele, o no te acordás cuándo paró—, pero no solo el fin: un
- * dolor que termina sin haber empezado no se puede leer.
+ * Los horarios del dolor: una lista, porque un día puede tener dos dolores
+ * separados (T-023). Cada uno tiene inicio y, si se sabe, fin, en `HH:MM`. Se
+ * puede anotar solo el inicio —todavía duele, o no te acordás cuándo paró—,
+ * pero no solo el fin: un dolor que termina sin haber empezado no se puede
+ * leer.
+ *
+ * **No se ordenan ni se rechazan si se pisan.** Ordenarlos mientras se
+ * escriben haría saltar el renglón que se está llenando; rechazar dos que se
+ * pisan trabaría la corrección a mitad de camino (para mover uno hay que
+ * pasar por un momento en que se pisa con el otro). Se guardan como se
+ * anotaron.
  */
 function validarHoras(dia) {
-  const errores = [];
-  for (const [campo, nombre] of [['horaInicio', 'de inicio'], ['horaFin', 'de fin']]) {
-    if (campo in dia && !PATRON_HORA.test(String(dia[campo]))) {
-      errores.push(`La hora ${nombre} tiene que ser HH:MM, y es "${dia[campo]}".`);
+  if (!('horarios' in dia)) return [];
+  const { horarios } = dia;
+  if (!Array.isArray(horarios)) return ['Los horarios tienen que ser una lista.'];
+  // Una lista vacía no se guarda: un día sin horarios no tiene el campo.
+  if (horarios.length === 0) return ['La lista de horarios está vacía.'];
+  // Un día con 0 no tiene un dolor al que ponerle horas: con horas, alguno de
+  // los dos datos está mal, y no se puede saber cuál.
+  const errores = dia.nivel === SIN_DOLOR ? ['Un día con 0 no tiene horas de dolor.'] : [];
+  for (const [i, horario] of horarios.entries()) {
+    const cual = horarios.length === 1 ? 'El horario' : `El horario ${i + 1}`;
+    if (horario === null || typeof horario !== 'object' || Array.isArray(horario)) {
+      errores.push(`${cual} no tiene forma de horario.`);
+      continue;
     }
-  }
-  if ('horaFin' in dia && !('horaInicio' in dia)) {
-    errores.push('Hay hora de fin sin hora de inicio.');
-  }
-  if ('horaInicio' in dia && 'horaFin' in dia && dia.horaInicio === dia.horaFin) {
-    errores.push('La hora de inicio y la de fin son la misma.');
-  }
-  // Un día sin dolor no tiene un dolor al que ponerle horas: con horas, alguno
-  // de los dos datos está mal, y no se puede saber cuál. Alcanza con mirar el
-  // inicio: un fin sin inicio ya se rechazó arriba.
-  if (dia.nivel === SIN_DOLOR && 'horaInicio' in dia) {
-    errores.push('Un día con 0 no tiene horas de dolor.');
+    for (const campo of Object.keys(horario)) {
+      if (!CAMPOS_DEL_HORARIO.includes(campo)) errores.push(`${cual} tiene un campo desconocido: "${campo}".`);
+    }
+    for (const [campo, nombre] of [['inicio', 'de inicio'], ['fin', 'de fin']]) {
+      if (campo in horario && !PATRON_HORA.test(String(horario[campo]))) {
+        errores.push(`${cual}: la hora ${nombre} tiene que ser HH:MM, y es "${horario[campo]}".`);
+      }
+    }
+    if (!('inicio' in horario)) errores.push(`${cual} no tiene hora de inicio.`);
+    if ('inicio' in horario && horario.inicio === horario.fin) {
+      errores.push(`${cual}: la hora de inicio y la de fin son la misma.`);
+    }
   }
   return errores;
 }
@@ -1396,14 +1450,22 @@ function limpiarLista(lista) {
 /**
  * Limpia lo que escribió el usuario sin cambiar lo que dijo: saca espacios de
  * los bordes, descarta etiquetas y síntomas vacíos y repetidos (la primera
- * forma gana), y saca un comentario vacío o una hora vacía. Las mayúsculas y
+ * forma gana), y saca un comentario vacío, una hora vacía o una lista de horarios vacía. Las mayúsculas y
  * las tildes quedan como estaban.
  */
 function limpiarDia(dia) {
   const limpio = { ...dia };
   if (typeof limpio.comentario === 'string' && limpio.comentario.trim() === '') delete limpio.comentario;
-  for (const campo of ['horaInicio', 'horaFin']) {
-    if (limpio[campo] === null || limpio[campo] === '') delete limpio[campo];
+  if (Array.isArray(limpio.horarios)) {
+    // Un fin vacío es un horario sin fin; uno sin nada, ninguno.
+    limpio.horarios = limpio.horarios.map((h) => {
+      // Lo que no es un horario se deja como está, para que la validación lo diga.
+      if (h === null || typeof h !== 'object' || Array.isArray(h)) return h;
+      const sinVacios = { ...h };
+      for (const campo of CAMPOS_DEL_HORARIO) if (sinVacios[campo] === null || sinVacios[campo] === '') delete sinVacios[campo];
+      return sinVacios;
+    }).filter((h) => !(h && typeof h === 'object' && !Array.isArray(h) && Object.keys(h).length === 0));
+    if (limpio.horarios.length === 0) delete limpio.horarios;
   }
   for (const campo of ['sintomas', 'etiquetas']) {
     if (!Array.isArray(limpio[campo])) continue;
@@ -1417,8 +1479,8 @@ function limpiarDia(dia) {
  * Anota un día, o corrige uno ya anotado.
  *
  * Si el día ya estaba, los campos nuevos se suman a los que tenía: corregir el
- * nivel no borra el comentario. Para sacar un comentario o una hora se manda
- * vacío; para sacar los síntomas, una lista vacía.
+ * nivel no borra el comentario. Para sacar un comentario se manda vacío; para
+ * sacar los síntomas o los horarios, una lista vacía.
  *
  * **El nivel es obligatorio la primera vez.** Anotar solo un comentario en un
  * día sin anotar falla, en vez de crear un día con algún nivel inventado.
@@ -1713,6 +1775,27 @@ function cambiarDosis(estado, id, { dosis, desde }) {
 
 
 /**
+ * Un día guardado con la forma 1 tenía dos horas sueltas, `horaInicio` y
+ * `horaFin`; desde la 2 tiene una lista de horarios (T-023). La conversión no
+ * pierde nada: el par viejo pasa a ser el primer y único horario.
+ *
+ * Se aplica a cualquier día que traiga las horas viejas, diga la versión que
+ * diga: un día así solo se entiende de esta manera. Un fin sin inicio se
+ * convierte igual, en un horario sin inicio, y la validación lo rechaza con
+ * su motivo, como antes.
+ */
+function horariosDeLaVersion1(dia) {
+  if (dia === null || typeof dia !== 'object' || Array.isArray(dia)) return dia;
+  if (!('horaInicio' in dia) && !('horaFin' in dia)) return dia;
+  const { horaInicio, horaFin, ...resto } = dia;
+  if ('horarios' in dia) return dia;
+  const horario = {};
+  if (horaInicio !== undefined && horaInicio !== null && horaInicio !== '') horario.inicio = horaInicio;
+  if (horaFin !== undefined && horaFin !== null && horaFin !== '') horario.fin = horaFin;
+  return Object.keys(horario).length === 0 ? resto : { ...resto, horarios: [horario] };
+}
+
+/**
  * Revisa un estado guardado y devuelve uno limpio.
  *
  *   { estado, incidencias, descartados }
@@ -1784,7 +1867,8 @@ function leerGuardado(guardado) {
     incidencias.push('Los días guardados no tenían forma de lista de días y no se pudieron leer.');
     descartados += 1;
   } else {
-    for (const [fecha, dia] of Object.entries(dias ?? {})) {
+    for (const [fecha, guardadoDelDia] of Object.entries(dias ?? {})) {
+      const dia = horariosDeLaVersion1(guardadoDelDia);
       const errores = validarDia(fecha, dia);
       if (errores.length > 0) { malosDias.push(`${fecha}: ${errores.join(' ')}`); continue; }
       // Un síntoma o una etiqueta de un día que no está en su catálogo se
@@ -1904,7 +1988,7 @@ function enElCatalogo(estado, nombre, tipo) {
 // acá, sin navegador, para poder probarlo con `node --test`.
 //
 // `aviso` es un texto para mostrar cuando el toque cambió **algo más** que lo
-// que se tocó —por ejemplo, borrar las horas al marcar "sin dolor"—: un cambio
+// que se tocó —por ejemplo, borrar las horas al marcar el 0—: un cambio
 // que el usuario no pidió tiene que decirse.
 //
 // `deshacer: true` marca los cambios que **sacan algo**: borrar un día, quitar
@@ -1941,10 +2025,9 @@ function elegirNivel(estado, fecha, nivel) {
 
   const dia = { ...anterior, nivel };
   const avisos = [];
-  if (nivel === SIN_DOLOR && 'horaInicio' in dia) {
-    avisos.push(`Un día con 0 no lleva horas: se sacaron (${rango(dia)}).`);
-    delete dia.horaInicio;
-    delete dia.horaFin;
+  if (nivel === SIN_DOLOR && 'horarios' in dia) {
+    avisos.push(`Un día con 0 no lleva horas: se sacaron (${horariosEnPalabras(dia)}).`);
+    delete dia.horarios;
   }
   if ('nivelOriginal' in dia) {
     avisos.push(`El nivel venía de la escala vieja (${dia.nivelOriginal} de 10); ahora queda el que elegiste.`);
@@ -1957,33 +2040,62 @@ function elegirNivel(estado, fecha, nivel) {
   return { ok: true, estado: resultado.estado, aviso: avisos.join(' '), deshacer: true };
 }
 
-function rango(dia) {
-  return dia.horaFin ? `de ${dia.horaInicio} a ${dia.horaFin}` : `desde las ${dia.horaInicio}`;
+/** Los horarios de un día en palabras, para un aviso: "de 08:00 a 10:00 y desde las 20:00". */
+function horariosEnPalabras(dia) {
+  return dia.horarios.map(describirHorario).join(' y ');
 }
 
 /**
- * Fija o borra una de las dos horas. `valor` vacío la borra.
+ * Fija o borra la hora de inicio o de fin de uno de los horarios del día
+ * (T-023). `indice` es su lugar en la lista; **el que sigue al último es uno
+ * nuevo**, y nace con la hora de inicio. `valor` vacío la borra.
  *
- * Borrar el inicio borra también el fin, con aviso: un fin sin inicio no se
- * puede guardar (D-016), y dejarlo trabado obligaría a borrar en un orden.
+ * Borrar el inicio quita el horario entero: un fin sin inicio no se puede
+ * guardar, y dejarlo trabado obligaría a borrar en un orden. Si tenía fin, se
+ * avisa y se puede deshacer, porque se borró algo que no se tocó.
  */
-function fijarHora(estado, fecha, campo, valor) {
-  if (campo !== 'horaInicio' && campo !== 'horaFin') return rechazo([`"${campo}" no es una hora del día.`]);
+function fijarHora(estado, fecha, indice, campo, valor) {
+  if (campo !== 'inicio' && campo !== 'fin') return rechazo([`"${campo}" no es una hora del día.`]);
   const dia = estado.dias[fecha];
   if (!dia) return rechazo(['Primero elegí el nivel de dolor.']);
+  const horarios = dia.horarios ?? [];
+  if (!Number.isInteger(indice) || indice < 0 || indice > horarios.length) {
+    return rechazo(['Ese horario ya no está. Volvé a mirar el día.']);
+  }
 
-  if (campo === 'horaInicio' && !valor && dia.horaFin) {
-    const resultado = anotarDia(estado, fecha, { horaInicio: null, horaFin: null });
-    if (!resultado.ok) return resultado;
+  if (indice === horarios.length) {
+    // Uno nuevo: sin inicio no hay horario que guardar.
+    if (!valor) return { ok: true, estado, aviso: null };
+    if (campo === 'fin') return rechazo(['Primero poné la hora en que empezó.']);
+    return anotarHorarios(estado, fecha, [...horarios, { inicio: valor }]);
+  }
+
+  const horario = horarios[indice];
+  if (campo === 'inicio' && !valor) {
+    const resultado = anotarHorarios(estado, fecha, horarios.filter((_, i) => i !== indice));
+    if (!resultado.ok || !horario.fin) return resultado;
     return {
-      ok: true,
-      estado: resultado.estado,
-      aviso: `Sin hora de inicio no hay hora de fin: se sacó también la de fin (${dia.horaFin}).`,
+      ...resultado,
+      aviso: `Sin hora de inicio no hay horario: se quitó el de ${horario.inicio} a ${horario.fin}.`,
       deshacer: true,
     };
   }
+  // Un fin vacío lo saca `anotarDia`, como cualquier campo vacío.
+  const cambiado = { ...horario, [campo]: valor };
+  return anotarHorarios(estado, fecha, horarios.map((h, i) => (i === indice ? cambiado : h)));
+}
 
-  const resultado = anotarDia(estado, fecha, { [campo]: valor });
+/** Quita un horario entero, con aviso y para poder deshacerlo. */
+function quitarHorario(estado, fecha, indice) {
+  const horario = estado.dias[fecha]?.horarios?.[indice];
+  if (!horario) return rechazo(['Ese horario ya no está. Volvé a mirar el día.']);
+  const resultado = anotarHorarios(estado, fecha, estado.dias[fecha].horarios.filter((_, i) => i !== indice));
+  if (!resultado.ok) return resultado;
+  return { ...resultado, aviso: `Se quitó el horario ${describirHorario(horario)}.`, deshacer: true };
+}
+
+function anotarHorarios(estado, fecha, horarios) {
+  const resultado = anotarDia(estado, fecha, { horarios });
   if (!resultado.ok) return resultado;
   return { ok: true, estado: resultado.estado, aviso: null };
 }
@@ -2116,7 +2228,7 @@ function borrarLoAnotado(estado, fecha) {
   const resultado = borrarDia(estado, fecha);
   if (!resultado.ok) return resultado;
   const partes = [`nivel ${dia.nivel}`];
-  if (dia.horaInicio) partes.push(`horas ${rango(dia)}`);
+  if (dia.horarios) partes.push(`horas ${horariosEnPalabras(dia)}`);
   if (dia.sintomas) partes.push(`síntomas: ${dia.sintomas.join(', ')}`);
   if (dia.comentario) partes.push('comentario');
   if (dia.etiquetas) partes.push(`etiquetas: ${dia.etiquetas.join(', ')}`);
@@ -2269,11 +2381,18 @@ function previsualizar(actual, leido) {
 
 /**
  * ¿Dicen lo mismo dos días? Compara campo por campo y no el texto entero: el
- * mismo día puede tener los campos en otro orden, y eso no es un cambio.
+ * mismo día puede tener los campos en otro orden, y eso no es un cambio. Vale
+ * también adentro de cada horario (T-023): `{ fin, inicio }` dice lo mismo que
+ * `{ inicio, fin }`. El orden de una lista, en cambio, sí es un dato.
  */
 function mismoDia(a, b) {
-  const ordenado = (dia) => JSON.stringify(Object.keys(dia).sort().map((k) => [k, dia[k]]));
-  return ordenado(a) === ordenado(b);
+  // Una lista también es un objeto, con claves 0, 1, 2...: ordenarlas por
+  // clave la deja en su orden, y así no necesita un caso aparte.
+  const ordenado = (valor) => {
+    if (valor === null || typeof valor !== 'object') return valor;
+    return Object.keys(valor).sort().map((k) => [k, ordenado(valor[k])]);
+  };
+  return JSON.stringify(ordenado(a)) === JSON.stringify(ordenado(b));
 }
 
 // ── src/core/mes.js ─────────────────────────────────────────────
@@ -5292,7 +5411,9 @@ function dibujarInstrucciones() {
         <p>Después de anotar el nivel aparece la tarjeta <strong>Si querés, más
         detalle</strong>. Todo es opcional:</p>
         <p><strong>Horas</strong>: cuándo empezó y cuándo terminó. Podés poner
-        solo el inicio si todavía duele.</p>
+        solo el inicio si todavía duele. Si el dolor paró y volvió, tocá
+        <strong>Agregar otro horario</strong>: el día sigue teniendo un solo
+        nivel, con un renglón de horas por cada vez que dolió.</p>
         <p><strong>Síntomas</strong> y <strong>etiquetas</strong>: botones que se
         tocan para marcar y desmarcar. Escribí uno nuevo y queda como botón para
         los días siguientes. Las etiquetas son para lo que quieras cruzar después
@@ -5431,6 +5552,7 @@ function dibujarInstrucciones() {
  * @param {object} datos.respaldo  `{ ultimoRespaldo, persistencia, carga, copias }`, ver `datos.js`
  * @param {string} datos.pantalla  'dia', 'mes', 'evolucion' (las dos de Resumen), 'tratamientos' o 'datos'
  * @param {string|null} datos.mesEvolucion  el mes elegido en el gráfico de la evolución
+ * @param {boolean} datos.horarioNuevo  si se tocó "Agregar otro horario" y hay que dibujar uno vacío
  * @param {string} datos.mes       el mes que se mira en la pantalla del mes, AAAA-MM
  * @param {object|null} datos.mensaje  `{ tipo: 'error' | 'aviso', texto, lugar: 'dia' | 'detalle' }`;
  *   va en la tarjeta donde se tocó, para que se lea donde se está mirando
@@ -5438,6 +5560,7 @@ function dibujarInstrucciones() {
 function dibujarInicio({
   version, hoy, ahora, fecha, estado, lectura, guarda, respaldo, borrador = null, mensaje = null,
   pantalla = 'dia', mes = mesDe(fecha), importacion = null, formulario = null, mesEvolucion = null,
+  horarioNuevo = false,
 }) {
   // Si la lectura dijo que no se puede guardar sin pisar algo, no se deja
   // tocar nada: anotar algo que no se va a poder guardar es peor que no poder.
@@ -5460,7 +5583,7 @@ function dibujarInicio({
     ${pantalla !== 'dia' ? '' : `
     ${Object.keys(estado.dias).length === 0 ? primeraVez() : ''}
     ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}
-    ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, mensaje: mensajePara('detalle', mensaje) }) : ''}
+    ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, horarioNuevo, mensaje: mensajePara('detalle', mensaje) }) : ''}
     ${tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje: mensajePara('tomas', mensaje) })}
     ${tarjetaDeHuecos({ hoy, fecha, estado })}`}
     ${navegacion(pantalla)}`;
@@ -5576,16 +5699,10 @@ function estadoEnPalabras(dia, guarda) {
 }
 
 /** Horas y síntomas: aparece cuando el día ya tiene nivel, porque sin nivel no hay día. */
-function tarjetaDeDetalle({ fecha, estado, editable, mensaje }) {
+function tarjetaDeDetalle({ fecha, estado, editable, horarioNuevo, mensaje }) {
   const dia = estado.dias[fecha];
   const apagado = editable ? '' : ' disabled';
-  const horas = dia.nivel === SIN_DOLOR ? '' : `
-      <fieldset class="horas">
-        <legend>Horas del dolor</legend>
-        <label>Empezó <input type="time" data-cambio="horaInicio" value="${escapar(dia.horaInicio ?? '')}"${apagado}></label>
-        <label>Terminó <input type="time" data-cambio="horaFin" value="${escapar(dia.horaFin ?? '')}"${dia.horaInicio ? apagado : ' disabled'}></label>
-        ${duracion(dia)}
-      </fieldset>`;
+  const horas = dia.nivel === SIN_DOLOR ? '' : horarios(dia, apagado, horarioNuevo);
 
   return `
     <section class="tarjeta detalle">
@@ -5629,14 +5746,58 @@ function fichas({ dia, catalogo, campo, clave, titulo, otro, vacio, apagado }) {
       </fieldset>`;
 }
 
-function duracion(dia) {
-  const minutos = duracionEnMinutos(dia);
-  if (minutos === null) return dia.horaInicio ? '<p class="suave">Sin hora de fin: todavía duele, o no te acordás.</p>' : '';
+/**
+ * Los horarios del dolor (T-023): un renglón por cada dolor del día, con su
+ * inicio, su fin y lo que duró. **Si no hay ninguno, hay un renglón vacío**
+ * para anotar el primero: es lo más común, y no tiene que costar un toque más.
+ * Para un segundo dolor está "Agregar otro horario", que dibuja otro renglón
+ * vacío; un renglón vacío no se guarda hasta que tiene hora de inicio.
+ */
+function horarios(dia, apagado, horarioNuevo) {
+  const anotados = dia.horarios ?? [];
+  const vacios = anotados.length === 0 || horarioNuevo ? 1 : 0;
+  const varios = anotados.length + vacios > 1;
+  const renglones = [...anotados, ...Array(vacios).fill({})].map((horario, i) => `
+        <div class="horario" role="group" aria-label="${varios ? `Horario ${i + 1}` : 'Horario'}">
+          <label>Empezó <input type="time" data-cambio="hora" data-horario="${i}" data-campo="inicio" value="${escapar(horario.inicio ?? '')}"${apagado}></label>
+          <label>Terminó <input type="time" data-cambio="hora" data-horario="${i}" data-campo="fin" value="${escapar(horario.fin ?? '')}"${horario.inicio ? apagado : ' disabled'}></label>
+          ${duracion(horario)}
+          ${i < anotados.length ? `<button type="button" class="enlace" data-accion="quitar-horario" data-horario="${i}"${apagado}>Quitar</button>` : ''}
+        </div>`).join('');
+  const otro = vacios === 0
+    ? `<button type="button" class="enlace" data-accion="otro-horario"${apagado}>Agregar otro horario</button>`
+    : '';
+  return `
+      <fieldset class="horas">
+        <legend>Horas del dolor</legend>${renglones}
+        ${otro}
+        ${total(anotados)}
+      </fieldset>`;
+}
+
+function duracion(horario) {
+  const minutos = duracionEnMinutos(horario);
+  if (minutos === null) return horario.inicio ? '<p class="suave">Sin hora de fin: todavía duele, o no te acordás.</p>' : '';
+  const cruza = cruzaLaMedianoche(horario) ? ', pasando la medianoche' : '';
+  return `<p class="suave">Duró ${enHoras(minutos)}${cruza}.</p>`;
+}
+
+/**
+ * Con dos o más horarios, lo que duró el dolor en todo el día. Solo si todos
+ * tienen fin: sumar uno que todavía no terminó daría un total que parece
+ * completo y no lo es.
+ */
+function total(anotados) {
+  if (anotados.length < 2) return '';
+  const minutos = anotados.map(duracionEnMinutos);
+  if (minutos.includes(null)) return '';
+  return `<p class="total-horarios">En total, ${enHoras(minutos.reduce((a, b) => a + b, 0))} de dolor.</p>`;
+}
+
+function enHoras(minutos) {
   const h = Math.floor(minutos / 60);
   const m = minutos % 60;
-  const texto = [h > 0 ? `${h} h` : '', m > 0 ? `${m} min` : ''].filter(Boolean).join(' ');
-  const cruza = dia.horaFin < dia.horaInicio ? ', pasando la medianoche' : '';
-  return `<p class="suave">Duró ${texto}${cruza}.</p>`;
+  return [h > 0 ? `${h} h` : '', m > 0 ? `${m} min` : ''].filter(Boolean).join(' ');
 }
 
 /**
@@ -5782,6 +5943,9 @@ function arrancar() {
   const vista = {
     estado: lectura.estado, fecha: hoy, mensaje: null, borrador: null, antes: null, pantalla: 'dia', mes: mesDe(hoy),
     formulario: null, mesEvolucion: null,
+    // "Agregar otro horario" dibuja un renglón vacío; hasta que tenga hora de
+    // inicio no hay nada que guardar, así que vive acá y no en el estado.
+    horarioNuevo: false,
   };
   // Lo de la sección del respaldo. `carga` es un respaldo elegido y todavía
   // no confirmado: mientras tanto, nada cambió.
@@ -5938,6 +6102,7 @@ function arrancar() {
     vista.pantalla = 'dia';
     vista.mensaje = null;
     vista.borrador = null;
+    vista.horarioNuevo = false;
     // El aviso con "Deshacer" se va con el día: deshacer algo que no está a
     // la vista sería cambiar otro día sin que se vea.
     vista.antes = null;
@@ -5965,6 +6130,14 @@ function arrancar() {
     if (accion === 'ir-a-mes') irAMes(boton.dataset.mes);
     if (accion === 'elegir-mes-evolucion') { vista.mesEvolucion = boton.dataset.mes; dibujar(); }
     if (accion === 'ver-mes') verMes(boton.dataset.mes);
+    if (accion === 'otro-horario') {
+      vista.horarioNuevo = true;
+      vista.mensaje = null;
+      dibujar();
+      const nuevo = vista.estado.dias[vista.fecha]?.horarios?.length ?? 0;
+      raiz.querySelector(`[data-horario="${nuevo}"][data-campo="inicio"]`)?.focus();
+    }
+    if (accion === 'quitar-horario') aplicar(quitarHorario(vista.estado, vista.fecha, Number(boton.dataset.horario)), 'detalle');
     if (accion === 'borrar-dia') aplicar(borrarLoAnotado(vista.estado, vista.fecha), 'dia');
     if (accion === 'deshacer') deshacer();
     if (accion === 'quitar-toma') aplicar(quitarToma(vista.estado, Number(boton.dataset.id)), 'tomas');
@@ -6127,8 +6300,13 @@ function arrancar() {
     // persona) llega por acá.
     if (campo === 'archivo' || campo === 'excel') elegirUnArchivo(evento.target);
     if (campo === 'comentario') aplicar(escribirComentario(vista.estado, vista.fecha, evento.target.value), 'detalle');
-    if (campo === 'horaInicio' || campo === 'horaFin') {
-      aplicar(fijarHora(vista.estado, vista.fecha, campo, evento.target.value), 'detalle');
+    if (campo === 'hora') {
+      const indice = Number(evento.target.dataset.horario);
+      const resultado = fijarHora(vista.estado, vista.fecha, indice, evento.target.dataset.campo, evento.target.value);
+      // El renglón nuevo, ya con su inicio, pasa a ser uno anotado más.
+      const anotados = vista.estado.dias[vista.fecha]?.horarios?.length ?? 0;
+      if (resultado.ok && indice === anotados && resultado.estado !== vista.estado) vista.horarioNuevo = false;
+      aplicar(resultado, 'detalle');
     }
   });
 
@@ -6263,6 +6441,11 @@ function descargar(nombre, contenido) {
 function claveDelFoco(elemento) {
   const datos = elemento?.dataset;
   if (!datos) return null;
+  // Los horarios se distinguen por su lugar en la lista y por el campo.
+  if (datos.horario !== undefined) {
+    const cual = datos.campo !== undefined ? `[data-campo="${CSS.escape(datos.campo)}"]` : `[data-accion="${CSS.escape(datos.accion)}"]`;
+    return `[data-horario="${CSS.escape(datos.horario)}"]${cual}`;
+  }
   for (const [clave, atributo] of [['pantalla', 'data-pantalla'], ['flecha', 'data-flecha'], ['toma', 'data-toma'], ['accion', 'data-accion'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['etiqueta', 'data-etiqueta'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha'], ['enviar', 'data-enviar']]) {
     if (datos[clave] !== undefined) return `[${atributo}="${CSS.escape(datos[clave])}"]`;
   }

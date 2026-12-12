@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { leerGuardado } from '../src/core/lectura.js';
+import { leerGuardado, horariosDeLaVersion1 } from '../src/core/lectura.js';
 import { estadoVacio, anotarDia, agregarToma, agregarTratamiento, agregarSintoma } from '../src/core/modelo.js';
 
 /** Un estado armado con las operaciones del modelo, como lo guardaría la app. */
@@ -12,7 +12,7 @@ function estadoDePrueba() {
   let e = estadoVacio();
   e = anotarDia(e, '2026-06-15', { nivel: 3, nivelOriginal: 5 }).estado;
   e = anotarDia(e, '2026-12-10', { nivel: 0 }).estado;
-  e = anotarDia(e, '2026-12-11', { nivel: 4, horaInicio: '09:00', horaFin: '12:30', sintomas: ['Uno'], comentario: 'Nota', etiquetas: ['Vino'] }).estado;
+  e = anotarDia(e, '2026-12-11', { nivel: 4, horarios: [{ inicio: '09:00', fin: '12:30' }, { inicio: '20:00' }], sintomas: ['Uno'], comentario: 'Nota', etiquetas: ['Vino'] }).estado;
   e = agregarSintoma(e, 'Sin usar').estado;
   e = agregarToma(e, { fecha: '2026-12-11', hora: '09:30', medicamento: 'Remedio A', cantidad: 2 }).estado;
   e = agregarToma(e, { fecha: '2026-06-15', medicamento: 'Remedio A' }).estado;
@@ -255,4 +255,44 @@ test('la fecha de la recodificación se lee si es una fecha, y si no se dice', (
   const mal = leerGuardado({ version: 1, recodificadoEl: 'ayer' });
   assert.equal(mal.estado.recodificadoEl, null);
   assert.deepEqual(mal.incidencias, ['La fecha de la conversión de la escala vieja ("ayer") no es una fecha; quedó sin fecha.']);
+});
+
+// ── De la forma 1 a la 2: las horas sueltas pasan a ser horarios (T-023) ──
+
+test('un día de la forma 1 con sus dos horas se lee como un horario, sin perder nada', () => {
+  const guardado = { ...ida(estadoVacio()), version: 1, dias: {
+    '2026-12-09': { nivel: 4, horaInicio: '22:00', horaFin: '03:00', sintomas: ['Uno'] },
+    '2026-12-10': { nivel: 2, horaInicio: '09:00' },
+    '2026-12-11': { nivel: 3, comentario: 'Sin horas' },
+  } };
+  const { estado, incidencias, descartados } = leerGuardado(guardado);
+  assert.deepEqual(estado.dias, {
+    '2026-12-09': { nivel: 4, sintomas: ['Uno'], horarios: [{ inicio: '22:00', fin: '03:00' }] },
+    '2026-12-10': { nivel: 2, horarios: [{ inicio: '09:00' }] },
+    '2026-12-11': { nivel: 3, comentario: 'Sin horas' },
+  });
+  assert.deepEqual(incidencias, [], 'la conversión no pierde nada: no hay nada que avisar');
+  assert.equal(descartados, 0);
+  assert.equal(estado.version, 2, 'lo leído queda en la forma de ahora, y así se guarda');
+});
+
+test('un fin sin inicio de la forma 1 sigue sin leerse, con el motivo', () => {
+  const guardado = { ...ida(estadoVacio()), version: 1, dias: { '2026-12-10': { nivel: 2, horaFin: '10:00' } } };
+  const { estado, incidencias, descartados } = leerGuardado(guardado);
+  assert.deepEqual(estado.dias, {});
+  assert.equal(descartados, 1);
+  assert.match(incidencias[0], /2026-12-10: El horario no tiene hora de inicio/);
+});
+
+test('la conversión deja tranquilo lo que no es de la forma 1', () => {
+  const nuevo = { nivel: 2, horarios: [{ inicio: '09:00' }] };
+  assert.equal(horariosDeLaVersion1(nuevo), nuevo);
+  for (const raro of [null, 'texto', [1], 3]) assert.equal(horariosDeLaVersion1(raro), raro);
+  // Una hora que no es texto no se tira: pasa, y la validación la rechaza.
+  assert.deepEqual(horariosDeLaVersion1({ nivel: 2, horaInicio: '09:00', horaFin: 0 }), { nivel: 2, horarios: [{ inicio: '09:00', fin: 0 }] });
+  // Horas vacías de la forma 1: no había horario.
+  assert.deepEqual(horariosDeLaVersion1({ nivel: 2, horaInicio: '', horaFin: null }), { nivel: 2 });
+  // Las dos formas a la vez no se adivinan: queda como está y la validación lo rechaza.
+  const mezcla = { nivel: 2, horaInicio: '08:00', horarios: [{ inicio: '09:00' }] };
+  assert.equal(horariosDeLaVersion1(mezcla), mezcla);
 });

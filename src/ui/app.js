@@ -8,7 +8,7 @@
 
 import { fechaLocalISO, esFecha, horaLocal } from '../core/fechas.js';
 import {
-  elegirNivel, fijarHora, alternarSintoma, escribirSintoma, alternarEtiqueta, escribirEtiqueta, escribirComentario,
+  elegirNivel, fijarHora, quitarHorario, alternarSintoma, escribirSintoma, alternarEtiqueta, escribirEtiqueta, escribirComentario,
   anotarToma, quitarToma, borrarLoAnotado,
 } from '../core/anotar.js';
 import { mesDe, esMes } from '../core/mes.js';
@@ -43,6 +43,9 @@ function arrancar() {
   const vista = {
     estado: lectura.estado, fecha: hoy, mensaje: null, borrador: null, antes: null, pantalla: 'dia', mes: mesDe(hoy),
     formulario: null, mesEvolucion: null,
+    // "Agregar otro horario" dibuja un renglón vacío; hasta que tenga hora de
+    // inicio no hay nada que guardar, así que vive acá y no en el estado.
+    horarioNuevo: false,
   };
   // Lo de la sección del respaldo. `carga` es un respaldo elegido y todavía
   // no confirmado: mientras tanto, nada cambió.
@@ -199,6 +202,7 @@ function arrancar() {
     vista.pantalla = 'dia';
     vista.mensaje = null;
     vista.borrador = null;
+    vista.horarioNuevo = false;
     // El aviso con "Deshacer" se va con el día: deshacer algo que no está a
     // la vista sería cambiar otro día sin que se vea.
     vista.antes = null;
@@ -226,6 +230,14 @@ function arrancar() {
     if (accion === 'ir-a-mes') irAMes(boton.dataset.mes);
     if (accion === 'elegir-mes-evolucion') { vista.mesEvolucion = boton.dataset.mes; dibujar(); }
     if (accion === 'ver-mes') verMes(boton.dataset.mes);
+    if (accion === 'otro-horario') {
+      vista.horarioNuevo = true;
+      vista.mensaje = null;
+      dibujar();
+      const nuevo = vista.estado.dias[vista.fecha]?.horarios?.length ?? 0;
+      raiz.querySelector(`[data-horario="${nuevo}"][data-campo="inicio"]`)?.focus();
+    }
+    if (accion === 'quitar-horario') aplicar(quitarHorario(vista.estado, vista.fecha, Number(boton.dataset.horario)), 'detalle');
     if (accion === 'borrar-dia') aplicar(borrarLoAnotado(vista.estado, vista.fecha), 'dia');
     if (accion === 'deshacer') deshacer();
     if (accion === 'quitar-toma') aplicar(quitarToma(vista.estado, Number(boton.dataset.id)), 'tomas');
@@ -388,8 +400,13 @@ function arrancar() {
     // persona) llega por acá.
     if (campo === 'archivo' || campo === 'excel') elegirUnArchivo(evento.target);
     if (campo === 'comentario') aplicar(escribirComentario(vista.estado, vista.fecha, evento.target.value), 'detalle');
-    if (campo === 'horaInicio' || campo === 'horaFin') {
-      aplicar(fijarHora(vista.estado, vista.fecha, campo, evento.target.value), 'detalle');
+    if (campo === 'hora') {
+      const indice = Number(evento.target.dataset.horario);
+      const resultado = fijarHora(vista.estado, vista.fecha, indice, evento.target.dataset.campo, evento.target.value);
+      // El renglón nuevo, ya con su inicio, pasa a ser uno anotado más.
+      const anotados = vista.estado.dias[vista.fecha]?.horarios?.length ?? 0;
+      if (resultado.ok && indice === anotados && resultado.estado !== vista.estado) vista.horarioNuevo = false;
+      aplicar(resultado, 'detalle');
     }
   });
 
@@ -524,6 +541,11 @@ function descargar(nombre, contenido) {
 function claveDelFoco(elemento) {
   const datos = elemento?.dataset;
   if (!datos) return null;
+  // Los horarios se distinguen por su lugar en la lista y por el campo.
+  if (datos.horario !== undefined) {
+    const cual = datos.campo !== undefined ? `[data-campo="${CSS.escape(datos.campo)}"]` : `[data-accion="${CSS.escape(datos.accion)}"]`;
+    return `[data-horario="${CSS.escape(datos.horario)}"]${cual}`;
+  }
   for (const [clave, atributo] of [['pantalla', 'data-pantalla'], ['flecha', 'data-flecha'], ['toma', 'data-toma'], ['accion', 'data-accion'], ['nivel', 'data-nivel'], ['sintoma', 'data-sintoma'], ['etiqueta', 'data-etiqueta'], ['cambio', 'data-cambio'], ['fecha', 'data-fecha'], ['enviar', 'data-enviar']]) {
     if (datos[clave] !== undefined) return `[${atributo}="${CSS.escape(datos[clave])}"]`;
   }

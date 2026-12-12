@@ -2,7 +2,7 @@
 //
 // ── Las cuatro cosas que se guardan ──────────────────────────────────────────
 //
-//   días           el nivel de dolor de una fecha, con horas, síntomas,
+//   días           el nivel de dolor de una fecha, con horarios, síntomas,
 //                  comentario y etiquetas
 //   tomas          cada vez que se tomó un medicamento de rescate
 //   tratamientos   un medicamento crónico en una dosis, durante un período
@@ -27,7 +27,10 @@ import { normalizar } from './texto.js';
  * La versión de la forma de los datos. Sube cuando la forma cambia, y la lectura
  * (T-003) usa este número para saber qué migración aplicar a un estado viejo.
  */
-export const VERSION_DEL_MODELO = 1;
+export const VERSION_DEL_MODELO = 2;
+// 1 → 2 (T-023): las dos horas sueltas del día (`horaInicio`, `horaFin`) pasan a
+// ser una lista de horarios, `horarios: [{ inicio, fin }]`, para poder anotar
+// dos dolores separados en un mismo día. La lectura convierte lo viejo.
 
 /** Los dos tipos de medicamento. Separados porque se cuentan distinto (CU-03). */
 export const TIPOS_DE_MEDICAMENTO = ['rescate', 'crónico'];
@@ -66,8 +69,11 @@ const exito = (estado, extra = {}) => ({ ok: true, estado, ...extra });
 
 /** Los campos que tiene un día además de la fecha, que es su clave. */
 const CAMPOS_DEL_DIA = [
-  'nivel', 'nivelOriginal', 'horaInicio', 'horaFin', 'sintomas', 'comentario', 'etiquetas',
+  'nivel', 'nivelOriginal', 'horarios', 'sintomas', 'comentario', 'etiquetas',
 ];
+
+/** Los campos de un horario: el inicio es obligatorio, el fin no. */
+const CAMPOS_DEL_HORARIO = ['inicio', 'fin'];
 
 /** Una hora del día, `HH:MM`, de 00:00 a 23:59. */
 const PATRON_HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -79,21 +85,34 @@ function minutos(hora) {
 }
 
 /**
- * Cuánto duró el dolor de un día, en minutos, o `null` si no se anotaron las
- * dos horas.
+ * Cuánto duró un horario de dolor, en minutos, o `null` si no tiene hora de
+ * fin.
  *
  * **Si la hora de fin es anterior a la de inicio, el dolor cruzó la
  * medianoche** (de 22:00 a 03:00 son 5 horas): es la única lectura en la que
  * esas dos horas tienen sentido juntas. El dolor queda anotado en el día en que
  * empezó.
  */
-export function duracionEnMinutos(dia) {
-  if (!dia?.horaInicio || !dia?.horaFin) return null;
+export function duracionEnMinutos(horario) {
+  if (!horario?.inicio || !horario?.fin) return null;
   // Sumar un día entero y quedarse con el resto hace las dos cosas en una
   // cuenta: si el fin es después, el día sumado se descarta; si es antes,
   // queda contado.
   const UN_DIA = 24 * 60;
-  return (minutos(dia.horaFin) - minutos(dia.horaInicio) + UN_DIA) % UN_DIA;
+  return (minutos(horario.fin) - minutos(horario.inicio) + UN_DIA) % UN_DIA;
+}
+
+/** ¿Este horario cruza la medianoche? Termina "antes" de empezar. */
+export function cruzaLaMedianoche(horario) {
+  return Boolean(horario?.inicio && horario?.fin) && minutos(horario.fin) < minutos(horario.inicio);
+}
+
+/**
+ * Un horario en palabras: "de 08:00 a 10:30", o "desde las 08:00" si todavía
+ * no tiene fin. Lo usan los avisos que dicen qué se borró.
+ */
+export function describirHorario(horario) {
+  return horario.fin ? `de ${horario.inicio} a ${horario.fin}` : `desde las ${horario.inicio}`;
 }
 
 // ── Días ─────────────────────────────────────────────────────────────────────
@@ -151,28 +170,45 @@ export function validarDia(fecha, dia) {
 }
 
 /**
- * Las horas del dolor: de inicio y de fin, en `HH:MM`. Se puede anotar solo el
- * inicio —todavía duele, o no te acordás cuándo paró—, pero no solo el fin: un
- * dolor que termina sin haber empezado no se puede leer.
+ * Los horarios del dolor: una lista, porque un día puede tener dos dolores
+ * separados (T-023). Cada uno tiene inicio y, si se sabe, fin, en `HH:MM`. Se
+ * puede anotar solo el inicio —todavía duele, o no te acordás cuándo paró—,
+ * pero no solo el fin: un dolor que termina sin haber empezado no se puede
+ * leer.
+ *
+ * **No se ordenan ni se rechazan si se pisan.** Ordenarlos mientras se
+ * escriben haría saltar el renglón que se está llenando; rechazar dos que se
+ * pisan trabaría la corrección a mitad de camino (para mover uno hay que
+ * pasar por un momento en que se pisa con el otro). Se guardan como se
+ * anotaron.
  */
 function validarHoras(dia) {
-  const errores = [];
-  for (const [campo, nombre] of [['horaInicio', 'de inicio'], ['horaFin', 'de fin']]) {
-    if (campo in dia && !PATRON_HORA.test(String(dia[campo]))) {
-      errores.push(`La hora ${nombre} tiene que ser HH:MM, y es "${dia[campo]}".`);
+  if (!('horarios' in dia)) return [];
+  const { horarios } = dia;
+  if (!Array.isArray(horarios)) return ['Los horarios tienen que ser una lista.'];
+  // Una lista vacía no se guarda: un día sin horarios no tiene el campo.
+  if (horarios.length === 0) return ['La lista de horarios está vacía.'];
+  // Un día con 0 no tiene un dolor al que ponerle horas: con horas, alguno de
+  // los dos datos está mal, y no se puede saber cuál.
+  const errores = dia.nivel === SIN_DOLOR ? ['Un día con 0 no tiene horas de dolor.'] : [];
+  for (const [i, horario] of horarios.entries()) {
+    const cual = horarios.length === 1 ? 'El horario' : `El horario ${i + 1}`;
+    if (horario === null || typeof horario !== 'object' || Array.isArray(horario)) {
+      errores.push(`${cual} no tiene forma de horario.`);
+      continue;
     }
-  }
-  if ('horaFin' in dia && !('horaInicio' in dia)) {
-    errores.push('Hay hora de fin sin hora de inicio.');
-  }
-  if ('horaInicio' in dia && 'horaFin' in dia && dia.horaInicio === dia.horaFin) {
-    errores.push('La hora de inicio y la de fin son la misma.');
-  }
-  // Un día sin dolor no tiene un dolor al que ponerle horas: con horas, alguno
-  // de los dos datos está mal, y no se puede saber cuál. Alcanza con mirar el
-  // inicio: un fin sin inicio ya se rechazó arriba.
-  if (dia.nivel === SIN_DOLOR && 'horaInicio' in dia) {
-    errores.push('Un día con 0 no tiene horas de dolor.');
+    for (const campo of Object.keys(horario)) {
+      if (!CAMPOS_DEL_HORARIO.includes(campo)) errores.push(`${cual} tiene un campo desconocido: "${campo}".`);
+    }
+    for (const [campo, nombre] of [['inicio', 'de inicio'], ['fin', 'de fin']]) {
+      if (campo in horario && !PATRON_HORA.test(String(horario[campo]))) {
+        errores.push(`${cual}: la hora ${nombre} tiene que ser HH:MM, y es "${horario[campo]}".`);
+      }
+    }
+    if (!('inicio' in horario)) errores.push(`${cual} no tiene hora de inicio.`);
+    if ('inicio' in horario && horario.inicio === horario.fin) {
+      errores.push(`${cual}: la hora de inicio y la de fin son la misma.`);
+    }
   }
   return errores;
 }
@@ -211,14 +247,22 @@ function limpiarLista(lista) {
 /**
  * Limpia lo que escribió el usuario sin cambiar lo que dijo: saca espacios de
  * los bordes, descarta etiquetas y síntomas vacíos y repetidos (la primera
- * forma gana), y saca un comentario vacío o una hora vacía. Las mayúsculas y
+ * forma gana), y saca un comentario vacío, una hora vacía o una lista de horarios vacía. Las mayúsculas y
  * las tildes quedan como estaban.
  */
 function limpiarDia(dia) {
   const limpio = { ...dia };
   if (typeof limpio.comentario === 'string' && limpio.comentario.trim() === '') delete limpio.comentario;
-  for (const campo of ['horaInicio', 'horaFin']) {
-    if (limpio[campo] === null || limpio[campo] === '') delete limpio[campo];
+  if (Array.isArray(limpio.horarios)) {
+    // Un fin vacío es un horario sin fin; uno sin nada, ninguno.
+    limpio.horarios = limpio.horarios.map((h) => {
+      // Lo que no es un horario se deja como está, para que la validación lo diga.
+      if (h === null || typeof h !== 'object' || Array.isArray(h)) return h;
+      const sinVacios = { ...h };
+      for (const campo of CAMPOS_DEL_HORARIO) if (sinVacios[campo] === null || sinVacios[campo] === '') delete sinVacios[campo];
+      return sinVacios;
+    }).filter((h) => !(h && typeof h === 'object' && !Array.isArray(h) && Object.keys(h).length === 0));
+    if (limpio.horarios.length === 0) delete limpio.horarios;
   }
   for (const campo of ['sintomas', 'etiquetas']) {
     if (!Array.isArray(limpio[campo])) continue;
@@ -232,8 +276,8 @@ function limpiarDia(dia) {
  * Anota un día, o corrige uno ya anotado.
  *
  * Si el día ya estaba, los campos nuevos se suman a los que tenía: corregir el
- * nivel no borra el comentario. Para sacar un comentario o una hora se manda
- * vacío; para sacar los síntomas, una lista vacía.
+ * nivel no borra el comentario. Para sacar un comentario se manda vacío; para
+ * sacar los síntomas o los horarios, una lista vacía.
  *
  * **El nivel es obligatorio la primera vez.** Anotar solo un comentario en un
  * día sin anotar falla, en vez de crear un día con algún nivel inventado.

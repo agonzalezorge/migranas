@@ -378,3 +378,16 @@ ahora prueba también 5 y 6 meses, y la separación sale de medir una etiqueta.
 Y la de método: **al cambiar un color, buscar las frases que lo describen.**
 "Más oscuro es más dolor" quedó falsa con el semáforo (el 0 es el más oscuro)
 en tres lugares, y ningún test lo podía ver.
+
+## L-034 · Copiar con `{ ...x }` cambia el tipo si `x` es una lista
+
+Al limpiar los horarios, cada uno se copiaba con `{ ...h }` antes de sacarle
+los campos vacíos. Si lo guardado traía una lista donde iba un horario
+(`[['09:00']]`), la copia la convertía en `{ 0: '09:00' }`, y el error que
+llegaba al usuario era "campo desconocido: 0" en lugar de "no tiene forma de
+horario". Lo vio un test de datos rotos, no el uso normal.
+
+La regla: **una función que limpia no arregla la forma**. Lo que no tiene la
+forma esperada se deja pasar sin tocar, para que la validación lo diga con su
+nombre. Mirar si es objeto no alcanza: una lista también es un objeto.
+

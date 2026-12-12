@@ -10,7 +10,7 @@ const con = (fecha, dia, estado = estadoVacio()) => anotarDia(estado, fecha, dia
 
 function estadoCompleto() {
   let e = con('2026-06-15', { nivel: 3, nivelOriginal: 5 });
-  e = con('2026-12-11', { nivel: 4, horaInicio: '09:00', horaFin: '12:00', sintomas: ['Uno'], comentario: 'Nota', etiquetas: ['Vino'] }, e);
+  e = con('2026-12-11', { nivel: 4, horarios: [{ inicio: '09:00', fin: '12:00' }], sintomas: ['Uno'], comentario: 'Nota', etiquetas: ['Vino'] }, e);
   e = con('2026-12-10', { nivel: 0 }, e);
   e = agregarSintoma(e, 'Sin usar').estado;
   e = agregarToma(e, { fecha: '2026-12-11', hora: '09:30', medicamento: 'Remedio A', cantidad: 2 }).estado;
@@ -69,7 +69,7 @@ test('un JSON que no es de esta app se rechaza: sin días o sin versión', () =>
 });
 
 test('un respaldo de una versión más nueva no se carga', () => {
-  assert.match(leerRespaldo('{"version":2,"dias":{}}').error, /versión más nueva.*formato 2/);
+  assert.match(leerRespaldo('{"version":3,"dias":{}}').error, /versión más nueva.*formato 3; esta entiende hasta el 2/);
   assert.equal(leerRespaldo('{"version":1,"dias":{}}').error, undefined);
 });
 
@@ -109,10 +109,21 @@ test('la previa cuenta lo que trae, lo que hay, lo que se perdería y lo que cam
 });
 
 test('el mismo día con los campos en otro orden no cuenta como cambio', () => {
-  const ahora = { ...estadoVacio(), dias: { '2026-12-10': { horaInicio: '09:00', nivel: 3 }, '2026-12-11': { nivel: 1, sintomas: ['A', 'B'] } } };
-  const archivo = { ...estadoVacio(), dias: { '2026-12-10': { nivel: 3, horaInicio: '09:00' }, '2026-12-11': { nivel: 1, sintomas: ['B', 'A'] } } };
+  const ahora = { ...estadoVacio(), dias: {
+    '2026-12-10': { horarios: [{ fin: '10:00', inicio: '09:00' }], nivel: 3 },
+    '2026-12-11': { nivel: 1, sintomas: ['A', 'B'] },
+    '2026-12-12': { nivel: 2, horarios: [{ inicio: '09:00' }, { inicio: '20:00' }] },
+    '2026-12-13': { nivel: 2, horarios: [{ inicio: '09:00', fin: '10:00' }] },
+  } };
+  const archivo = { ...estadoVacio(), dias: {
+    '2026-12-10': { nivel: 3, horarios: [{ inicio: '09:00', fin: '10:00' }] },
+    '2026-12-11': { nivel: 1, sintomas: ['B', 'A'] },
+    '2026-12-12': { nivel: 2, horarios: [{ inicio: '20:00' }, { inicio: '09:00' }] },
+    '2026-12-13': { nivel: 2, horarios: [{ inicio: '09:00', fin: '10:30' }] },
+  } };
   const previa = previsualizar(ahora, { estado: archivo, incidencias: [], exportado: null, versionApp: null });
-  assert.deepEqual(previa.cambian, ['2026-12-11'], 'el orden de los síntomas sí es un dato distinto; el de los campos, no');
+  assert.deepEqual(previa.cambian, ['2026-12-11', '2026-12-12', '2026-12-13'],
+    'el orden de una lista sí es un dato distinto; el de los campos, ni afuera ni adentro de un horario, no');
 });
 
 test('la previa cuenta tomas y tratamientos y pasa las incidencias', () => {
@@ -130,4 +141,12 @@ test('el respaldo conserva la fecha de la recodificación', () => {
   const leido = leerRespaldo(contenidoDelRespaldo(e, datos));
   assert.equal(leido.estado.recodificadoEl, '2026-12-10');
   assert.deepEqual(leido.estado.dias['2026-06-15'], { nivel: 3, nivelOriginal: 5 });
+});
+
+test('un respaldo de la forma 1, de antes de los varios horarios, se carga con sus horas convertidas (T-023)', () => {
+  const viejo = JSON.stringify({ version: 1, dias: { '2026-12-10': { nivel: 2, horaInicio: '09:00', horaFin: '10:00' } } });
+  const leido = leerRespaldo(viejo);
+  assert.equal(leido.error, undefined);
+  assert.deepEqual(leido.estado.dias['2026-12-10'], { nivel: 2, horarios: [{ inicio: '09:00', fin: '10:00' }] });
+  assert.deepEqual(leido.incidencias, []);
 });

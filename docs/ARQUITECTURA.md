@@ -112,10 +112,11 @@ queda la versión anterior— y sirve `public/` con las cabeceras de
 
 ```js
 {
-  version: 1,
+  version: 2,
   dias: {
-    '2026-12-10': { nivel: 0 },                               // sin dolor
-    '2026-12-11': { nivel: 3, horaInicio: '09:15', horaFin: '13:45',
+    '2026-12-10': { nivel: 0 },                               // nivel 0
+    '2026-12-11': { nivel: 3,
+                    horarios: [{ inicio: '09:15', fin: '13:45' }, { inicio: '20:00' }],
                     sintomas: ['…'], comentario: '…', etiquetas: ['…'] },
     '2026-06-15': { nivel: 3, nivelOriginal: 5 },              // escala vieja
     // una fecha que no está es un día sin anotar
@@ -127,6 +128,13 @@ queda la versión anterior— y sirve `public/` con las cabeceras de
   siguienteId:  n,
 }
 ```
+**La forma 2 (T-023)**: hasta la versión 1, un día tenía dos horas sueltas,
+`horaInicio` y `horaFin`. Desde la 2 tiene `horarios`, una lista. La lectura
+(`core/lectura.js`, `horariosDeLaVersion1`) convierte cada día viejo al leerlo
+—del teléfono o de un respaldo—, y el par viejo pasa a ser el único horario.
+La conversión vive en la lectura y no en un paso aparte: así hay un solo camino
+por el que entra cualquier dato guardado.
+
 
 Las operaciones (`anotarDia`, `agregarToma`, `cambiarDosis`, …) reciben un
 estado y devuelven `{ ok: true, estado }` con uno nuevo, o

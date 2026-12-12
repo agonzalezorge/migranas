@@ -4,6 +4,18 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.23.0 — 2026-12-12
+
+### Nuevo
+- **Varios horarios en un mismo día**: si el dolor paró y volvió, "Agregar otro
+  horario" suma un renglón de horas. Cada uno muestra lo que duró, y con dos o
+  más se ve el total del día. Cada horario se puede quitar, y se puede
+  deshacer.
+
+### Cambios
+- Los datos guardados cambian de forma (versión 2). Lo anotado antes, y los
+  respaldos viejos, se convierten solos al abrirlos, sin perder nada.
+
 ## 0.22.0 — 2026-12-12
 
 ### Cambios

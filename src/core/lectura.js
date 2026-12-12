@@ -22,6 +22,27 @@ import { normalizar } from './texto.js';
 import { esFecha } from './fechas.js';
 
 /**
+ * Un día guardado con la forma 1 tenía dos horas sueltas, `horaInicio` y
+ * `horaFin`; desde la 2 tiene una lista de horarios (T-023). La conversión no
+ * pierde nada: el par viejo pasa a ser el primer y único horario.
+ *
+ * Se aplica a cualquier día que traiga las horas viejas, diga la versión que
+ * diga: un día así solo se entiende de esta manera. Un fin sin inicio se
+ * convierte igual, en un horario sin inicio, y la validación lo rechaza con
+ * su motivo, como antes.
+ */
+export function horariosDeLaVersion1(dia) {
+  if (dia === null || typeof dia !== 'object' || Array.isArray(dia)) return dia;
+  if (!('horaInicio' in dia) && !('horaFin' in dia)) return dia;
+  const { horaInicio, horaFin, ...resto } = dia;
+  if ('horarios' in dia) return dia;
+  const horario = {};
+  if (horaInicio !== undefined && horaInicio !== null && horaInicio !== '') horario.inicio = horaInicio;
+  if (horaFin !== undefined && horaFin !== null && horaFin !== '') horario.fin = horaFin;
+  return Object.keys(horario).length === 0 ? resto : { ...resto, horarios: [horario] };
+}
+
+/**
  * Revisa un estado guardado y devuelve uno limpio.
  *
  *   { estado, incidencias, descartados }
@@ -93,7 +114,8 @@ export function leerGuardado(guardado) {
     incidencias.push('Los días guardados no tenían forma de lista de días y no se pudieron leer.');
     descartados += 1;
   } else {
-    for (const [fecha, dia] of Object.entries(dias ?? {})) {
+    for (const [fecha, guardadoDelDia] of Object.entries(dias ?? {})) {
+      const dia = horariosDeLaVersion1(guardadoDelDia);
       const errores = validarDia(fecha, dia);
       if (errores.length > 0) { malosDias.push(`${fecha}: ${errores.join(' ')}`); continue; }
       // Un síntoma o una etiqueta de un día que no está en su catálogo se

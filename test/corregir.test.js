@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { borrarLoAnotado, elegirNivel, fijarHora, quitarToma, alternarSintoma, escribirSintoma, anotarToma } from '../src/core/anotar.js';
+import { borrarLoAnotado, elegirNivel, fijarHora, quitarHorario, quitarToma, alternarSintoma, escribirSintoma, anotarToma } from '../src/core/anotar.js';
 import { estadoVacio, anotarDia, agregarToma } from '../src/core/modelo.js';
 import { dibujarInicio } from '../src/ui/pantallas/inicio.js';
 
@@ -19,11 +19,11 @@ test('borrar lo anotado deja el día sin anotar, no en 0 (regla 3)', () => {
 });
 
 test('el aviso dice todo lo que se borró', () => {
-  const e = con(HOY, { nivel: 4, horaInicio: '09:00', horaFin: '11:00', sintomas: ['A', 'B'], comentario: 'x', etiquetas: ['E'] });
+  const e = con(HOY, { nivel: 4, horarios: [{ inicio: '09:00', fin: '11:00' }, { inicio: '22:00' }], sintomas: ['A', 'B'], comentario: 'x', etiquetas: ['E'] });
   assert.equal(borrarLoAnotado(e, HOY).aviso,
-    'Se borró lo anotado (nivel 4; horas de 09:00 a 11:00; síntomas: A, B; comentario; etiquetas: E). El día vuelve a estar sin anotar.');
+    'Se borró lo anotado (nivel 4; horas de 09:00 a 11:00 y desde las 22:00; síntomas: A, B; comentario; etiquetas: E). El día vuelve a estar sin anotar.');
   assert.match(borrarLoAnotado(con(HOY, { nivel: 0 }), HOY).aviso, /\(nivel 0\)/);
-  assert.match(borrarLoAnotado(con(HOY, { nivel: 2, horaInicio: '22:00' }), HOY).aviso, /horas desde las 22:00/);
+  assert.match(borrarLoAnotado(con(HOY, { nivel: 2, horarios: [{ inicio: '22:00' }] }), HOY).aviso, /horas desde las 22:00/);
 });
 
 test('borrar el día no toca las tomas, y lo dice', () => {
@@ -52,12 +52,13 @@ test('borrar no cambia el estado de antes: deshacer es volver a él', () => {
 });
 
 test('se ofrece deshacer en lo que saca algo, y solo ahí', () => {
-  const dia = con(HOY, { nivel: 3, horaInicio: '09:00', horaFin: '10:00', sintomas: ['A'] });
+  const dia = con(HOY, { nivel: 3, horarios: [{ inicio: '09:00', fin: '10:00' }], sintomas: ['A'] });
   const conToma = agregarToma(dia, { fecha: HOY, medicamento: 'R' }).estado;
   const sacan = {
     'sin dolor con horas': elegirNivel(dia, HOY, 0),
     'corregir la escala vieja': elegirNivel(con('2026-06-15', { nivel: 3, nivelOriginal: 5 }), '2026-06-15', 2),
-    'borrar el inicio con fin': fijarHora(dia, HOY, 'horaInicio', ''),
+    'borrar el inicio con fin': fijarHora(dia, HOY, 0, 'inicio', ''),
+    'quitar un horario': quitarHorario(dia, HOY, 0),
     'quitar una toma': quitarToma(conToma, 1),
     'borrar el día': borrarLoAnotado(dia, HOY),
   };
@@ -66,8 +67,9 @@ test('se ofrece deshacer en lo que saca algo, y solo ahí', () => {
   const noSacan = {
     'otro nivel': elegirNivel(dia, HOY, 4),
     'sin dolor sin horas': elegirNivel(con(HOY, { nivel: 2 }), HOY, 0),
-    'una hora': fijarHora(dia, HOY, 'horaFin', '11:00'),
-    'borrar el fin': fijarHora(dia, HOY, 'horaFin', ''),
+    'una hora': fijarHora(dia, HOY, 0, 'fin', '11:00'),
+    'otro horario': fijarHora(dia, HOY, 1, 'inicio', '20:00'),
+    'borrar el fin': fijarHora(dia, HOY, 0, 'fin', ''),
     'un síntoma': alternarSintoma(dia, HOY, 'A'),
     'un síntoma ya marcado': escribirSintoma(dia, HOY, 'a'),
     'una toma': anotarToma(dia, HOY, { hora: '', cantidad: '1', medicamento: 'R' }),

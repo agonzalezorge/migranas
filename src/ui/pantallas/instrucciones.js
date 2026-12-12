@@ -75,7 +75,9 @@ export function dibujarInstrucciones() {
         <p>Después de anotar el nivel aparece la tarjeta <strong>Si querés, más
         detalle</strong>. Todo es opcional:</p>
         <p><strong>Horas</strong>: cuándo empezó y cuándo terminó. Podés poner
-        solo el inicio si todavía duele.</p>
+        solo el inicio si todavía duele. Si el dolor paró y volvió, tocá
+        <strong>Agregar otro horario</strong>: el día sigue teniendo un solo
+        nivel, con un renglón de horas por cada vez que dolió.</p>
         <p><strong>Síntomas</strong> y <strong>etiquetas</strong>: botones que se
         tocan para marcar y desmarcar. Escribí uno nuevo y queda como botón para
         los días siguientes. Las etiquetas son para lo que quieras cruzar después

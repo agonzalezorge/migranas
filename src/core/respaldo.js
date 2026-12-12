@@ -114,9 +114,16 @@ export function previsualizar(actual, leido) {
 
 /**
  * ¿Dicen lo mismo dos días? Compara campo por campo y no el texto entero: el
- * mismo día puede tener los campos en otro orden, y eso no es un cambio.
+ * mismo día puede tener los campos en otro orden, y eso no es un cambio. Vale
+ * también adentro de cada horario (T-023): `{ fin, inicio }` dice lo mismo que
+ * `{ inicio, fin }`. El orden de una lista, en cambio, sí es un dato.
  */
 function mismoDia(a, b) {
-  const ordenado = (dia) => JSON.stringify(Object.keys(dia).sort().map((k) => [k, dia[k]]));
-  return ordenado(a) === ordenado(b);
+  // Una lista también es un objeto, con claves 0, 1, 2...: ordenarlas por
+  // clave la deja en su orden, y así no necesita un caso aparte.
+  const ordenado = (valor) => {
+    if (valor === null || typeof valor !== 'object') return valor;
+    return Object.keys(valor).sort().map((k) => [k, ordenado(valor[k])]);
+  };
+  return JSON.stringify(ordenado(a)) === JSON.stringify(ordenado(b));
 }

@@ -7,7 +7,7 @@ import {
   estadoVacio, anotarDia, borrarDia, estadoDelDia, validarDia,
   agregarToma, validarToma, buscarMedicamento, fijarMaximoMensual,
   agregarTratamiento, cambiarDosis, VERSION_DEL_MODELO,
-  agregarSintoma, duracionEnMinutos,
+  agregarSintoma, duracionEnMinutos, cruzaLaMedianoche, describirHorario,
 } from '../src/core/modelo.js';
 
 /** Corre una operación que tiene que salir bien y devuelve el estado nuevo. */
@@ -110,7 +110,9 @@ test('borrar un día que no estaba anotado lo dice, en vez de no hacer nada', ()
 
 test('el estado lleva la versión del modelo', () => {
   assert.equal(estadoVacio().version, VERSION_DEL_MODELO);
-  assert.equal(VERSION_DEL_MODELO, 1);
+  // 2 desde T-023: los horarios. Subirla sin una conversión en la lectura
+  // dejaría afuera los datos de la forma anterior.
+  assert.equal(VERSION_DEL_MODELO, 2);
 });
 
 test('cada nivel de 0 a 5 se acepta', () => {
@@ -367,56 +369,88 @@ test('los ids no se repiten entre tomas y tratamientos', () => {
   assert.deepEqual([...estado.tomas.map((t) => t.id), ...estado.tratamientos.map((t) => t.id)].sort(), [1, 2, 3]);
 });
 
-// ── Horas del dolor (D-016) ──────────────────────────────────────────────────
+// ── Horas del dolor (D-016, T-023) ───────────────────────────────────────────
 
-test('un día con dolor puede llevar hora de inicio y de fin', () => {
-  const estado = bien(anotarDia(estadoVacio(), '2026-12-11', { nivel: 3, horaInicio: '09:15', horaFin: '13:45' }));
-  assert.deepEqual(estado.dias['2026-12-11'], { nivel: 3, horaInicio: '09:15', horaFin: '13:45' });
-  assert.equal(duracionEnMinutos(estado.dias['2026-12-11']), 270);
+const conHorarios = (horarios, nivel = 3) => anotarDia(estadoVacio(), '2026-12-11', { nivel, horarios });
+
+test('un día con dolor puede llevar uno o varios horarios, con inicio y fin', () => {
+  const estado = bien(conHorarios([{ inicio: '09:15', fin: '13:45' }, { inicio: '20:00', fin: '21:00' }]));
+  assert.deepEqual(estado.dias['2026-12-11'], { nivel: 3, horarios: [{ inicio: '09:15', fin: '13:45' }, { inicio: '20:00', fin: '21:00' }] });
+  assert.equal(duracionEnMinutos(estado.dias['2026-12-11'].horarios[0]), 270);
 });
 
-test('se puede anotar solo el inicio, pero no solo el fin', () => {
-  const estado = bien(anotarDia(estadoVacio(), '2026-12-11', { nivel: 3, horaInicio: '09:15' }));
-  assert.equal(duracionEnMinutos(estado.dias['2026-12-11']), null, 'sin fin no hay duración, y no se inventa');
-  assert.match(mal(anotarDia(estadoVacio(), '2026-12-11', { nivel: 3, horaFin: '10:00' })), /fin sin hora de inicio/);
+test('se guardan en el orden en que se anotaron, aunque se pisen', () => {
+  const horarios = [{ inicio: '20:00' }, { inicio: '09:00', fin: '21:00' }];
+  assert.deepEqual(bien(conHorarios(horarios)).dias['2026-12-11'].horarios, horarios);
+});
+
+test('un horario puede tener solo el inicio, pero no solo el fin', () => {
+  const estado = bien(conHorarios([{ inicio: '09:15' }]));
+  assert.equal(duracionEnMinutos(estado.dias['2026-12-11'].horarios[0]), null, 'sin fin no hay duración, y no se inventa');
+  assert.match(mal(conHorarios([{ fin: '10:00' }])), /El horario no tiene hora de inicio/);
+  assert.match(mal(conHorarios([{ inicio: '08:00' }, { fin: '10:00' }])), /El horario 2 no tiene hora de inicio/);
 });
 
 test('un dolor que cruza la medianoche dura lo que dura', () => {
-  assert.equal(duracionEnMinutos({ horaInicio: '22:00', horaFin: '03:00' }), 300);
-  assert.equal(duracionEnMinutos({ horaInicio: '23:59', horaFin: '00:00' }), 1);
-  assert.equal(duracionEnMinutos({ horaInicio: '00:00', horaFin: '23:59' }), 1439);
+  assert.equal(duracionEnMinutos({ inicio: '22:00', fin: '03:00' }), 300);
+  assert.equal(duracionEnMinutos({ inicio: '23:59', fin: '00:00' }), 1);
+  assert.equal(duracionEnMinutos({ inicio: '00:00', fin: '23:59' }), 1439);
+  assert.equal(cruzaLaMedianoche({ inicio: '22:00', fin: '03:00' }), true);
+  assert.equal(cruzaLaMedianoche({ inicio: '09:00', fin: '10:00' }), false);
+  assert.equal(cruzaLaMedianoche({ inicio: '22:00' }), false);
+  assert.equal(cruzaLaMedianoche({ inicio: '10:00', fin: '09:59' }), true);
 });
 
 test('sin las dos horas, la duración es null', () => {
-  assert.equal(duracionEnMinutos({ nivel: 2 }), null);
-  assert.equal(duracionEnMinutos({ horaFin: '10:00' }), null);
+  assert.equal(duracionEnMinutos({ inicio: '10:00' }), null);
+  assert.equal(duracionEnMinutos({ fin: '10:00' }), null);
   assert.equal(duracionEnMinutos(undefined), null);
 });
 
 test('la misma hora de inicio y de fin se rechaza', () => {
-  assert.match(mal(anotarDia(estadoVacio(), '2026-12-11', { nivel: 3, horaInicio: '10:00', horaFin: '10:00' })), /la misma/);
+  assert.match(mal(conHorarios([{ inicio: '10:00', fin: '10:00' }])), /la hora de inicio y la de fin son la misma/);
 });
 
 test('una hora mal escrita se rechaza, en los dos campos', () => {
   for (const hora of ['9:15', '24:00', '10:60', 'mediodía', 915]) {
-    assert.match(mal(anotarDia(estadoVacio(), '2026-12-11', { nivel: 3, horaInicio: hora })), /hora de inicio tiene que ser HH:MM/, String(hora));
-    assert.match(mal(anotarDia(estadoVacio(), '2026-12-11', { nivel: 3, horaInicio: '08:00', horaFin: hora })), /hora de fin tiene que ser HH:MM/, String(hora));
+    assert.match(mal(conHorarios([{ inicio: hora }])), /hora de inicio tiene que ser HH:MM/, String(hora));
+    assert.match(mal(conHorarios([{ inicio: '08:00', fin: hora }])), /hora de fin tiene que ser HH:MM/, String(hora));
   }
 });
 
-test('un día sin dolor no tiene horas de dolor', () => {
-  assert.match(mal(anotarDia(estadoVacio(), '2026-12-11', { nivel: 0, horaInicio: '10:00' })), /con 0 no tiene horas/);
-  assert.match(mal(anotarDia(estadoVacio(), '2026-12-11', { nivel: 0, horaInicio: '10:00', horaFin: '11:00' })), /con 0 no tiene horas/);
-  // Y pasar a 0 un día que tenía horas obliga a sacarlas: no se borran solas.
-  const estado = bien(anotarDia(estadoVacio(), '2026-12-11', { nivel: 2, horaInicio: '10:00', horaFin: '11:00' }));
-  assert.match(mal(anotarDia(estado, '2026-12-11', { nivel: 0 })), /con 0 no tiene horas/);
-  bien(anotarDia(estado, '2026-12-11', { nivel: 0, horaInicio: '', horaFin: null }));
+test('los horarios tienen que ser una lista de horarios, sin campos de más', () => {
+  assert.match(mal(conHorarios('09:00')), /tienen que ser una lista/);
+  assert.match(mal(conHorarios(null)), /tienen que ser una lista/);
+  assert.match(mal(conHorarios([null])), /no tiene forma de horario/);
+  assert.match(mal(conHorarios([['09:00']])), /no tiene forma de horario/);
+  assert.match(mal(conHorarios([{ inicio: '09:00', nivel: 3 }])), /campo desconocido: "nivel"/);
+  // Las horas sueltas de la forma 1 ya no son campos del día: las convierte la lectura.
+  assert.match(mal(anotarDia(estadoVacio(), '2026-12-11', { nivel: 3, horaInicio: '09:00' })), /campo desconocido: "horaInicio"/);
 });
 
-test('una hora vacía saca la hora', () => {
-  let estado = bien(anotarDia(estadoVacio(), '2026-12-11', { nivel: 2, horaInicio: '10:00', horaFin: '11:00' }));
-  estado = bien(anotarDia(estado, '2026-12-11', { horaFin: '' }));
-  assert.deepEqual(estado.dias['2026-12-11'], { nivel: 2, horaInicio: '10:00' });
+test('una lista de horarios vacía no se guarda: el día queda sin el campo', () => {
+  const estado = bien(conHorarios([{ inicio: '09:00' }]));
+  assert.deepEqual(bien(anotarDia(estado, '2026-12-11', { horarios: [] })).dias['2026-12-11'], { nivel: 3 });
+  assert.deepEqual(validarDia('2026-12-11', { nivel: 3, horarios: [] }), ['La lista de horarios está vacía.']);
+});
+
+test('un día con 0 no tiene horas de dolor', () => {
+  assert.match(mal(conHorarios([{ inicio: '10:00' }], 0)), /con 0 no tiene horas/);
+  // Y pasar a 0 un día que tenía horas obliga a sacarlas: no se borran solas.
+  const estado = bien(conHorarios([{ inicio: '10:00', fin: '11:00' }], 2));
+  assert.match(mal(anotarDia(estado, '2026-12-11', { nivel: 0 })), /con 0 no tiene horas/);
+  bien(anotarDia(estado, '2026-12-11', { nivel: 0, horarios: [] }));
+});
+
+test('una hora de fin vacía la saca; un horario sin nada se va', () => {
+  let estado = bien(conHorarios([{ inicio: '10:00', fin: '11:00' }], 2));
+  estado = bien(anotarDia(estado, '2026-12-11', { horarios: [{ inicio: '10:00', fin: '' }, { inicio: null, fin: null }] }));
+  assert.deepEqual(estado.dias['2026-12-11'], { nivel: 2, horarios: [{ inicio: '10:00' }] });
+});
+
+test('describir un horario: con fin y sin fin', () => {
+  assert.equal(describirHorario({ inicio: '08:00', fin: '10:30' }), 'de 08:00 a 10:30');
+  assert.equal(describirHorario({ inicio: '08:00' }), 'desde las 08:00');
 });
 
 // ── Síntomas (D-016) ─────────────────────────────────────────────────────────

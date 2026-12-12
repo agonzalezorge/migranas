@@ -12,7 +12,7 @@
 
 import { formatearFechaLarga, formatearFechaCorta, sumarDias, diasEntre } from '../../core/fechas.js';
 import { escapar } from '../../core/html.js';
-import { duracionEnMinutos } from '../../core/modelo.js';
+import { duracionEnMinutos, cruzaLaMedianoche } from '../../core/modelo.js';
 import { SIN_DOLOR, NIVEL_MAXIMO } from '../../core/escala.js';
 import { diasSinAnotar, tomasDelDia, medicamentosDeRescate, describirToma } from '../../core/anotar.js';
 import { normalizar } from '../../core/texto.js';
@@ -41,6 +41,7 @@ import { mesDe } from '../../core/mes.js';
  * @param {object} datos.respaldo  `{ ultimoRespaldo, persistencia, carga, copias }`, ver `datos.js`
  * @param {string} datos.pantalla  'dia', 'mes', 'evolucion' (las dos de Resumen), 'tratamientos' o 'datos'
  * @param {string|null} datos.mesEvolucion  el mes elegido en el gráfico de la evolución
+ * @param {boolean} datos.horarioNuevo  si se tocó "Agregar otro horario" y hay que dibujar uno vacío
  * @param {string} datos.mes       el mes que se mira en la pantalla del mes, AAAA-MM
  * @param {object|null} datos.mensaje  `{ tipo: 'error' | 'aviso', texto, lugar: 'dia' | 'detalle' }`;
  *   va en la tarjeta donde se tocó, para que se lea donde se está mirando
@@ -48,6 +49,7 @@ import { mesDe } from '../../core/mes.js';
 export function dibujarInicio({
   version, hoy, ahora, fecha, estado, lectura, guarda, respaldo, borrador = null, mensaje = null,
   pantalla = 'dia', mes = mesDe(fecha), importacion = null, formulario = null, mesEvolucion = null,
+  horarioNuevo = false,
 }) {
   // Si la lectura dijo que no se puede guardar sin pisar algo, no se deja
   // tocar nada: anotar algo que no se va a poder guardar es peor que no poder.
@@ -70,7 +72,7 @@ export function dibujarInicio({
     ${pantalla !== 'dia' ? '' : `
     ${Object.keys(estado.dias).length === 0 ? primeraVez() : ''}
     ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}
-    ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, mensaje: mensajePara('detalle', mensaje) }) : ''}
+    ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, horarioNuevo, mensaje: mensajePara('detalle', mensaje) }) : ''}
     ${tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje: mensajePara('tomas', mensaje) })}
     ${tarjetaDeHuecos({ hoy, fecha, estado })}`}
     ${navegacion(pantalla)}`;
@@ -186,16 +188,10 @@ function estadoEnPalabras(dia, guarda) {
 }
 
 /** Horas y síntomas: aparece cuando el día ya tiene nivel, porque sin nivel no hay día. */
-function tarjetaDeDetalle({ fecha, estado, editable, mensaje }) {
+function tarjetaDeDetalle({ fecha, estado, editable, horarioNuevo, mensaje }) {
   const dia = estado.dias[fecha];
   const apagado = editable ? '' : ' disabled';
-  const horas = dia.nivel === SIN_DOLOR ? '' : `
-      <fieldset class="horas">
-        <legend>Horas del dolor</legend>
-        <label>Empezó <input type="time" data-cambio="horaInicio" value="${escapar(dia.horaInicio ?? '')}"${apagado}></label>
-        <label>Terminó <input type="time" data-cambio="horaFin" value="${escapar(dia.horaFin ?? '')}"${dia.horaInicio ? apagado : ' disabled'}></label>
-        ${duracion(dia)}
-      </fieldset>`;
+  const horas = dia.nivel === SIN_DOLOR ? '' : horarios(dia, apagado, horarioNuevo);
 
   return `
     <section class="tarjeta detalle">
@@ -239,14 +235,58 @@ function fichas({ dia, catalogo, campo, clave, titulo, otro, vacio, apagado }) {
       </fieldset>`;
 }
 
-function duracion(dia) {
-  const minutos = duracionEnMinutos(dia);
-  if (minutos === null) return dia.horaInicio ? '<p class="suave">Sin hora de fin: todavía duele, o no te acordás.</p>' : '';
+/**
+ * Los horarios del dolor (T-023): un renglón por cada dolor del día, con su
+ * inicio, su fin y lo que duró. **Si no hay ninguno, hay un renglón vacío**
+ * para anotar el primero: es lo más común, y no tiene que costar un toque más.
+ * Para un segundo dolor está "Agregar otro horario", que dibuja otro renglón
+ * vacío; un renglón vacío no se guarda hasta que tiene hora de inicio.
+ */
+function horarios(dia, apagado, horarioNuevo) {
+  const anotados = dia.horarios ?? [];
+  const vacios = anotados.length === 0 || horarioNuevo ? 1 : 0;
+  const varios = anotados.length + vacios > 1;
+  const renglones = [...anotados, ...Array(vacios).fill({})].map((horario, i) => `
+        <div class="horario" role="group" aria-label="${varios ? `Horario ${i + 1}` : 'Horario'}">
+          <label>Empezó <input type="time" data-cambio="hora" data-horario="${i}" data-campo="inicio" value="${escapar(horario.inicio ?? '')}"${apagado}></label>
+          <label>Terminó <input type="time" data-cambio="hora" data-horario="${i}" data-campo="fin" value="${escapar(horario.fin ?? '')}"${horario.inicio ? apagado : ' disabled'}></label>
+          ${duracion(horario)}
+          ${i < anotados.length ? `<button type="button" class="enlace" data-accion="quitar-horario" data-horario="${i}"${apagado}>Quitar</button>` : ''}
+        </div>`).join('');
+  const otro = vacios === 0
+    ? `<button type="button" class="enlace" data-accion="otro-horario"${apagado}>Agregar otro horario</button>`
+    : '';
+  return `
+      <fieldset class="horas">
+        <legend>Horas del dolor</legend>${renglones}
+        ${otro}
+        ${total(anotados)}
+      </fieldset>`;
+}
+
+function duracion(horario) {
+  const minutos = duracionEnMinutos(horario);
+  if (minutos === null) return horario.inicio ? '<p class="suave">Sin hora de fin: todavía duele, o no te acordás.</p>' : '';
+  const cruza = cruzaLaMedianoche(horario) ? ', pasando la medianoche' : '';
+  return `<p class="suave">Duró ${enHoras(minutos)}${cruza}.</p>`;
+}
+
+/**
+ * Con dos o más horarios, lo que duró el dolor en todo el día. Solo si todos
+ * tienen fin: sumar uno que todavía no terminó daría un total que parece
+ * completo y no lo es.
+ */
+function total(anotados) {
+  if (anotados.length < 2) return '';
+  const minutos = anotados.map(duracionEnMinutos);
+  if (minutos.includes(null)) return '';
+  return `<p class="total-horarios">En total, ${enHoras(minutos.reduce((a, b) => a + b, 0))} de dolor.</p>`;
+}
+
+function enHoras(minutos) {
   const h = Math.floor(minutos / 60);
   const m = minutos % 60;
-  const texto = [h > 0 ? `${h} h` : '', m > 0 ? `${m} min` : ''].filter(Boolean).join(' ');
-  const cruza = dia.horaFin < dia.horaInicio ? ', pasando la medianoche' : '';
-  return `<p class="suave">Duró ${texto}${cruza}.</p>`;
+  return [h > 0 ? `${h} h` : '', m > 0 ? `${m} min` : ''].filter(Boolean).join(' ');
 }
 
 /**

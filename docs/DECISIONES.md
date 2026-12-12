@@ -663,3 +663,38 @@ El usuario eligió los tres grupos (D-032, RN-11); lo demás lo eligió el agent
 - **Los cruces por día de la semana y por etiqueta no muestran grupos**: ya
   mostraban solo el promedio y sobre cuántos días; se quitó la cuenta "con
   dolor" que calculaban sin mostrar.
+
+## D-036 · Varios horarios: la forma de los datos pasa a la versión 2 (agente, 2026-12-12)
+
+El usuario eligió "un nivel por día, varios horarios" (D-032). Cómo quedó:
+
+- **`horarios: [{ inicio, fin? }]`** reemplaza a `horaInicio` y `horaFin`. Cada
+  horario sigue las reglas de antes (D-016): inicio obligatorio, fin opcional,
+  inicio y fin distintos, y un fin más temprano que el inicio cruza la
+  medianoche. Un día con 0 no lleva horarios, y una lista vacía no se guarda:
+  el día queda sin el campo, para que haya una sola forma de decir "sin horas".
+- **`VERSION_DEL_MODELO` pasa a 2**, y la conversión vive en la lectura
+  (`horariosDeLaVersion1`): el par viejo pasa a ser el único horario. Se aplica
+  a cualquier día que traiga las horas viejas, diga la versión que diga. Es
+  la primera vez que la forma cambia de verdad: lo guardado en el teléfono del
+  usuario estaba en la forma 1. Por eso la prueba es con datos de la forma 1,
+  en los tests y en el recorrido, y no solo con datos nuevos.
+- **Una app vieja no pisa datos nuevos**: la guardia que ya existía (un estado
+  de una versión más nueva no se lee ni se pisa) es la que hace que abrir la
+  versión 0.22 con datos de la 0.23 no los rompa.
+- **No se ordenan ni se rechazan si se pisan.** Ordenar haría saltar el renglón
+  que se está escribiendo; rechazar dos que se pisan trabaría una corrección a
+  mitad de camino. Se guardan como se anotaron.
+- **En la pantalla**: sin horarios hay un renglón vacío, porque el primero es lo
+  común y no tiene que costar un toque. "Agregar otro horario" dibuja otro
+  renglón vacío, que vive en la vista y no en los datos hasta que tiene inicio.
+  Borrar el inicio de un horario lo quita entero (antes se llevaba el fin);
+  si tenía fin, se avisa y se puede deshacer, igual que "Quitar".
+- **El total del día** aparece con dos horarios o más, y solo si todos tienen
+  fin: un total que suma uno sin terminar parece completo y no lo es.
+- **La mutación que sobrevive**: en `cruzaLaMedianoche`, `<` por `<=` no cambia
+  nada, porque un horario con inicio igual al fin ya se rechaza antes. Se
+  dejó `<`, que es lo que dice la regla.
+- **Comparar días en la previa del respaldo** ordena los campos también
+  adentro de cada horario: `{ fin, inicio }` dice lo mismo que `{ inicio, fin }`.
+

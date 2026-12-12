@@ -317,3 +317,14 @@ test('un último respaldo raro, o un almacén que falla, es "nunca"', () => {
   assert.equal(leerUltimoRespaldo(roto), null);
   assert.equal(anotarRespaldo(ALMACEN_BLOQUEADO, '2026-12-11'), false);
 });
+
+test('lo guardado con la forma 1 se abre con las horas convertidas y se puede seguir guardando (T-023)', () => {
+  const viejo = { ...estadoVacio(), version: 1, dias: { '2026-12-11': { nivel: 3, horaInicio: '09:00', horaFin: '10:00' } } };
+  const almacen = almacenDePrueba({ [CLAVE_DATOS]: JSON.stringify(viejo) });
+  const lectura = leerEstado(almacen, AHORA);
+  assert.deepEqual(lectura.estado.dias['2026-12-11'], { nivel: 3, horarios: [{ inicio: '09:00', fin: '10:00' }] });
+  assert.equal(lectura.puedeGuardar, true);
+  assert.equal(lectura.rescate, null, 'no se descartó nada: no hace falta apartar una copia');
+  assert.deepEqual(guardarEstado(almacen, lectura.estado), { ok: true });
+  assert.equal(JSON.parse(almacen.getItem(CLAVE_DATOS)).version, 2);
+});

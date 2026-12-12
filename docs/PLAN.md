@@ -156,7 +156,14 @@ test nuevo mide el contraste sobre el CSS (PRODUCTO §8). 535 tests.
 se sigue anotando, sin el rótulo "sin dolor" (RN-11). El segundo gráfico de la
 evolución pasa a ser "días con más de 3". De paso, arreglado que las etiquetas
 del eje se pisaran con seis meses (L-033). 536 tests, ronda de mutaciones
-limpia, recorrido a 390 y 320 px. **Lo próximo es T-023** (varios horarios).
+limpia, recorrido a 390 y 320 px.
+
+**2026-12-12 · v0.23.0** — T-023 hecha: un día puede tener varios horarios de
+dolor. Cambia la forma de los datos (versión 2): las dos horas sueltas pasan a
+ser una lista, y lo guardado y los respaldos viejos se convierten al leerlos,
+sin perder nada (D-036). 552 tests, ronda de mutaciones limpia (una
+equivalente, explicada en D-036), recorrido a 390 y 320 px con datos de la
+forma 1. **Lo próximo es T-024** (familias de rescate).
 
 ## El orden, y su motivo
 
@@ -189,7 +196,7 @@ se pierden al recargar no sirve de nada.
 | T-020 | La barra de abajo: Día, Resumen, Tratamientos, Datos | **Hecha** (v0.20.0) | — |
 | T-021 | Los colores del dolor, de semáforo | **Hecha** (v0.21.0) | — |
 | T-022 | Fuera "sin dolor" de las cuentas; menos de 3, 3 y más de 3 | **Hecha** (v0.22.0) | T-020 |
-| T-023 | Varios horarios de dolor en un mismo día | Pendiente | — |
+| T-023 | Varios horarios de dolor en un mismo día | **Hecha** (v0.23.0) | — |
 | T-024 | Familias de rescate, y marcas dentro de una familia | Pendiente | — |
 | T-025 | Las reglas de cada familia, y lo disponible ahora en el Día | Pendiente | T-020, T-024 |
 | T-026 | El consumo de rescate en el Día, el Mes y la Evolución | Pendiente | T-024, T-025 |

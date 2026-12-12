@@ -38,7 +38,7 @@ sin compartir. Si eso cambia, cambia este documento primero.
 
 | Palabra | Qué es |
 |---|---|
-| **Día** | Un registro diario: el nivel de dolor, y opcionalmente la hora de inicio y de fin del dolor, síntomas, etiquetas y comentario. Hay como mucho uno por fecha. |
+| **Día** | Un registro diario: el nivel de dolor, y opcionalmente uno o más horarios del dolor (inicio y fin), síntomas, etiquetas y comentario. Hay como mucho uno por fecha. |
 | **Síntoma** | Una opción de una lista de botones que se tocan para marcarla. La lista crece: un síntoma escrito a mano pasa a ser un botón más. |
 | **Nivel** | La intensidad del dolor ese día, de 1 a 5. El 0 es *sin dolor*. |
 | **Toma** | Un evento: una vez que el usuario consumió un medicamento de rescate. Varias por día. Lleva hora, salvo las importadas del Excel, que no la tienen (RN-10). |
@@ -146,7 +146,7 @@ importación no pueda conocer.
 
 | # | Caso | Estado |
 |---|---|---|
-| CU-01 | Anotar el nivel de dolor del día | **Hecho** (v0.6.0; comentario y etiquetas, v0.16.0) |
+| CU-01 | Anotar el nivel de dolor del día | **Hecho** (v0.6.0; comentario y etiquetas, v0.16.0; varios horarios, v0.23.0) |
 | CU-02 | Anotar una toma de medicación de rescate | **Hecho** (v0.8.0) |
 | CU-03 | Marcar un tratamiento crónico por período | **Hecho** (v0.12.0) |
 | CU-04 | Escribir el comentario del día | **Hecho** (v0.16.0) |
@@ -176,8 +176,14 @@ Cinco botones grandes del 1 al 5, más uno de *sin dolor*. Todo lo demás
 **Las horas del dolor** (decidido por el usuario el 2026-12-11): hora de inicio y
 hora de fin. Se puede anotar solo el inicio —todavía duele, o no te acordás
 cuándo paró— pero no solo el fin. Si el fin es más temprano que el inicio, el
-dolor cruzó la medianoche y queda en el día en que empezó. Un día *sin dolor* no
+dolor cruzó la medianoche y queda en el día en que empezó. Un día con 0 no
 lleva horas.
+
+**Varios horarios** (decidido por el usuario el 2026-12-12, D-032): si el dolor
+para y vuelve, el día tiene **un solo nivel** y **varios horarios**, cada uno
+con su inicio y, si se sabe, su fin. Cada horario muestra lo que duró, y con dos
+o más se muestra el total del día, solo si todos tienen fin. Se guardan en el
+orden en que se anotaron. Quitar un horario se puede deshacer.
 
 **Los síntomas** (decidido por el usuario el 2026-12-11): **botones de opción
 múltiple**, todos a la vista, que se tocan para marcar y desmarcar. Al lado, un
