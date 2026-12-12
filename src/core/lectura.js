@@ -106,9 +106,10 @@ export function leerGuardado(guardado) {
     const malas = [];
     for (const [familia, reglas] of Object.entries(guardado.reglas)) {
       if (nombreDeFamilia(familia) === null) { malas.push(`"${familia}" no es una familia`); continue; }
-      const errores = validarReglas(reglas);
+      const propias = sinLaReglaVieja(guardado.version, familia, reglas, incidencias);
+      const errores = validarReglas(propias);
       if (errores.length > 0) { malas.push(`${nombreDeFamilia(familia)}: ${errores.join(' ')}`); continue; }
-      if (Object.keys(reglas).length > 0) estado.reglas[familia] = { ...reglas };
+      if (Object.keys(propias).length > 0) estado.reglas[familia] = { ...propias };
     }
     descartar(malas.length, 'reglas', malas);
   }
@@ -235,6 +236,19 @@ function problemaDeMedicamento(m) {
     if (m.tipo !== 'rescate') return 'es crónico y tiene familia: solo los de rescate la tienen';
   }
   return null;
+}
+
+/**
+ * Hasta la forma 4 había una regla de **consumos** en 7 días (`porSemana`). En
+ * la 5 la reemplaza la de **días** con consumo en 7 días (T-029), y una no se
+ * convierte en la otra: cuatro pastillas pueden ser uno, dos o cuatro días.
+ * Se saca, y se dice cuál era para que el usuario fije la nueva (D-042).
+ */
+function sinLaReglaVieja(version, familia, reglas, incidencias) {
+  if (version >= 5 || reglas === null || typeof reglas !== 'object' || !('porSemana' in reglas)) return reglas;
+  const { porSemana, ...resto } = reglas;
+  incidencias.push(`${nombreDeFamilia(familia)} tenía la regla de ${porSemana} consumos en 7 días. Esa regla ya no existe: ahora la de 7 días cuenta días con consumo. Fijala en Tratamientos.`);
+  return resto;
 }
 
 /**

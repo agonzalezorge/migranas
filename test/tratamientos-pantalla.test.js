@@ -143,25 +143,26 @@ test('una familia sin reglas lo dice, con su formulario plegado y vacío', () =>
   assert.match(grupo, /<p class="reglas">Sin reglas\.<\/p>/);
   assert.match(grupo, /<details class="accion-periodo"> <summary>Fijar las reglas<\/summary>/);
   assert.match(grupo, /data-formulario="reglas" data-familia="triptanes"/);
-  for (const campo of ['porDia', 'porSemana', 'horasEntreTomas', 'diasPorMes']) {
-    assert.match(grupo, new RegExp(`name="${campo}" value="" autocomplete="off">`), campo);
-  }
+  const campos = [...grupo.matchAll(/name="(\w+)" value="" autocomplete="off">/g)].map((m) => m[1]);
+  assert.deepEqual(campos.slice(0, 4), ['diasPorSemana', 'diasPorMes', 'porDia', 'horasEntreTomas'], 'en el orden que pidió el usuario');
+  assert.match(grupo, /Días con consumo en los últimos 7 días/);
+  assert.match(grupo, /Consumos por día \(si no tenés, vacío\)/);
   assert.match(grupo, /data-enviar="reglas-triptanes">Guardar/);
 });
 
 test('una familia con reglas las dice en palabras, y el formulario las trae puestas', () => {
   const estado = fijarReglas(estadoVacio(), 'triptanes', { porDia: 2, diasPorMes: 8 }).estado;
   const grupo = grupoDe(dibujar({ estado }), 'triptanes');
-  assert.match(grupo, /Reglas: 2 por día · 8 días por mes\./);
+  assert.match(grupo, /Reglas: 8 días por mes · 2 por día\./);
   assert.match(grupo, /<summary>Cambiar las reglas<\/summary>/);
   assert.match(grupo, /name="porDia" value="2"/);
-  assert.match(grupo, /name="porSemana" value=""/);
+  assert.match(grupo, /name="diasPorSemana" value=""/);
   assert.match(grupo, /name="diasPorMes" value="8"/);
   assert.match(grupoDe(dibujar({ estado }), 'analgesicos'), /Sin reglas/);
 });
 
 test('un formulario de reglas con error vuelve abierto y con lo escrito; el mensaje va en su familia', () => {
-  const formulario = { cual: 'reglas-triptanes', valores: { porDia: 'dos', porSemana: '', horasEntreTomas: '4', diasPorMes: '' } };
+  const formulario = { cual: 'reglas-triptanes', valores: { porDia: 'dos', diasPorSemana: '', horasEntreTomas: '4', diasPorMes: '' } };
   const mensaje = { tipo: 'error', texto: 'Algo mal.', lugar: 'reglas-triptanes' };
   const html = dibujar({ formulario, mensaje });
   const grupo = grupoDe(html, 'triptanes');

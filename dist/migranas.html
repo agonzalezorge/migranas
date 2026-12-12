@@ -709,6 +709,14 @@ input[type="number"] {
 .rescate .reglas { margin: 0 0 0.25rem; }
 .reglas-del-dia h3 { margin: 0.75rem 0 0.25rem; font-size: 1rem; }
 
+/* Los días de rescate disponibles, arriba del Día (D-042): lo que más se ve. */
+.disponibles h3 { margin: 0.75rem 0 0.375rem; font-size: 1rem; }
+.disponibles .indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 0.5rem; }
+.disponibles > .suave { margin-top: 0.75rem; }
+.disponibles .indicador { border: 1px solid var(--borde); border-radius: 0.75rem; padding: 0.5rem 0.75rem; }
+.disponibles .cifra { display: block; font-size: 2.25rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.disponibles .indicador span { color: var(--texto-suave); font-size: 0.9375rem; }
+
 /* ── Tratamientos crónicos (CU-03) ─────────────────────────────────────────── */
 
 .grupo + .grupo { margin-top: 1rem; }
@@ -981,7 +989,7 @@ html { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0)); }
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.28.0";
+globalThis.__MIGRANAS_VERSION__ = "0.29.0";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.
@@ -1270,7 +1278,7 @@ function escapar(texto) {
  * La versión de la forma de los datos. Sube cuando la forma cambia, y la lectura
  * (T-003) usa este número para saber qué migración aplicar a un estado viejo.
  */
-const VERSION_DEL_MODELO = 4;
+const VERSION_DEL_MODELO = 5;
 // 1 → 2 (T-023): las dos horas sueltas del día (`horaInicio`, `horaFin`) pasan a
 // ser una lista de horarios, `horarios: [{ inicio, fin }]`, para poder anotar
 // dos dolores separados en un mismo día. La lectura convierte lo viejo.
@@ -1280,6 +1288,9 @@ const VERSION_DEL_MODELO = 4;
 // 3 → 4 (T-025): las reglas pasan a ser de cada familia (`reglas`), y el
 // máximo de días por mes de cada medicamento (`maximoMensual`) se va. La
 // lectura lo pasa a su familia cuando no hay duda (D-038).
+// 4 → 5 (T-029): la regla de consumos en 7 días (`porSemana`) se reemplaza por
+// la de días con consumo en 7 días (`diasPorSemana`). No se puede convertir:
+// la lectura la saca y dice cuál era (D-042).
 
 /** Los dos tipos de medicamento. Separados porque se cuentan distinto (CU-03). */
 const TIPOS_DE_MEDICAMENTO = ['rescate', 'crónico'];
@@ -1655,40 +1666,26 @@ function asegurarMedicamento(estado, nombre, tipo) {
 
 /**
  * Las cuatro reglas que puede tener una familia de rescate, con el rango de
- * cada una. **La app no trae ninguna de fábrica** (RN-07): las fija el usuario
- * con lo que le dijo su médico, y una que no fijó no existe.
+ * cada una, en el orden en que las pidió el usuario (D-042). **La app no trae
+ * ninguna de fábrica** (RN-07): las fija el usuario con lo que le dijo su
+ * médico, y una que no fijó no existe.
  *
- * - `porDia`: consumos en un mismo día.
- * - `porSemana`: consumos en los **últimos 7 días**, contando el del día (una
- *   ventana que se corre, no la semana del calendario; D-032).
- * - `horasEntreTomas`: cuántas horas desde la última toma.
+ * - `diasPorSemana`: días con alguna toma en los **últimos 7 días**, contando
+ *   el del día (una ventana que se corre, no la semana del calendario; D-032).
+ *   Son días, no consumos: tres pastillas en un día son un día.
  * - `diasPorMes`: días con alguna toma en el mes del calendario (RN-07).
+ * - `porDia`: consumos en un mismo día. Muchos no tienen esta regla.
+ * - `horasEntreTomas`: cuántas horas desde la última toma.
  *
  * Los topes de arriba no son un límite de filas (regla 4): son lo que el
- * número puede querer decir. Un mes no tiene 32 días.
+ * número puede querer decir. Un mes no tiene 32 días, ni 7 días tienen 8.
  */
 const REGLAS = [
+  { campo: 'diasPorSemana', nombre: 'días con consumo en 7 días', hasta: 7 },
+  { campo: 'diasPorMes', nombre: 'días con consumo por mes', hasta: 31 },
   { campo: 'porDia', nombre: 'consumos por día', hasta: 50 },
-  { campo: 'porSemana', nombre: 'consumos en 7 días', hasta: 350 },
   { campo: 'horasEntreTomas', nombre: 'horas entre tomas', hasta: 168 },
-  { campo: 'diasPorMes', nombre: 'días por mes', hasta: 31 },
 ];
-
-/**
- * Cuántas semanas tiene un mes para el tope de consumos del mes (T-028). El
- * usuario no tiene una regla de consumos por mes: pidió calcularla con la de
- * 7 días, "tipo semana × 4,5". Es una cuenta aproximada, y la pantalla lo dice.
- */
-const SEMANAS_POR_MES = 4.5;
-
-/**
- * El tope de consumos de un mes, sacado de la regla de 7 días: `porSemana ×
- * 4,5`, **redondeado hacia abajo** (un consumo es una unidad entera), o `null`
- * si no hay regla de 7 días.
- */
-function consumosPorMes(reglas) {
-  return reglas?.porSemana ? Math.floor(reglas.porSemana * SEMANAS_POR_MES) : null;
-}
 
 /** Revisa las reglas de una familia. Devuelve la lista de problemas. */
 function validarReglas(reglas) {
@@ -1708,7 +1705,7 @@ function validarReglas(reglas) {
 }
 
 /**
- * Fija las reglas de una familia, todas juntas: `{ porDia: 2, porSemana: null }`.
+ * Fija las reglas de una familia, todas juntas: `{ porDia: 2, diasPorSemana: null }`.
  * `null` saca esa regla; una familia sin ninguna no queda guardada.
  */
 function fijarReglas(estado, familia, reglas) {
@@ -2030,9 +2027,10 @@ function leerGuardado(guardado) {
     const malas = [];
     for (const [familia, reglas] of Object.entries(guardado.reglas)) {
       if (nombreDeFamilia(familia) === null) { malas.push(`"${familia}" no es una familia`); continue; }
-      const errores = validarReglas(reglas);
+      const propias = sinLaReglaVieja(guardado.version, familia, reglas, incidencias);
+      const errores = validarReglas(propias);
       if (errores.length > 0) { malas.push(`${nombreDeFamilia(familia)}: ${errores.join(' ')}`); continue; }
-      if (Object.keys(reglas).length > 0) estado.reglas[familia] = { ...reglas };
+      if (Object.keys(propias).length > 0) estado.reglas[familia] = { ...propias };
     }
     descartar(malas.length, 'reglas', malas);
   }
@@ -2159,6 +2157,19 @@ function problemaDeMedicamento(m) {
     if (m.tipo !== 'rescate') return 'es crónico y tiene familia: solo los de rescate la tienen';
   }
   return null;
+}
+
+/**
+ * Hasta la forma 4 había una regla de **consumos** en 7 días (`porSemana`). En
+ * la 5 la reemplaza la de **días** con consumo en 7 días (T-029), y una no se
+ * convierte en la otra: cuatro pastillas pueden ser uno, dos o cuatro días.
+ * Se saca, y se dice cuál era para que el usuario fije la nueva (D-042).
+ */
+function sinLaReglaVieja(version, familia, reglas, incidencias) {
+  if (version >= 5 || reglas === null || typeof reglas !== 'object' || !('porSemana' in reglas)) return reglas;
+  const { porSemana, ...resto } = reglas;
+  incidencias.push(`${nombreDeFamilia(familia)} tenía la regla de ${porSemana} consumos en 7 días. Esa regla ya no existe: ahora la de 7 días cuenta días con consumo. Fijala en Tratamientos.`);
+  return resto;
 }
 
 /**
@@ -3462,8 +3473,9 @@ function elegirFamilia(estado, nombre, valor) {
 // Las reglas de cada familia de rescate (T-025): cuánto se usó y cuánto queda.
 //
 // Las reglas las fija el usuario con lo que le dijo su médico (RN-07). Acá
-// solo se cuenta: cuántos consumos hubo hoy, en los últimos 7 días, cuántos
-// días en el mes, y cuándo se cumplen las horas desde la última toma. **No se
+// solo se cuenta: cuántos días con consumo hubo en los últimos 7 días y en el
+// mes, cuántos consumos hoy, y cuándo se cumplen las horas desde la última
+// toma. **No se
 // interpreta** (regla 6): pasar una regla se muestra como un número más, sin
 // color, sin alarma y sin consejo.
 //
@@ -3489,12 +3501,11 @@ const suma = (tomas) => tomas.reduce((total, t) => total + t.cantidad, 0);
 /**
  * Lo usado de una familia **en una fecha**:
  *
- *   { dia, semana, consumosDelMes, diasDelMes, horas }
+ *   { dia, diasDeLaSemana, diasDelMes, horas }
  *
  * - `dia`: consumos de esa fecha.
- * - `semana`: consumos de esa fecha y los 6 anteriores (D-032).
- * - `consumosDelMes`: consumos del mes del calendario de esa fecha, **hasta esa
- *   fecha** (T-028): lo que había ese día, no lo que vino después.
+ * - `diasDeLaSemana`: fechas con alguna toma entre esa y las 6 anteriores
+ *   (D-032, D-042).
  * - `diasDelMes`: fechas con alguna toma en el mes del calendario de esa fecha.
  * - `horas`: solo si se da `ahora` (la hora de hoy, `HH:MM`) y la regla de
  *   horas existe; ver `horasDesdeLaUltima`.
@@ -3506,8 +3517,7 @@ function usoDeLaFamilia(estado, familia, fecha, ahora = null) {
   const horas = estado.reglas[familia]?.horasEntreTomas;
   return {
     dia: suma(tomas.filter((t) => t.fecha === fecha)),
-    semana: suma(tomas.filter((t) => t.fecha >= desde && t.fecha <= fecha)),
-    consumosDelMes: suma(tomas.filter((t) => mesDe(t.fecha) === mes && t.fecha <= fecha)),
+    diasDeLaSemana: new Set(tomas.filter((t) => t.fecha >= desde && t.fecha <= fecha).map((t) => t.fecha)).size,
     diasDelMes: new Set(tomas.filter((t) => mesDe(t.fecha) === mes).map((t) => t.fecha)).size,
     horas: ahora && horas ? horasDesdeLaUltima(tomas, fecha, ahora, horas) : null,
   };
@@ -3565,16 +3575,18 @@ function reglasDelDia(estado, fecha, ahora = null) {
     }));
 }
 
+const enPalabrasDias = (n) => (n === 1 ? '1 día' : `${n} días`);
+
 /**
- * Las reglas en palabras: "2 por día · 4 en 7 días · 4 h entre tomas · 8 días
- * por mes". Solo las que están.
+ * Las reglas en palabras, en su orden: "2 días en 7 · 8 días por mes · 2 por
+ * día · 4 h entre tomas". Solo las que están.
  */
 function describirReglas(reglas) {
   const partes = [];
+  if (reglas?.diasPorSemana) partes.push(`${enPalabrasDias(reglas.diasPorSemana)} en 7`);
+  if (reglas?.diasPorMes) partes.push(`${enPalabrasDias(reglas.diasPorMes)} por mes`);
   if (reglas?.porDia) partes.push(`${reglas.porDia} por día`);
-  if (reglas?.porSemana) partes.push(`${reglas.porSemana} en 7 días`);
   if (reglas?.horasEntreTomas) partes.push(`${reglas.horasEntreTomas} h entre tomas`);
-  if (reglas?.diasPorMes) partes.push(`${reglas.diasPorMes} ${reglas.diasPorMes === 1 ? 'día' : 'días'} por mes`);
   return partes.join(' · ');
 }
 
@@ -4969,17 +4981,13 @@ function tarjetaDeResumen(r) {
     </section>`;
 }
 
-/** Lo que se aclara cada vez que se muestra el tope de consumos del mes (T-028). */
-const TOPE_DEL_MES = `Los consumos del mes se cuentan contra los de 7 días × ${String(SEMANAS_POR_MES).replace('.', ',')}: una cuenta aproximada, no una regla de tu médico.`;
-
 /**
  * La medicación del mes (CU-08), **por familia** (RN-12, T-026): dos marcas de
- * triptán son triptanes. Días y consumos, cada uno contra su tope si la
- * familia lo tiene: los días contra la regla de días por mes, los consumos
- * contra la de 7 días × 4,5 (T-028).
+ * triptán son triptanes. Días con medicación contra la regla de días por mes
+ * si la familia la tiene, y consumos (D-042: ya no hay tope de consumos).
  *
- * **En el mes en curso, además, lo que queda** —del mes y de los últimos 7
- * días—, y aparecen también las familias con reglas que todavía no tienen
+ * **En el mes en curso, además, lo que queda** —de los días del mes y de los
+ * días de los últimos 7 (T-028, D-042)—, y aparecen también las familias con reglas que todavía no tienen
  * tomas: lo que queda de ellas es todo. Un mes que ya pasó no tiene "queda".
  *
  * **Sin color ni aviso al llegar al máximo** (RN-05): `8/8` se muestra igual
@@ -5000,7 +5008,6 @@ function tarjetaDeMedicacion({ rescate, cronicos, estado, hoy, esElActual }) {
   const lista = grupos.length === 0 ? ''
     : `<ul class="medicamentos-mes">${grupos.map((g) => familiaDelMes(g, { estado, hoy, esElActual })).join('')}
       </ul>`;
-  const aproximado = grupos.some((g) => consumosPorMes(estado.reglas[g.familia])) ? `<p class="suave">${TOPE_DEL_MES}</p>` : '';
   const sinFamilia = rescate.some((g) => g.familia === null)
     ? '<p class="suave">Un medicamento sin familia se cuenta solo. Su familia se elige en Tratamientos.</p>'
     : '';
@@ -5014,7 +5021,6 @@ function tarjetaDeMedicacion({ rescate, cronicos, estado, hoy, esElActual }) {
       <h2>Medicación</h2>
       ${ninguna}
       ${lista}
-      ${aproximado}
       ${sinFamilia}
       <h3>Tratamientos crónicos</h3>
       ${listaCronicos}
@@ -5029,16 +5035,16 @@ function contraElTope(usado, tope, esElActual) {
 
 function familiaDelMes(g, { estado, hoy, esElActual }) {
   const reglas = g.familia === null ? null : estado.reglas[g.familia];
-  const semana = esElActual && reglas?.porSemana
+  const semana = esElActual && reglas?.diasPorSemana
     ? `
-            <li><span>Últimos 7 días</span><strong>${contraElTope(usoDeLaFamilia(estado, g.familia, hoy).semana, reglas.porSemana, true)}</strong></li>`
+            <li><span>Días en los últimos 7</span><strong>${contraElTope(usoDeLaFamilia(estado, g.familia, hoy).diasDeLaSemana, reglas.diasPorSemana, true)}</strong></li>`
     : '';
   return `
         <li>
           <h3>${escapar(g.nombre)}${g.familia === null ? ' <span class="suave">(sin familia)</span>' : ''}</h3>
           <ul class="cuentas">
-            <li><span>Días con medicación</span><strong>${contraElTope(g.dias, g.maximo, esElActual)}</strong></li>
-            <li><span>Consumos</span><strong>${contraElTope(g.consumos, consumosPorMes(reglas), esElActual)}</strong></li>${semana}
+            <li><span>Días con medicación</span><strong>${contraElTope(g.dias, g.maximo, esElActual)}</strong></li>${semana}
+            <li><span>Consumos</span><strong>${g.consumos}</strong></li>
           </ul>
         </li>`;
 }
@@ -5332,10 +5338,10 @@ function nuevaMarca(g, { apagado, formulario, mensaje }) {
 
 /** Las etiquetas de cada regla en el formulario. */
 const ETIQUETAS_DE_REGLAS = {
-  porDia: 'Consumos por día',
-  porSemana: 'Consumos en los últimos 7 días',
+  diasPorSemana: 'Días con consumo en los últimos 7 días',
+  diasPorMes: 'Días con consumo por mes',
+  porDia: 'Consumos por día (si no tenés, vacío)',
   horasEntreTomas: 'Horas entre tomas',
-  diasPorMes: 'Días por mes con alguna toma',
 };
 
 /**
@@ -6111,15 +6117,14 @@ function dibujarInstrucciones() {
         puede escribir en el Día al anotar la toma: ahí queda sin familia hasta
         que elijas una en Tratamientos, y la app te lo recuerda.</p>
         <p><strong>Las reglas</strong>: en Tratamientos, cada familia tiene
-        <strong>Fijar las reglas</strong>: cuántos consumos por día, cuántos en
-        los últimos 7 días, cuántas horas entre tomas y en cuántos días del mes.
-        Ponés las que te indicó tu médico; una vacía no cuenta. Con reglas, el
-        Día muestra los consumos de cada familia y, hoy, cuánto queda de cada
-        una y a qué hora se cumplen las horas desde la última toma.</p>
-        <p>No hay una regla de consumos por mes: si fijaste la de 7 días, el mes
-        se cuenta contra esa por 4,5 (con 4 en 7 días, 18 en el mes). Es una
-        cuenta aproximada, no algo que te haya dicho tu médico. La app cuenta:
-        no te avisa ni te frena.</p>
+        <strong>Fijar las reglas</strong>: en cuántos días de los últimos 7 y en
+        cuántos días del mes podés tomar algo de esa familia, cuántos consumos
+        por día (si tu médico no te dio un número, dejalo vacío) y cuántas horas
+        entre tomas. Una regla vacía no cuenta.</p>
+        <p>Con las reglas de días, el Día de hoy empieza por <strong>Días de
+        rescate disponibles</strong>: cuántos días te quedan en los últimos 7 y
+        en el mes. Cuenta días, no pastillas: tres en un día son un día. La app
+        cuenta: no te avisa ni te frena.</p>
       `)}
 
       ${seccion('5 · Los tratamientos crónicos', `
@@ -6147,7 +6152,7 @@ function dibujarInstrucciones() {
         <p>Y la <strong>Medicación</strong> del mes, por familia: en cuántos días
         tomaste algo de esa familia y cuántas unidades en total, con todas sus
         marcas juntas, contra sus reglas: <strong>3/8</strong>. En el mes en
-        curso, además, cuánto queda del mes y de los últimos 7 días. La app no
+        curso, además, cuántos días quedan del mes y de los últimos 7. La app no
         te avisa ni te frena. Un medicamento sin familia se cuenta solo.</p>
       `)}
 
@@ -6275,6 +6280,7 @@ function dibujarInicio({
     ${dibujarInstrucciones()}`}
     ${pantalla !== 'dia' ? '' : `
     ${Object.keys(estado.dias).length === 0 ? primeraVez() : ''}
+    ${fecha === hoy ? tarjetaDeDisponibles({ estado, hoy }) : ''}
     ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}
     ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, horarioNuevo, mensaje: mensajePara('detalle', mensaje) }) : ''}
     ${tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje: mensajePara('tomas', mensaje) })}
@@ -6580,7 +6586,7 @@ function loQueQueda({ estado, fecha, hoy, ahora }) {
   const familias = reglasDelDia(estado, fecha, esHoy ? ahora : null);
   if (familias.length === 0) {
     return estado.medicamentos.some((m) => m.tipo === 'rescate')
-      ? '<p class="suave">Si fijás las reglas de cada familia en Tratamientos, acá vas a ver cuánto queda.</p>'
+      ? '<p class="suave">Si fijás las reglas de cada familia en Tratamientos, vas a ver cuánto queda.</p>'
       : '';
   }
   const cuenta = (usado, maximo) => {
@@ -6592,11 +6598,11 @@ function loQueQueda({ estado, fecha, hoy, ahora }) {
           <li><span>${etiqueta}</span><strong>${escapar(valor)}</strong></li>`;
   const bloques = familias.map(({ nombre, reglas, uso }) => {
     const filas = [];
-    if (reglas.porDia) filas.push(fila(esHoy ? 'Hoy' : 'Ese día', cuenta(uso.dia, reglas.porDia)));
-    if (reglas.porSemana) filas.push(fila(esHoy ? 'Últimos 7 días' : 'Los 7 días hasta ese', cuenta(uso.semana, reglas.porSemana)));
-    const tope = consumosPorMes(reglas);
-    if (tope) filas.push(fila(esHoy ? 'Consumos este mes' : 'Consumos ese mes', cuenta(uso.consumosDelMes, tope)));
-    if (reglas.diasPorMes) filas.push(fila(esHoy ? 'Días este mes' : 'Días ese mes', cuenta(uso.diasDelMes, reglas.diasPorMes)));
+    // Hoy, los días disponibles van arriba de todo, en grande (D-042): acá
+    // no se repiten. Otro día, lo usado va acá.
+    if (!esHoy && reglas.diasPorSemana) filas.push(fila('Días en los 7 hasta ese', cuenta(uso.diasDeLaSemana, reglas.diasPorSemana)));
+    if (!esHoy && reglas.diasPorMes) filas.push(fila('Días ese mes', cuenta(uso.diasDelMes, reglas.diasPorMes)));
+    if (reglas.porDia) filas.push(fila(esHoy ? 'Consumos hoy' : 'Consumos ese día', cuenta(uso.dia, reglas.porDia)));
     if (uso.horas) filas.push(fila(`${reglas.horasEntreTomas} h entre tomas`, horasEnPalabras(uso.horas)));
     // Otro día, con solo la regla de horas, no tiene nada que mostrar.
     if (filas.length === 0) return '';
@@ -6612,10 +6618,38 @@ function loQueQueda({ estado, fecha, hoy, ahora }) {
       </div>`;
   }).join('');
   if (bloques === '') return '';
-  const aproximado = familias.some((f) => f.reglas.porSemana) ? `
-      <p class="suave">${TOPE_DEL_MES}</p>` : '';
   return `
-      <p class="suave">Según las reglas que fijaste en Tratamientos:</p>${bloques}${aproximado}`;
+      <p class="suave">Según las reglas que fijaste en Tratamientos:</p>${bloques}`;
+}
+
+/**
+ * **Los días de rescate disponibles**, arriba de todo en el Día de hoy: lo que
+ * el usuario pidió que más se vea (D-042). Por cada familia con la regla de
+ * días en 7 o la de días por mes, cuántos días quedan, en números grandes.
+ *
+ * Solo hoy: "disponible" es de ahora. Y solo las familias con alguna de esas
+ * dos reglas. Pasarse da 0 y dice cuántos se anotaron, sin color (regla 6).
+ */
+function tarjetaDeDisponibles({ estado, hoy }) {
+  const familias = reglasDelDia(estado, hoy).filter((f) => f.reglas.diasPorSemana || f.reglas.diasPorMes);
+  if (familias.length === 0) return '';
+  const indicador = (usado, maximo, donde) => `
+          <div class="indicador">
+            <strong class="cifra">${Math.max(0, maximo - usado)}</strong>
+            <span>de ${maximo === 1 ? '1 día' : `${maximo} días`} ${donde}${usado > maximo ? ` · anotados ${usado}` : ''}</span>
+          </div>`;
+  const bloques = familias.map(({ nombre, reglas, uso }) => `
+      <div class="familia-disponible">
+        <h3>${escapar(nombre)}</h3>
+        <div class="indicadores">${reglas.diasPorSemana ? indicador(uso.diasDeLaSemana, reglas.diasPorSemana, 'en los últimos 7') : ''}${reglas.diasPorMes ? indicador(uso.diasDelMes, reglas.diasPorMes, 'este mes') : ''}
+        </div>
+      </div>`).join('');
+  return `
+    <section class="tarjeta disponibles" id="disponibles">
+      <h2>Días de rescate disponibles</h2>${bloques}
+      <p class="suave">Según las reglas que fijaste en Tratamientos. Cuenta los días con alguna
+        toma de la familia, de cualquier marca.</p>
+    </section>`;
 }
 
 /** Cuándo se cumplen las horas desde la última toma, en palabras. */

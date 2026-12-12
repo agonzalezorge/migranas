@@ -71,20 +71,21 @@ nombre del medicamento **es** el de una familia (el de cada columna del Excel),
 nunca adivinando por una marca. Los crónicos no tienen familia.
 
 **RN-13 · Las reglas de cada familia las fija el usuario, y la app solo cuenta.**
-Decidido por el usuario el 2026-12-12 (D-032): cada familia puede tener hasta
-cuatro reglas, todas opcionales — **consumos por día**, **consumos en los
-últimos 7 días** (el día y los seis anteriores), **horas entre tomas** y **días
-por mes** con alguna toma (RN-07). Ninguna viene de fábrica. El Día de **hoy**
-muestra cuánto queda de cada una ("quedan 1 de 2") y a qué hora se cumplen las
-horas desde la última toma con hora; un día pasado muestra lo usado ("1 de 2"),
-sin "quedan". Pasarse no pinta nada de rojo ni frena nada (RN-05): dice
-"quedan 0 de 2 · anotadas 3". Ver D-038.
+Decidido por el usuario el 2026-12-12 (D-032, D-042): cada familia puede tener
+hasta cuatro reglas, todas opcionales y en este orden — **días con consumo en
+los últimos 7 días** (el día y los seis anteriores), **días con consumo por
+mes** (RN-07), **consumos por día** (muchos no la tienen) y **horas entre
+tomas**. Las de días cuentan días, no consumos: tres pastillas en un día son un
+día. Ninguna viene de fábrica.
 
-**No hay regla de consumos por mes**: decidido por el usuario el 2026-12-12
-(D-041), el tope del mes es el de 7 días × 4,5, redondeado hacia abajo, y la
-app dice cada vez que es una cuenta aproximada. Se ve en el Día ("Consumos
-este mes") y en el Mes, que en el mes en curso dice también cuánto queda del
-mes y de los últimos 7 días.
+Lo que más se ve en el Día de **hoy** son **los días de rescate disponibles**:
+una tarjeta arriba de todo con, por familia, cuántos días quedan en los últimos
+7 y en el mes, en números grandes. La tarjeta de tomas dice lo que queda de
+consumos hoy y a qué hora se cumplen las horas desde la última toma con hora.
+Un día pasado muestra lo usado ("1 de 2"), sin "quedan" ni tarjeta de
+disponibles. El Mes en curso dice cuántos días quedan del mes y de los últimos
+7. Pasarse no pinta nada de rojo ni frena nada (RN-05): dice "0" y cuántos se
+anotaron. Ver D-038, D-042.
 
 **RN-02 · Un día sin anotar no se cuenta como cero, nunca.** Dicho por el usuario
 el 2026-12-11: *"quiero que se distinga un 0 de un NA al calcular promedios; los
@@ -174,7 +175,7 @@ importación no pueda conocer.
 | # | Caso | Estado |
 |---|---|---|
 | CU-01 | Anotar el nivel de dolor del día | **Hecho** (v0.6.0; comentario y etiquetas, v0.16.0; varios horarios, v0.23.0) |
-| CU-02 | Anotar una toma de medicación de rescate | **Hecho** (v0.8.0; familias, v0.24.0; reglas y lo disponible, v0.25.0; agregar una marca, v0.27.0) |
+| CU-02 | Anotar una toma de medicación de rescate | **Hecho** (v0.8.0; familias, v0.24.0; reglas y lo disponible, v0.25.0; agregar una marca, v0.27.0; reglas de días y disponibles arriba, v0.29.0) |
 | CU-03 | Marcar un tratamiento crónico por período | **Hecho** (v0.12.0) |
 | CU-04 | Escribir el comentario del día | **Hecho** (v0.16.0) |
 | CU-05 | Ver el mes: calendario y resumen | **Hecho** (v0.10.0; el bloque de medicación, v0.13.0) |

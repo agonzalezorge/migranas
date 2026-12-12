@@ -112,9 +112,9 @@ test('borrar un día que no estaba anotado lo dice, en vez de no hacer nada', ()
 test('el estado lleva la versión del modelo', () => {
   assert.equal(estadoVacio().version, VERSION_DEL_MODELO);
   // 2 desde T-023 (los horarios), 3 desde T-024 (las familias), 4 desde T-025
-  // (las reglas). Subirla sin una conversión en la lectura dejaría afuera los
-  // datos de la forma anterior.
-  assert.equal(VERSION_DEL_MODELO, 4);
+  // (las reglas), 5 desde T-029 (los días en 7). Subirla sin una conversión
+  // en la lectura dejaría afuera los datos de la forma anterior.
+  assert.equal(VERSION_DEL_MODELO, 5);
 });
 
 test('cada nivel de 0 a 5 se acepta', () => {
@@ -265,24 +265,26 @@ test('un medicamento crónico no se puede anotar como toma de rescate', () => {
 test('las reglas de una familia las fija el usuario, y se empieza sin ninguna (RN-07)', () => {
   let estado = estadoVacio();
   assert.deepEqual(estado.reglas, {});
-  estado = bien(fijarReglas(estado, 'triptanes', { porDia: 2, porSemana: 4, horasEntreTomas: null, diasPorMes: 8 }));
-  assert.deepEqual(estado.reglas, { triptanes: { porDia: 2, porSemana: 4, diasPorMes: 8 } }, 'la regla en null no se guarda');
+  estado = bien(fijarReglas(estado, 'triptanes', { porDia: 2, diasPorSemana: 4, horasEntreTomas: null, diasPorMes: 8 }));
+  assert.deepEqual(estado.reglas, { triptanes: { porDia: 2, diasPorSemana: 4, diasPorMes: 8 } }, 'la regla en null no se guarda');
   estado = bien(fijarReglas(estado, 'antiinflamatorios', { horasEntreTomas: 6 }));
   assert.deepEqual(Object.keys(estado.reglas), ['triptanes', 'antiinflamatorios']);
   // Todas en null: la familia queda sin reglas, y no se guarda vacía.
-  estado = bien(fijarReglas(estado, 'triptanes', { porDia: null, porSemana: null, horasEntreTomas: null, diasPorMes: null }));
+  estado = bien(fijarReglas(estado, 'triptanes', { porDia: null, diasPorSemana: null, horasEntreTomas: null, diasPorMes: null }));
   assert.deepEqual(estado.reglas, { antiinflamatorios: { horasEntreTomas: 6 } });
 });
 
 test('una regla fuera de rango, desconocida o de una familia que no existe se rechaza', () => {
-  assert.deepEqual(REGLAS.map((r) => [r.campo, r.hasta]), [['porDia', 50], ['porSemana', 350], ['horasEntreTomas', 168], ['diasPorMes', 31]]);
-  for (const [campo, malo] of [['porDia', 0], ['porDia', 51], ['porSemana', 351], ['horasEntreTomas', 169], ['diasPorMes', 32], ['diasPorMes', 2.5], ['porDia', '2']]) {
+  assert.deepEqual(REGLAS.map((r) => [r.campo, r.hasta]), [['diasPorSemana', 7], ['diasPorMes', 31], ['porDia', 50], ['horasEntreTomas', 168]],
+    'en el orden que pidió el usuario (D-042)');
+  for (const [campo, malo] of [['porDia', 0], ['porDia', 51], ['diasPorSemana', 8], ['diasPorSemana', 0], ['horasEntreTomas', 169], ['diasPorMes', 32], ['diasPorMes', 2.5], ['porDia', '2']]) {
     assert.match(mal(fijarReglas(estadoVacio(), 'triptanes', { [campo]: malo })), /tiene que ser un número entero de 1 a/, `${campo} ${malo}`);
   }
-  for (const [campo, bueno] of [['porDia', 1], ['porDia', 50], ['porSemana', 350], ['horasEntreTomas', 168], ['diasPorMes', 31]]) {
+  for (const [campo, bueno] of [['porDia', 1], ['porDia', 50], ['diasPorSemana', 7], ['diasPorSemana', 1], ['horasEntreTomas', 168], ['diasPorMes', 31]]) {
     bien(fijarReglas(estadoVacio(), 'triptanes', { [campo]: bueno }));
   }
   assert.match(mal(fijarReglas(estadoVacio(), 'triptanes', { otra: 3 })), /regla desconocida: "otra"/);
+  assert.match(mal(fijarReglas(estadoVacio(), 'triptanes', { porSemana: 4 })), /regla desconocida: "porSemana"/, 'la de consumos en 7 días ya no existe');
   assert.match(mal(fijarReglas(estadoVacio(), 'opioides', { porDia: 2 })), /"opioides" no es una familia/);
   assert.deepEqual(validarReglas(null), ['Las reglas no tienen forma de reglas.']);
   assert.deepEqual(validarReglas([1]), ['Las reglas no tienen forma de reglas.']);

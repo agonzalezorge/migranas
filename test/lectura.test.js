@@ -273,7 +273,7 @@ test('un día de la forma 1 con sus dos horas se lee como un horario, sin perder
   });
   assert.deepEqual(incidencias, [], 'la conversión no pierde nada: no hay nada que avisar');
   assert.equal(descartados, 0);
-  assert.equal(estado.version, 4, 'lo leído queda en la forma de ahora, y así se guarda');
+  assert.equal(estado.version, 5, 'lo leído queda en la forma de ahora, y así se guarda');
 });
 
 test('un fin sin inicio de la forma 1 sigue sin leerse, con el motivo', () => {
@@ -413,3 +413,39 @@ test('las reglas leídas son una copia', () => {
   assert.equal(guardado.reglas.triptanes.porDia, 2);
 });
 
+
+// ── La forma 4: la regla de consumos en 7 días se va (T-029) ──
+
+test('la regla de consumos en 7 días de la forma 4 se saca, con el número que tenía; las demás quedan', () => {
+  const guardado = { ...ida(estadoVacio()), version: 4, reglas: {
+    triptanes: { porDia: 2, porSemana: 4, diasPorMes: 8 },
+    analgesicos: { porSemana: 6 },
+    antiinflamatorios: { horasEntreTomas: 6 },
+  } };
+  const { estado, incidencias, descartados } = leerGuardado(guardado);
+  assert.deepEqual(estado.reglas, { triptanes: { porDia: 2, diasPorMes: 8 }, antiinflamatorios: { horasEntreTomas: 6 } },
+    'una familia que solo tenía esa regla queda sin reglas');
+  assert.equal(descartados, 0, 'no es un dato roto: es una regla que ya no existe');
+  assert.deepEqual(incidencias, [
+    'Triptanes tenía la regla de 4 consumos en 7 días. Esa regla ya no existe: ahora la de 7 días cuenta días con consumo. Fijala en Tratamientos.',
+    'Analgésicos u otros tenía la regla de 6 consumos en 7 días. Esa regla ya no existe: ahora la de 7 días cuenta días con consumo. Fijala en Tratamientos.',
+  ]);
+  assert.equal(estado.version, 5);
+  assert.equal(guardado.reglas.triptanes.porSemana, 4, 'lo guardado no se toca al leer');
+});
+
+test('en la forma 5, "porSemana" es una regla desconocida, no la vieja', () => {
+  const guardado = { ...ida(estadoVacio()), reglas: { triptanes: { porSemana: 4, diasPorSemana: 2 } } };
+  const { estado, incidencias, descartados } = leerGuardado(guardado);
+  assert.deepEqual(estado.reglas, {});
+  assert.equal(descartados, 1);
+  assert.match(incidencias[0], /regla desconocida: "porSemana"/);
+});
+
+test('en la forma 4, unas reglas que no son un objeto siguen rechazándose por su forma', () => {
+  for (const malas of [null, 'x', 4]) {
+    const { descartados, incidencias } = leerGuardado({ ...ida(estadoVacio()), version: 4, reglas: { triptanes: malas } });
+    assert.equal(descartados, 1, String(malas));
+    assert.match(incidencias[0], /Triptanes: Las reglas no tienen forma de reglas/);
+  }
+});

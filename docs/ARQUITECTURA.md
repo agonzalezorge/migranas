@@ -126,7 +126,7 @@ queda la versión anterior— y sirve `public/` con las cabeceras de
   tratamientos: [{ id, medicamento, dosis, inicio, fin: fecha | null }],
   medicamentos: [{ nombre, tipo: 'rescate' | 'crónico',
                   familia: 'antiinflamatorios' | 'triptanes' | 'analgesicos' | null }],
-  reglas:       { triptanes: { porDia, porSemana, horasEntreTomas, diasPorMes } }, // todas opcionales
+  reglas:       { triptanes: { diasPorSemana, diasPorMes, porDia, horasEntreTomas } }, // todas opcionales
   sintomas:     ['…'],                 // el catálogo de botones (D-016)
   siguienteId:  n,
 }
@@ -150,6 +150,11 @@ pierden `maximoMensual`. Si lo guardado no trae `reglas`, la lectura arma la
 rescate, solo cuando hay uno solo distinto; si hay dos distintos, o el
 medicamento no tiene familia, no inventa nada y lo dice en una incidencia
 (D-038).
+
+**La forma 5 (T-029)**: la regla `porSemana` (consumos en 7 días) se
+reemplaza por `diasPorSemana` (días con consumo en 7 días). Una no se
+convierte en la otra, así que la lectura de la forma 4 saca `porSemana` y deja
+una incidencia con el número que tenía (D-042).
 
 
 Las operaciones (`anotarDia`, `agregarToma`, `cambiarDosis`, …) reciben un

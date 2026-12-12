@@ -13,7 +13,7 @@ import { formatearMes, formatearFechaLarga, formatearFechaCorta } from '../../co
 import { resumenDelMes, moverMes, mesDe, formatearDecimal } from '../../core/mes.js';
 import { medicacionDelMes } from '../../core/medicacion.js';
 import { usoDeLaFamilia } from '../../core/reglas.js';
-import { FAMILIAS, consumosPorMes, SEMANAS_POR_MES } from '../../core/modelo.js';
+import { FAMILIAS } from '../../core/modelo.js';
 import { describirRango } from '../../core/tratamientos.js';
 
 const DIAS_CORTOS = ['lu', 'ma', 'mi', 'ju', 'vi', 'sá', 'do'];
@@ -119,17 +119,13 @@ function tarjetaDeResumen(r) {
     </section>`;
 }
 
-/** Lo que se aclara cada vez que se muestra el tope de consumos del mes (T-028). */
-export const TOPE_DEL_MES = `Los consumos del mes se cuentan contra los de 7 días × ${String(SEMANAS_POR_MES).replace('.', ',')}: una cuenta aproximada, no una regla de tu médico.`;
-
 /**
  * La medicación del mes (CU-08), **por familia** (RN-12, T-026): dos marcas de
- * triptán son triptanes. Días y consumos, cada uno contra su tope si la
- * familia lo tiene: los días contra la regla de días por mes, los consumos
- * contra la de 7 días × 4,5 (T-028).
+ * triptán son triptanes. Días con medicación contra la regla de días por mes
+ * si la familia la tiene, y consumos (D-042: ya no hay tope de consumos).
  *
- * **En el mes en curso, además, lo que queda** —del mes y de los últimos 7
- * días—, y aparecen también las familias con reglas que todavía no tienen
+ * **En el mes en curso, además, lo que queda** —de los días del mes y de los
+ * días de los últimos 7 (T-028, D-042)—, y aparecen también las familias con reglas que todavía no tienen
  * tomas: lo que queda de ellas es todo. Un mes que ya pasó no tiene "queda".
  *
  * **Sin color ni aviso al llegar al máximo** (RN-05): `8/8` se muestra igual
@@ -150,7 +146,6 @@ function tarjetaDeMedicacion({ rescate, cronicos, estado, hoy, esElActual }) {
   const lista = grupos.length === 0 ? ''
     : `<ul class="medicamentos-mes">${grupos.map((g) => familiaDelMes(g, { estado, hoy, esElActual })).join('')}
       </ul>`;
-  const aproximado = grupos.some((g) => consumosPorMes(estado.reglas[g.familia])) ? `<p class="suave">${TOPE_DEL_MES}</p>` : '';
   const sinFamilia = rescate.some((g) => g.familia === null)
     ? '<p class="suave">Un medicamento sin familia se cuenta solo. Su familia se elige en Tratamientos.</p>'
     : '';
@@ -164,7 +159,6 @@ function tarjetaDeMedicacion({ rescate, cronicos, estado, hoy, esElActual }) {
       <h2>Medicación</h2>
       ${ninguna}
       ${lista}
-      ${aproximado}
       ${sinFamilia}
       <h3>Tratamientos crónicos</h3>
       ${listaCronicos}
@@ -179,16 +173,16 @@ function contraElTope(usado, tope, esElActual) {
 
 function familiaDelMes(g, { estado, hoy, esElActual }) {
   const reglas = g.familia === null ? null : estado.reglas[g.familia];
-  const semana = esElActual && reglas?.porSemana
+  const semana = esElActual && reglas?.diasPorSemana
     ? `
-            <li><span>Últimos 7 días</span><strong>${contraElTope(usoDeLaFamilia(estado, g.familia, hoy).semana, reglas.porSemana, true)}</strong></li>`
+            <li><span>Días en los últimos 7</span><strong>${contraElTope(usoDeLaFamilia(estado, g.familia, hoy).diasDeLaSemana, reglas.diasPorSemana, true)}</strong></li>`
     : '';
   return `
         <li>
           <h3>${escapar(g.nombre)}${g.familia === null ? ' <span class="suave">(sin familia)</span>' : ''}</h3>
           <ul class="cuentas">
-            <li><span>Días con medicación</span><strong>${contraElTope(g.dias, g.maximo, esElActual)}</strong></li>
-            <li><span>Consumos</span><strong>${contraElTope(g.consumos, consumosPorMes(reglas), esElActual)}</strong></li>${semana}
+            <li><span>Días con medicación</span><strong>${contraElTope(g.dias, g.maximo, esElActual)}</strong></li>${semana}
+            <li><span>Consumos</span><strong>${g.consumos}</strong></li>
           </ul>
         </li>`;
 }

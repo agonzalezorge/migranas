@@ -103,10 +103,10 @@ function nuevaMarca(g, { apagado, formulario, mensaje }) {
 
 /** Las etiquetas de cada regla en el formulario. */
 const ETIQUETAS_DE_REGLAS = {
-  porDia: 'Consumos por día',
-  porSemana: 'Consumos en los últimos 7 días',
+  diasPorSemana: 'Días con consumo en los últimos 7 días',
+  diasPorMes: 'Días con consumo por mes',
+  porDia: 'Consumos por día (si no tenés, vacío)',
   horasEntreTomas: 'Horas entre tomas',
-  diasPorMes: 'Días por mes con alguna toma',
 };
 
 /**

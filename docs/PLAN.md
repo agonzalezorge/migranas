@@ -198,6 +198,13 @@ consumos del mes sacado de la regla de 7 días × 4,5; y en las etiquetas, el
 día siguiente además de los días con la etiqueta y los demás (D-041). 609
 tests, ronda de mutaciones limpia, recorrido a 390 y 320 px.
 
+**2026-12-12 · v0.29.0** — T-029 hecha, pedida por el usuario: las reglas
+pasan a ser días con consumo en 7 días, días con consumo por mes, consumos por
+día y horas entre tomas; la de consumos en 7 días y el tope del mes × 4,5 se
+van. Arriba del Día de hoy, los días de rescate disponibles en grande. La
+forma de los datos sube a la 5 (D-042). 610 tests, ronda de mutaciones limpia,
+recorrido a 390 y 320 px con datos de la forma 4.
+
 ## El orden, y su motivo
 
 Primero lo que hace que los datos existan y no se pierdan (T-001 a T-005).
@@ -235,6 +242,7 @@ se pierden al recargar no sirve de nada.
 | T-026 | El consumo de rescate en el Día, el Mes y la Evolución | **Hecha** (v0.26.0) | T-024, T-025 |
 | T-027 | Agregar una marca desde Tratamientos | **Hecha** (v0.27.0) | T-024 |
 | T-028 | Lo que queda en 7 días y en el mes, en Día y Mes; el día siguiente de cada etiqueta | **Hecha** (v0.28.0) | T-025, T-014 |
+| T-029 | Reglas de días (en 7 y por mes), y los días disponibles arriba del Día | **Hecha** (v0.29.0) | T-028 |
 
 ## La segunda tanda (2026-12-12)
 

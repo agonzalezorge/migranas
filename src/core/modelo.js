@@ -30,7 +30,7 @@ import { normalizar } from './texto.js';
  * La versión de la forma de los datos. Sube cuando la forma cambia, y la lectura
  * (T-003) usa este número para saber qué migración aplicar a un estado viejo.
  */
-export const VERSION_DEL_MODELO = 4;
+export const VERSION_DEL_MODELO = 5;
 // 1 → 2 (T-023): las dos horas sueltas del día (`horaInicio`, `horaFin`) pasan a
 // ser una lista de horarios, `horarios: [{ inicio, fin }]`, para poder anotar
 // dos dolores separados en un mismo día. La lectura convierte lo viejo.
@@ -40,6 +40,9 @@ export const VERSION_DEL_MODELO = 4;
 // 3 → 4 (T-025): las reglas pasan a ser de cada familia (`reglas`), y el
 // máximo de días por mes de cada medicamento (`maximoMensual`) se va. La
 // lectura lo pasa a su familia cuando no hay duda (D-038).
+// 4 → 5 (T-029): la regla de consumos en 7 días (`porSemana`) se reemplaza por
+// la de días con consumo en 7 días (`diasPorSemana`). No se puede convertir:
+// la lectura la saca y dice cuál era (D-042).
 
 /** Los dos tipos de medicamento. Separados porque se cuentan distinto (CU-03). */
 export const TIPOS_DE_MEDICAMENTO = ['rescate', 'crónico'];
@@ -415,40 +418,26 @@ function asegurarMedicamento(estado, nombre, tipo) {
 
 /**
  * Las cuatro reglas que puede tener una familia de rescate, con el rango de
- * cada una. **La app no trae ninguna de fábrica** (RN-07): las fija el usuario
- * con lo que le dijo su médico, y una que no fijó no existe.
+ * cada una, en el orden en que las pidió el usuario (D-042). **La app no trae
+ * ninguna de fábrica** (RN-07): las fija el usuario con lo que le dijo su
+ * médico, y una que no fijó no existe.
  *
- * - `porDia`: consumos en un mismo día.
- * - `porSemana`: consumos en los **últimos 7 días**, contando el del día (una
- *   ventana que se corre, no la semana del calendario; D-032).
- * - `horasEntreTomas`: cuántas horas desde la última toma.
+ * - `diasPorSemana`: días con alguna toma en los **últimos 7 días**, contando
+ *   el del día (una ventana que se corre, no la semana del calendario; D-032).
+ *   Son días, no consumos: tres pastillas en un día son un día.
  * - `diasPorMes`: días con alguna toma en el mes del calendario (RN-07).
+ * - `porDia`: consumos en un mismo día. Muchos no tienen esta regla.
+ * - `horasEntreTomas`: cuántas horas desde la última toma.
  *
  * Los topes de arriba no son un límite de filas (regla 4): son lo que el
- * número puede querer decir. Un mes no tiene 32 días.
+ * número puede querer decir. Un mes no tiene 32 días, ni 7 días tienen 8.
  */
 export const REGLAS = [
+  { campo: 'diasPorSemana', nombre: 'días con consumo en 7 días', hasta: 7 },
+  { campo: 'diasPorMes', nombre: 'días con consumo por mes', hasta: 31 },
   { campo: 'porDia', nombre: 'consumos por día', hasta: 50 },
-  { campo: 'porSemana', nombre: 'consumos en 7 días', hasta: 350 },
   { campo: 'horasEntreTomas', nombre: 'horas entre tomas', hasta: 168 },
-  { campo: 'diasPorMes', nombre: 'días por mes', hasta: 31 },
 ];
-
-/**
- * Cuántas semanas tiene un mes para el tope de consumos del mes (T-028). El
- * usuario no tiene una regla de consumos por mes: pidió calcularla con la de
- * 7 días, "tipo semana × 4,5". Es una cuenta aproximada, y la pantalla lo dice.
- */
-export const SEMANAS_POR_MES = 4.5;
-
-/**
- * El tope de consumos de un mes, sacado de la regla de 7 días: `porSemana ×
- * 4,5`, **redondeado hacia abajo** (un consumo es una unidad entera), o `null`
- * si no hay regla de 7 días.
- */
-export function consumosPorMes(reglas) {
-  return reglas?.porSemana ? Math.floor(reglas.porSemana * SEMANAS_POR_MES) : null;
-}
 
 /** Revisa las reglas de una familia. Devuelve la lista de problemas. */
 export function validarReglas(reglas) {
@@ -468,7 +457,7 @@ export function validarReglas(reglas) {
 }
 
 /**
- * Fija las reglas de una familia, todas juntas: `{ porDia: 2, porSemana: null }`.
+ * Fija las reglas de una familia, todas juntas: `{ porDia: 2, diasPorSemana: null }`.
  * `null` saca esa regla; una familia sin ninguna no queda guardada.
  */
 export function fijarReglas(estado, familia, reglas) {

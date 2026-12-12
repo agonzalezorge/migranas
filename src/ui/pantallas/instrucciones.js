@@ -103,15 +103,14 @@ export function dibujarInstrucciones() {
         puede escribir en el Día al anotar la toma: ahí queda sin familia hasta
         que elijas una en Tratamientos, y la app te lo recuerda.</p>
         <p><strong>Las reglas</strong>: en Tratamientos, cada familia tiene
-        <strong>Fijar las reglas</strong>: cuántos consumos por día, cuántos en
-        los últimos 7 días, cuántas horas entre tomas y en cuántos días del mes.
-        Ponés las que te indicó tu médico; una vacía no cuenta. Con reglas, el
-        Día muestra los consumos de cada familia y, hoy, cuánto queda de cada
-        una y a qué hora se cumplen las horas desde la última toma.</p>
-        <p>No hay una regla de consumos por mes: si fijaste la de 7 días, el mes
-        se cuenta contra esa por 4,5 (con 4 en 7 días, 18 en el mes). Es una
-        cuenta aproximada, no algo que te haya dicho tu médico. La app cuenta:
-        no te avisa ni te frena.</p>
+        <strong>Fijar las reglas</strong>: en cuántos días de los últimos 7 y en
+        cuántos días del mes podés tomar algo de esa familia, cuántos consumos
+        por día (si tu médico no te dio un número, dejalo vacío) y cuántas horas
+        entre tomas. Una regla vacía no cuenta.</p>
+        <p>Con las reglas de días, el Día de hoy empieza por <strong>Días de
+        rescate disponibles</strong>: cuántos días te quedan en los últimos 7 y
+        en el mes. Cuenta días, no pastillas: tres en un día son un día. La app
+        cuenta: no te avisa ni te frena.</p>
       `)}
 
       ${seccion('5 · Los tratamientos crónicos', `
@@ -139,7 +138,7 @@ export function dibujarInstrucciones() {
         <p>Y la <strong>Medicación</strong> del mes, por familia: en cuántos días
         tomaste algo de esa familia y cuántas unidades en total, con todas sus
         marcas juntas, contra sus reglas: <strong>3/8</strong>. En el mes en
-        curso, además, cuánto queda del mes y de los últimos 7 días. La app no
+        curso, además, cuántos días quedan del mes y de los últimos 7. La app no
         te avisa ni te frena. Un medicamento sin familia se cuenta solo.</p>
       `)}
 

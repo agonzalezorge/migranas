@@ -12,7 +12,7 @@
 
 import { formatearFechaLarga, formatearFechaCorta, sumarDias, diasEntre } from '../../core/fechas.js';
 import { escapar } from '../../core/html.js';
-import { duracionEnMinutos, cruzaLaMedianoche, consumosPorMes } from '../../core/modelo.js';
+import { duracionEnMinutos, cruzaLaMedianoche } from '../../core/modelo.js';
 import { reglasDelDia } from '../../core/reglas.js';
 import { consumoPorFamilia } from '../../core/medicacion.js';
 import { SIN_DOLOR, NIVEL_MAXIMO } from '../../core/escala.js';
@@ -21,7 +21,7 @@ import { normalizar } from '../../core/texto.js';
 import { dibujarDatos } from './datos.js';
 import { dibujarMensaje } from './mensaje.js';
 import { dibujarImportacion } from './importar.js';
-import { dibujarMes, TOPE_DEL_MES } from './mes.js';
+import { dibujarMes } from './mes.js';
 import { dibujarTratamientos } from './tratamientos.js';
 import { dibujarEvolucion } from './evolucion.js';
 import { dibujarSemana } from './semana.js';
@@ -73,6 +73,7 @@ export function dibujarInicio({
     ${dibujarInstrucciones()}`}
     ${pantalla !== 'dia' ? '' : `
     ${Object.keys(estado.dias).length === 0 ? primeraVez() : ''}
+    ${fecha === hoy ? tarjetaDeDisponibles({ estado, hoy }) : ''}
     ${tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje: mensajePara('dia', mensaje) })}
     ${estado.dias[fecha] ? tarjetaDeDetalle({ fecha, estado, editable, horarioNuevo, mensaje: mensajePara('detalle', mensaje) }) : ''}
     ${tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje: mensajePara('tomas', mensaje) })}
@@ -378,7 +379,7 @@ function loQueQueda({ estado, fecha, hoy, ahora }) {
   const familias = reglasDelDia(estado, fecha, esHoy ? ahora : null);
   if (familias.length === 0) {
     return estado.medicamentos.some((m) => m.tipo === 'rescate')
-      ? '<p class="suave">Si fijás las reglas de cada familia en Tratamientos, acá vas a ver cuánto queda.</p>'
+      ? '<p class="suave">Si fijás las reglas de cada familia en Tratamientos, vas a ver cuánto queda.</p>'
       : '';
   }
   const cuenta = (usado, maximo) => {
@@ -390,11 +391,11 @@ function loQueQueda({ estado, fecha, hoy, ahora }) {
           <li><span>${etiqueta}</span><strong>${escapar(valor)}</strong></li>`;
   const bloques = familias.map(({ nombre, reglas, uso }) => {
     const filas = [];
-    if (reglas.porDia) filas.push(fila(esHoy ? 'Hoy' : 'Ese día', cuenta(uso.dia, reglas.porDia)));
-    if (reglas.porSemana) filas.push(fila(esHoy ? 'Últimos 7 días' : 'Los 7 días hasta ese', cuenta(uso.semana, reglas.porSemana)));
-    const tope = consumosPorMes(reglas);
-    if (tope) filas.push(fila(esHoy ? 'Consumos este mes' : 'Consumos ese mes', cuenta(uso.consumosDelMes, tope)));
-    if (reglas.diasPorMes) filas.push(fila(esHoy ? 'Días este mes' : 'Días ese mes', cuenta(uso.diasDelMes, reglas.diasPorMes)));
+    // Hoy, los días disponibles van arriba de todo, en grande (D-042): acá
+    // no se repiten. Otro día, lo usado va acá.
+    if (!esHoy && reglas.diasPorSemana) filas.push(fila('Días en los 7 hasta ese', cuenta(uso.diasDeLaSemana, reglas.diasPorSemana)));
+    if (!esHoy && reglas.diasPorMes) filas.push(fila('Días ese mes', cuenta(uso.diasDelMes, reglas.diasPorMes)));
+    if (reglas.porDia) filas.push(fila(esHoy ? 'Consumos hoy' : 'Consumos ese día', cuenta(uso.dia, reglas.porDia)));
     if (uso.horas) filas.push(fila(`${reglas.horasEntreTomas} h entre tomas`, horasEnPalabras(uso.horas)));
     // Otro día, con solo la regla de horas, no tiene nada que mostrar.
     if (filas.length === 0) return '';
@@ -410,10 +411,38 @@ function loQueQueda({ estado, fecha, hoy, ahora }) {
       </div>`;
   }).join('');
   if (bloques === '') return '';
-  const aproximado = familias.some((f) => f.reglas.porSemana) ? `
-      <p class="suave">${TOPE_DEL_MES}</p>` : '';
   return `
-      <p class="suave">Según las reglas que fijaste en Tratamientos:</p>${bloques}${aproximado}`;
+      <p class="suave">Según las reglas que fijaste en Tratamientos:</p>${bloques}`;
+}
+
+/**
+ * **Los días de rescate disponibles**, arriba de todo en el Día de hoy: lo que
+ * el usuario pidió que más se vea (D-042). Por cada familia con la regla de
+ * días en 7 o la de días por mes, cuántos días quedan, en números grandes.
+ *
+ * Solo hoy: "disponible" es de ahora. Y solo las familias con alguna de esas
+ * dos reglas. Pasarse da 0 y dice cuántos se anotaron, sin color (regla 6).
+ */
+function tarjetaDeDisponibles({ estado, hoy }) {
+  const familias = reglasDelDia(estado, hoy).filter((f) => f.reglas.diasPorSemana || f.reglas.diasPorMes);
+  if (familias.length === 0) return '';
+  const indicador = (usado, maximo, donde) => `
+          <div class="indicador">
+            <strong class="cifra">${Math.max(0, maximo - usado)}</strong>
+            <span>de ${maximo === 1 ? '1 día' : `${maximo} días`} ${donde}${usado > maximo ? ` · anotados ${usado}` : ''}</span>
+          </div>`;
+  const bloques = familias.map(({ nombre, reglas, uso }) => `
+      <div class="familia-disponible">
+        <h3>${escapar(nombre)}</h3>
+        <div class="indicadores">${reglas.diasPorSemana ? indicador(uso.diasDeLaSemana, reglas.diasPorSemana, 'en los últimos 7') : ''}${reglas.diasPorMes ? indicador(uso.diasDelMes, reglas.diasPorMes, 'este mes') : ''}
+        </div>
+      </div>`).join('');
+  return `
+    <section class="tarjeta disponibles" id="disponibles">
+      <h2>Días de rescate disponibles</h2>${bloques}
+      <p class="suave">Según las reglas que fijaste en Tratamientos. Cuenta los días con alguna
+        toma de la familia, de cualquier marca.</p>
+    </section>`;
 }
 
 /** Cuándo se cumplen las horas desde la última toma, en palabras. */

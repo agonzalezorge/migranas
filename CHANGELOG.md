@@ -4,6 +4,23 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.29.0 — 2026-12-12
+
+### Nuevo
+- **Días de rescate disponibles**, arriba de todo en el **Día** de hoy: por
+  familia, cuántos días te quedan en los últimos 7 y en el mes, en grande.
+- Las reglas de cada familia ahora son: **días con consumo en los últimos 7
+  días**, **días con consumo por mes**, **consumos por día** (opcional) y
+  **horas entre tomas**.
+
+### Cambios
+- La regla de "consumos en 7 días" deja de existir, y con ella el tope de
+  consumos del mes (7 días × 4,5). Si la tenías fijada, la app te avisa al
+  abrir cuál era su número para que fijes la nueva en Tratamientos.
+- El Mes en curso dice cuántos días quedan en los últimos 7, en lugar de
+  consumos.
+- Los datos guardados cambian de forma (versión 5).
+
 ## 0.28.0 — 2026-12-12
 
 ### Nuevo

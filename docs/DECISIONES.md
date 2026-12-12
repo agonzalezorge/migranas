@@ -836,3 +836,31 @@ demás días. Lo que respondió a las dudas, y cómo quedó:
   tiene la etiqueta, es "con", aunque el anterior también la tenga; si no la
   tiene y el anterior, anotado, sí, es "día siguiente"; si no, "demás". Un día
   anterior sin anotar no se sabe si tuvo la etiqueta: el día va a "demás".
+
+## D-042 · Reglas de días, y los días disponibles arriba del Día (usuario y agente, 2026-12-12)
+
+El usuario pidió que las reglas sean: máximo de días con consumo en los últimos
+7 días ("distinto de consumos en los 7 días"), máximo de días por mes con
+consumo, máximo de consumos por día ("puede quedar en blanco") y horas entre
+tomas; y que en el Día lo que más aparezca sean los días de consumo
+disponibles en el mes y en los últimos 7 días. Cómo quedó:
+
+- **Cuatro reglas, en el orden que las dijo**: `diasPorSemana` (1 a 7),
+  `diasPorMes` (1 a 31), `porDia` y `horasEntreTomas`. Las de días cuentan
+  fechas con alguna toma de la familia, de cualquier marca.
+- **La regla de consumos en 7 días se va**, y con ella el tope de consumos del
+  mes (× 4,5) de D-041, que salía de ella. El Mes sigue mostrando los consumos,
+  sin tope.
+- **Lo guardado con la regla vieja no se convierte**: cuatro consumos pueden
+  ser uno, dos o cuatro días, y elegir sería inventar una regla médica. La
+  lectura la saca y deja una incidencia con el número, para que el usuario
+  fije la nueva. No cuenta como dato roto: era válida cuando se guardó. La
+  forma de los datos sube a la 5, para que una app de la 4 no lea
+  `diasPorSemana` como una regla desconocida y la descarte al guardar.
+- **"Lo que más aparezca"**: una tarjeta **arriba de todo** en el Día de hoy,
+  antes del nivel de dolor, con dos números grandes por familia: días que
+  quedan en los últimos 7 y en el mes. Arriba porque es lo primero que se ve
+  al abrir; con números grandes porque es lo que se busca de un vistazo. Solo
+  hoy y solo las familias con alguna de esas dos reglas. La tarjeta de tomas
+  ya no las repite: dice los consumos de hoy y las horas.
+- Pasarse da 0 y dice cuántos se anotaron, sin color (RN-05).

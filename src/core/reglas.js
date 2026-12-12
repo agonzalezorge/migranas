@@ -1,8 +1,9 @@
 // Las reglas de cada familia de rescate (T-025): cuánto se usó y cuánto queda.
 //
 // Las reglas las fija el usuario con lo que le dijo su médico (RN-07). Acá
-// solo se cuenta: cuántos consumos hubo hoy, en los últimos 7 días, cuántos
-// días en el mes, y cuándo se cumplen las horas desde la última toma. **No se
+// solo se cuenta: cuántos días con consumo hubo en los últimos 7 días y en el
+// mes, cuántos consumos hoy, y cuándo se cumplen las horas desde la última
+// toma. **No se
 // interpreta** (regla 6): pasar una regla se muestra como un número más, sin
 // color, sin alarma y sin consejo.
 //
@@ -30,12 +31,11 @@ const suma = (tomas) => tomas.reduce((total, t) => total + t.cantidad, 0);
 /**
  * Lo usado de una familia **en una fecha**:
  *
- *   { dia, semana, consumosDelMes, diasDelMes, horas }
+ *   { dia, diasDeLaSemana, diasDelMes, horas }
  *
  * - `dia`: consumos de esa fecha.
- * - `semana`: consumos de esa fecha y los 6 anteriores (D-032).
- * - `consumosDelMes`: consumos del mes del calendario de esa fecha, **hasta esa
- *   fecha** (T-028): lo que había ese día, no lo que vino después.
+ * - `diasDeLaSemana`: fechas con alguna toma entre esa y las 6 anteriores
+ *   (D-032, D-042).
  * - `diasDelMes`: fechas con alguna toma en el mes del calendario de esa fecha.
  * - `horas`: solo si se da `ahora` (la hora de hoy, `HH:MM`) y la regla de
  *   horas existe; ver `horasDesdeLaUltima`.
@@ -47,8 +47,7 @@ export function usoDeLaFamilia(estado, familia, fecha, ahora = null) {
   const horas = estado.reglas[familia]?.horasEntreTomas;
   return {
     dia: suma(tomas.filter((t) => t.fecha === fecha)),
-    semana: suma(tomas.filter((t) => t.fecha >= desde && t.fecha <= fecha)),
-    consumosDelMes: suma(tomas.filter((t) => mesDe(t.fecha) === mes && t.fecha <= fecha)),
+    diasDeLaSemana: new Set(tomas.filter((t) => t.fecha >= desde && t.fecha <= fecha).map((t) => t.fecha)).size,
     diasDelMes: new Set(tomas.filter((t) => mesDe(t.fecha) === mes).map((t) => t.fecha)).size,
     horas: ahora && horas ? horasDesdeLaUltima(tomas, fecha, ahora, horas) : null,
   };
@@ -106,16 +105,18 @@ export function reglasDelDia(estado, fecha, ahora = null) {
     }));
 }
 
+const enPalabrasDias = (n) => (n === 1 ? '1 día' : `${n} días`);
+
 /**
- * Las reglas en palabras: "2 por día · 4 en 7 días · 4 h entre tomas · 8 días
- * por mes". Solo las que están.
+ * Las reglas en palabras, en su orden: "2 días en 7 · 8 días por mes · 2 por
+ * día · 4 h entre tomas". Solo las que están.
  */
 export function describirReglas(reglas) {
   const partes = [];
+  if (reglas?.diasPorSemana) partes.push(`${enPalabrasDias(reglas.diasPorSemana)} en 7`);
+  if (reglas?.diasPorMes) partes.push(`${enPalabrasDias(reglas.diasPorMes)} por mes`);
   if (reglas?.porDia) partes.push(`${reglas.porDia} por día`);
-  if (reglas?.porSemana) partes.push(`${reglas.porSemana} en 7 días`);
   if (reglas?.horasEntreTomas) partes.push(`${reglas.horasEntreTomas} h entre tomas`);
-  if (reglas?.diasPorMes) partes.push(`${reglas.diasPorMes} ${reglas.diasPorMes === 1 ? 'día' : 'días'} por mes`);
   return partes.join(' · ');
 }
 

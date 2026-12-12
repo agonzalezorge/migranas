@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { estadoVacio, agregarToma, fijarFamilia, fijarReglas, consumosPorMes } from '../src/core/modelo.js';
+import { estadoVacio, agregarToma, fijarFamilia, fijarReglas } from '../src/core/modelo.js';
 import { usoDeLaFamilia, reglasDelDia, describirReglas, escribirReglas } from '../src/core/reglas.js';
 
 const HOY = '2026-12-11';
@@ -28,13 +28,14 @@ test('las marcas de una familia suman juntas; las de otra familia y las sin fami
   assert.equal(usoDeLaFamilia(e, 'analgesicos', HOY).dia, 0);
 });
 
-test('los 7 días son el día y los 6 anteriores, una ventana que se corre', () => {
+test('los días de los últimos 7: fechas con alguna toma, el día y los 6 anteriores (D-042)', () => {
   const e = con({
-    tomas: [['2026-12-04', null, 'Triptanes'], ['2026-12-05', null, 'Triptanes', 2], ['2026-12-11', null, 'Triptanes'], ['2026-12-12', null, 'Triptanes']],
+    tomas: [['2026-12-04', null, 'Triptanes'], ['2026-12-05', null, 'Triptanes', 2], ['2026-12-05', '20:00', 'Triptanes'],
+      ['2026-12-11', null, 'Triptanes'], ['2026-12-12', null, 'Triptanes']],
   });
-  assert.equal(usoDeLaFamilia(e, 'triptanes', HOY).semana, 3, 'del 5 al 11: no el 4, no el 12');
-  assert.equal(usoDeLaFamilia(e, 'triptanes', '2026-12-10').semana, 3, 'del 4 al 10');
-  assert.equal(usoDeLaFamilia(e, 'triptanes', '2026-12-03').semana, 0);
+  assert.equal(usoDeLaFamilia(e, 'triptanes', HOY).diasDeLaSemana, 2, 'del 5 al 11: no el 4, no el 12; el 5 es un día con tres consumos');
+  assert.equal(usoDeLaFamilia(e, 'triptanes', '2026-12-10').diasDeLaSemana, 2, 'del 4 al 10');
+  assert.equal(usoDeLaFamilia(e, 'triptanes', '2026-12-03').diasDeLaSemana, 0);
 });
 
 test('los días del mes son fechas con alguna toma, en el mes del calendario', () => {
@@ -103,21 +104,21 @@ test('las reglas del día: solo las familias con alguna regla, en su orden', () 
 });
 
 test('las reglas en palabras, solo las que hay', () => {
-  assert.equal(describirReglas({ porDia: 2, porSemana: 4, horasEntreTomas: 6, diasPorMes: 8 }), '2 por día · 4 en 7 días · 6 h entre tomas · 8 días por mes');
-  assert.equal(describirReglas({ diasPorMes: 1 }), '1 día por mes');
+  assert.equal(describirReglas({ porDia: 2, diasPorSemana: 3, horasEntreTomas: 6, diasPorMes: 8 }), '3 días en 7 · 8 días por mes · 2 por día · 6 h entre tomas');
+  assert.equal(describirReglas({ diasPorMes: 1, diasPorSemana: 1 }), '1 día en 7 · 1 día por mes');
   assert.equal(describirReglas({}), '');
   assert.equal(describirReglas(undefined), '');
 });
 
 // ── Escribirlas desde el formulario ──
 
-const vacias = { porDia: '', porSemana: '', horasEntreTomas: '', diasPorMes: '' };
+const vacias = { diasPorSemana: '', diasPorMes: '', porDia: '', horasEntreTomas: '' };
 
 test('escribir las reglas: los campos vacíos no son regla, y se dice cómo quedaron', () => {
   const r = escribirReglas(estadoVacio(), 'triptanes', { ...vacias, porDia: ' 2 ', diasPorMes: '8' });
   assert.equal(r.ok, true);
   assert.deepEqual(r.estado.reglas, { triptanes: { porDia: 2, diasPorMes: 8 } });
-  assert.equal(r.aviso, 'Reglas de Triptanes: 2 por día · 8 días por mes.');
+  assert.equal(r.aviso, 'Reglas de Triptanes: 8 días por mes · 2 por día.');
   assert.equal(r.deshacer, undefined, 'fijar no saca nada');
 });
 
@@ -139,23 +140,11 @@ test('lo que no es un número de la regla no se guarda, y se dice cuál', () => 
     const r = escribirReglas(estadoVacio(), 'triptanes', { ...vacias, porDia: malo });
     assert.deepEqual(r.errores, [`Consumos por día: "${malo}" no es un número de 1 a 50. Para no tener esa regla, dejá el campo vacío.`], malo);
   }
-  const dos = escribirReglas(estadoVacio(), 'triptanes', { ...vacias, porSemana: 'x', diasPorMes: '32' });
+  const dos = escribirReglas(estadoVacio(), 'triptanes', { ...vacias, diasPorSemana: '8', diasPorMes: '32' });
   assert.equal(dos.errores.length, 2, 'se dicen todos los errores juntos');
-  assert.match(dos.errores[1], /^Días por mes: "32" no es un número de 1 a 31/);
+  assert.match(dos.errores[0], /^Días con consumo en 7 días: "8" no es un número de 1 a 7/);
+  assert.match(dos.errores[1], /^Días con consumo por mes: "32" no es un número de 1 a 31/);
   assert.equal(escribirReglas(estadoVacio(), 'opioides', { ...vacias, porDia: '2' }).ok, false);
   // Un campo que falta del todo es como uno vacío.
   assert.deepEqual(escribirReglas(estadoVacio(), 'triptanes', { porDia: '2' }).estado.reglas, { triptanes: { porDia: 2 } });
-});
-
-test('el tope de consumos del mes: 7 días × 4,5, hacia abajo; sin regla de 7 días, ninguno (T-028)', () => {
-  assert.equal(consumosPorMes({ porSemana: 4 }), 18);
-  assert.equal(consumosPorMes({ porSemana: 3 }), 13, '13,5 se redondea hacia abajo');
-  assert.equal(consumosPorMes({ porDia: 2 }), null);
-  assert.equal(consumosPorMes(undefined), null);
-});
-
-test('los consumos del mes van del 1 hasta la fecha', () => {
-  const e = con({ tomas: [['2026-11-30', null, 'Triptanes'], ['2026-12-01', null, 'Triptanes', 2], [HOY, null, 'Triptanes'], ['2026-12-12', null, 'Triptanes']] });
-  assert.equal(usoDeLaFamilia(e, 'triptanes', HOY).consumosDelMes, 3);
-  assert.equal(usoDeLaFamilia(e, 'triptanes', '2026-12-01').consumosDelMes, 2);
 });

@@ -447,3 +447,13 @@ no rompía nada: la familia con tomas aparecía dos veces y el test, que buscaba
 cada test tiene una sola familia, cualquier orden da bien. **Cuando una lista
 se arma juntando dos fuentes, el test tiene que mirar la lista entera** —qué
 títulos y en qué orden—, no buscar que cada cosa esté.
+
+## L-040 · Una guarda de forma que ningún test hace falta… hasta que llega un texto
+
+La lectura de la forma 4 mira si unas reglas guardadas tienen la regla vieja
+con `'porSemana' in reglas`. La ronda de mutaciones mostró que sacar la guarda
+"¿es un objeto?" no rompía ningún test: todos los casos de prueba eran objetos
+o `null`. Con un respaldo editado a mano donde las reglas de una familia son
+un texto, `in` tira una excepción y **la lectura entera se cae**, no solo esa
+regla. Las guardas de forma se prueban con los tipos que no son el esperado:
+`null`, un texto, un número.
