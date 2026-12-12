@@ -30,10 +30,12 @@ const suma = (tomas) => tomas.reduce((total, t) => total + t.cantidad, 0);
 /**
  * Lo usado de una familia **en una fecha**:
  *
- *   { dia, semana, diasDelMes, horas }
+ *   { dia, semana, consumosDelMes, diasDelMes, horas }
  *
  * - `dia`: consumos de esa fecha.
  * - `semana`: consumos de esa fecha y los 6 anteriores (D-032).
+ * - `consumosDelMes`: consumos del mes del calendario de esa fecha, **hasta esa
+ *   fecha** (T-028): lo que había ese día, no lo que vino después.
  * - `diasDelMes`: fechas con alguna toma en el mes del calendario de esa fecha.
  * - `horas`: solo si se da `ahora` (la hora de hoy, `HH:MM`) y la regla de
  *   horas existe; ver `horasDesdeLaUltima`.
@@ -46,6 +48,7 @@ export function usoDeLaFamilia(estado, familia, fecha, ahora = null) {
   return {
     dia: suma(tomas.filter((t) => t.fecha === fecha)),
     semana: suma(tomas.filter((t) => t.fecha >= desde && t.fecha <= fecha)),
+    consumosDelMes: suma(tomas.filter((t) => mesDe(t.fecha) === mes && t.fecha <= fecha)),
     diasDelMes: new Set(tomas.filter((t) => mesDe(t.fecha) === mes).map((t) => t.fecha)).size,
     horas: ahora && horas ? horasDesdeLaUltima(tomas, fecha, ahora, horas) : null,
   };

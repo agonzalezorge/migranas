@@ -434,6 +434,22 @@ export const REGLAS = [
   { campo: 'diasPorMes', nombre: 'días por mes', hasta: 31 },
 ];
 
+/**
+ * Cuántas semanas tiene un mes para el tope de consumos del mes (T-028). El
+ * usuario no tiene una regla de consumos por mes: pidió calcularla con la de
+ * 7 días, "tipo semana × 4,5". Es una cuenta aproximada, y la pantalla lo dice.
+ */
+export const SEMANAS_POR_MES = 4.5;
+
+/**
+ * El tope de consumos de un mes, sacado de la regla de 7 días: `porSemana ×
+ * 4,5`, **redondeado hacia abajo** (un consumo es una unidad entera), o `null`
+ * si no hay regla de 7 días.
+ */
+export function consumosPorMes(reglas) {
+  return reglas?.porSemana ? Math.floor(reglas.porSemana * SEMANAS_POR_MES) : null;
+}
+
 /** Revisa las reglas de una familia. Devuelve la lista de problemas. */
 export function validarReglas(reglas) {
   if (reglas === null || typeof reglas !== 'object' || Array.isArray(reglas)) return ['Las reglas no tienen forma de reglas.'];

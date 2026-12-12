@@ -301,3 +301,20 @@ test('otro día con solo la regla de horas no muestra nada: no hay cuenta que ha
   assert.doesNotMatch(conOtra, /<h3>Triptanes/);
 });
 
+
+// ── Los consumos del mes, contra 7 días × 4,5 (T-028) ──
+
+test('hoy: los consumos del mes contra la regla de 7 días × 4,5, con la aclaración', () => {
+  const e = conReglas({ porSemana: 4 }, [[HOY, '08:00', 2], ['2026-12-01', null, 3], ['2026-11-30', null, 5], ['2026-12-20', null]]);
+  const html = tomasDe(dibujar({ estado: e }));
+  assert.match(html, /<li><span>Consumos este mes<\/span><strong>quedan 13 de 18<\/strong><\/li>/,
+    '4 × 4,5 = 18; del mes, hasta hoy: no el 30 de noviembre, no el 20');
+  assert.match(html, /Los consumos del mes se cuentan contra los de 7 días × 4,5: una cuenta aproximada, no una regla de tu médico\./);
+  const otroDia = tomasDe(dibujar({ estado: e, fecha: '2026-12-05' }));
+  assert.match(otroDia, /<li><span>Consumos ese mes<\/span><strong>3 de 18<\/strong><\/li>/);
+});
+
+test('sin regla de 7 días no hay consumos del mes ni aclaración', () => {
+  const html = tomasDe(dibujar({ estado: conReglas({ porDia: 2, diasPorMes: 8 }, [[HOY, '08:00']]) }));
+  assert.doesNotMatch(html, /Consumos este mes|cuenta aproximada/);
+});

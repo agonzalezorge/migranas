@@ -437,3 +437,13 @@ vio dos veces y no aplicó nada; la segunda prueba, a mano, borró la de
 `fijarReglas` en vez de la de `agregarMarca`, y los tests que fallaron eran de
 otra cosa. **Una mutación hay que verificar que cayó donde se quería**: con un
 texto que sea único, o con el número de línea mirado antes de borrar.
+
+## L-039 · Un test con una sola familia no ve una familia repetida
+
+En el Mes de T-028 se suman, al mes en curso, las familias con reglas que no
+tienen tomas. La ronda de mutaciones mostró que sacar el "que no tenga tomas"
+no rompía nada: la familia con tomas aparecía dos veces y el test, que buscaba
+"Triptanes" con una expresión, la encontraba igual. Lo mismo con el orden: si
+cada test tiene una sola familia, cualquier orden da bien. **Cuando una lista
+se arma juntando dos fuentes, el test tiene que mirar la lista entera** —qué
+títulos y en qué orden—, no buscar que cada cosa esté.

@@ -122,24 +122,40 @@ test('vaciar el comentario lo saca, con deshacer; dejarlo igual no cambia nada',
 
 // ── El cruce (CU-10) ──
 
-test('cada etiqueta: los días con ella y los demás días anotados', () => {
+test('cada etiqueta: los días con ella, los días siguientes y los demás días anotados (T-028)', () => {
   const e = con({
     '2026-12-01': { nivel: 4, etiquetas: ['Viaje'] },
     '2026-12-02': { nivel: 2, etiquetas: ['Viaje', 'Noche mala'] },
     '2026-12-03': { nivel: 0 },
     '2026-12-04': { nivel: 1 },
+    '2026-12-05': { nivel: 5 },
   });
   const [viaje, noche] = cruceDeEtiquetas(e, HOY);
   assert.deepEqual(viaje, {
     etiqueta: 'Viaje',
     con: { anotados: 2, promedio: 3 },
-    sin: { anotados: 2, promedio: 0.5 },
-  });
+    siguiente: { anotados: 1, promedio: 0 },
+    demas: { anotados: 2, promedio: 3 },
+  }, 'el 2 tiene la etiqueta y va en "con", aunque venga después de otro con ella');
   assert.deepEqual(noche, {
     etiqueta: 'Noche mala',
     con: { anotados: 1, promedio: 2 },
-    sin: { anotados: 3, promedio: 5 / 3 },
+    siguiente: { anotados: 1, promedio: 0 },
+    demas: { anotados: 3, promedio: 10 / 3 },
   });
+});
+
+test('el día siguiente: solo si el anterior está anotado con la etiqueta; cruza meses', () => {
+  const e = con({
+    '2026-11-30': { nivel: 1, etiquetas: ['Alcohol'] },
+    '2026-12-01': { nivel: 4 },
+    '2026-12-03': { nivel: 3 },
+    '2026-12-05': { nivel: 1, etiquetas: ['Alcohol'] },
+    '2026-12-07': { nivel: 2 },
+  });
+  const [alcohol] = cruceDeEtiquetas(e, HOY);
+  assert.deepEqual(alcohol.siguiente, { anotados: 1, promedio: 4 }, 'el 1 de diciembre, después del 30 de noviembre');
+  assert.deepEqual(alcohol.demas, { anotados: 2, promedio: 2.5 }, 'el 7 va en demás: el 6 no está anotado');
 });
 
 test('el orden: de la más usada a la menos, y a igual uso por nombre', () => {
@@ -156,7 +172,8 @@ test('una etiqueta en todos los días no tiene "demás días"; una sin usar no a
   e = { ...e, etiquetas: [...e.etiquetas, 'Sin usar'] };
   const cruces = cruceDeEtiquetas(e, HOY);
   assert.equal(cruces.length, 1);
-  assert.deepEqual(cruces[0].sin, { anotados: 0, promedio: null });
+  assert.deepEqual(cruces[0].siguiente, { anotados: 0, promedio: null });
+  assert.deepEqual(cruces[0].demas, { anotados: 0, promedio: null });
 });
 
 test('se compara normalizado, con el nombre del catálogo, y sin los días futuros', () => {
@@ -172,7 +189,7 @@ test('se compara normalizado, con el nombre del catálogo, y sin los días futur
     },
   };
   assert.deepEqual(cruceDeEtiquetas(e, HOY), [{
-    etiqueta: 'Viaje', con: { anotados: 2, promedio: 3 }, sin: { anotados: 0, promedio: null },
+    etiqueta: 'Viaje', con: { anotados: 2, promedio: 3 }, siguiente: { anotados: 0, promedio: null }, demas: { anotados: 0, promedio: null },
   }]);
   const sinCatalogo = { ...e, etiquetas: [] };
   assert.equal(cruceDeEtiquetas(sinCatalogo, HOY)[0].etiqueta, 'VIAJE ', 'sin catálogo, la primera forma que aparece');
@@ -212,14 +229,15 @@ test('si no se puede guardar, etiquetas y comentario van apagados', () => {
   assert.match(html, /<textarea data-cambio="comentario" rows="3" disabled>/);
 });
 
-test('la tarjeta del cruce: con y sin, cada uno con sus días', () => {
+test('la tarjeta del cruce: con, el día siguiente y los demás, cada uno con sus días', () => {
   const e = con({
     '2026-12-01': { nivel: 4, etiquetas: ['Viaje'] }, '2026-12-02': { nivel: 1 }, '2026-12-03': { nivel: 3, etiquetas: ['<i>x</i>'] },
+    '2026-12-05': { nivel: 2 },
   });
   const html = dibujarEtiquetas({ hoy: HOY, estado: e });
   assert.match(html, /Que sean distintos no dice qué causó qué\./);
-  assert.match(html, /<h3>Viaje<\/h3>[\s\S]*?Días con la etiqueta<\/span><span class="valor-cruce"><strong>4,0<\/strong> <span class="suave">1 día<\/span>/);
-  assert.match(html, /<h3>Viaje<\/h3>[\s\S]*?Los demás días<\/span><span class="valor-cruce"><strong>2,0<\/strong> <span class="suave">2 días<\/span>/);
+  const viaje = html.slice(html.indexOf('<h3>Viaje</h3>'));
+  assert.match(viaje, /Días con la etiqueta<\/span><span class="valor-cruce"><strong>4,0<\/strong> <span class="suave">1 día<\/span>[\s\S]*El día siguiente<\/span><span class="valor-cruce"><strong>1,0<\/strong> <span class="suave">1 día<\/span>[\s\S]*Los demás días<\/span><span class="valor-cruce"><strong>2,5<\/strong> <span class="suave">2 días<\/span>/);
   assert.match(html, /<h3>&lt;i&gt;x&lt;\/i&gt;<\/h3>/);
 });
 
@@ -227,6 +245,7 @@ test('la tarjeta del cruce: sin días no aparece; sin etiquetas lo dice; todos c
   assert.equal(dibujarEtiquetas({ hoy: HOY, estado: estadoVacio() }), '');
   assert.match(dibujarEtiquetas({ hoy: HOY, estado: con({ '2026-12-01': { nivel: 1 } }) }), /Ningún día tiene etiquetas todavía/);
   const todos = dibujarEtiquetas({ hoy: HOY, estado: con({ '2026-12-01': { nivel: 1, etiquetas: ['Viaje'] } }) });
+  assert.match(todos, /El día siguiente<\/span><span class="valor-cruce"><span class="suave">sin días<\/span>/);
   assert.match(todos, /Los demás días<\/span><span class="valor-cruce"><span class="suave">sin días<\/span>/);
 });
 

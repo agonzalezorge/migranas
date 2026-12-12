@@ -80,6 +80,12 @@ horas desde la última toma con hora; un día pasado muestra lo usado ("1 de 2")
 sin "quedan". Pasarse no pinta nada de rojo ni frena nada (RN-05): dice
 "quedan 0 de 2 · anotadas 3". Ver D-038.
 
+**No hay regla de consumos por mes**: decidido por el usuario el 2026-12-12
+(D-041), el tope del mes es el de 7 días × 4,5, redondeado hacia abajo, y la
+app dice cada vez que es una cuenta aproximada. Se ve en el Día ("Consumos
+este mes") y en el Mes, que en el mes en curso dice también cuánto queda del
+mes y de los últimos 7 días.
+
 **RN-02 · Un día sin anotar no se cuenta como cero, nunca.** Dicho por el usuario
 el 2026-12-11: *"quiero que se distinga un 0 de un NA al calcular promedios; los
 días sin dato no deben incluirse en los denominadores"*.
@@ -176,7 +182,7 @@ importación no pueda conocer.
 | CU-07 | Ver el promedio por día de la semana | **Hecho** (v0.15.0) |
 | CU-08 | Ver la medicación del mes, por familia | **Hecho** (v0.13.0; por familia, v0.26.0) |
 | CU-09 | Ver si un tratamiento cambió algo | **Hecho** (v0.17.0) |
-| CU-10 | Cruzar etiquetas con el dolor | **Hecho** (v0.16.0) |
+| CU-10 | Cruzar etiquetas con el dolor | **Hecho** (v0.16.0; el día siguiente, v0.28.0) |
 | CU-11 | Bajar un respaldo y volver a cargarlo | **Hecho** (v0.7.0) |
 | CU-12 | Importar el Excel (una vez) | **Hecho** (v0.11.0) |
 | CU-13 | Corregir y borrar lo anotado | **Hecho** (v0.9.0) |
@@ -218,8 +224,9 @@ tarjeta de detalle, debajo de los síntomas. Las etiquetas funcionan como los
 síntomas —fichas que se tocan, y una escrita queda como ficha—. El comentario
 es un campo de texto que se guarda al salir de él; vaciarlo lo saca, con
 "Deshacer". En la pestaña "Evolución", la tarjeta "Por etiqueta" pone, para
-cada etiqueta usada, el promedio de los días que la tienen al lado del de los
-demás días anotados, cada uno con sus días, y dice que eso no muestra qué
+cada etiqueta usada, el promedio de los días que la tienen, el de **los días
+siguientes** (sin la etiqueta, después de uno anotado con ella; v0.28.0) y el
+de los demás días anotados, cada uno con sus días, y dice que eso no muestra qué
 causó qué.
 
 La app abre en el día de hoy. Si hoy ya está anotado, lo muestra y deja

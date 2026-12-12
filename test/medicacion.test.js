@@ -179,3 +179,49 @@ test('sin nombre, o con una familia que no existe, no se agrega nada', () => {
   assert.deepEqual(escribirMarca(estadoVacio(), 'otra', 'Marca X').errores, ['"otra" no es una familia.']);
   assert.deepEqual(escribirMarca(estadoVacio(), null, 'Marca X').errores, ['"null" no es una familia.']);
 });
+
+// ── Lo que queda en el mes en curso (T-028) ──
+
+test('el mes en curso: días y consumos contra su tope con lo que queda, y los últimos 7 días', () => {
+  let e = tomas(['2026-12-02', 'Marca X', 3], ['2026-12-09', 'Marca X'], ['2026-12-10', 'Marca X', 2]);
+  e = familias(e, { 'Marca X': 'triptanes' });
+  e = fijarReglas(e, 'triptanes', { diasPorMes: 8, porSemana: 4 }).estado;
+  const html = dibujarMes({ hoy: HOY, mes: '2026-12', estado: e }).replace(/\s+/g, ' ');
+  assert.match(html, /Días con medicación<\/span><strong>3\/8 · quedan 5<\/strong>/);
+  assert.match(html, /Consumos<\/span><strong>6\/18 · quedan 12<\/strong>/);
+  assert.match(html, /Últimos 7 días<\/span><strong>3\/4 · quedan 1<\/strong>/, 'del 5 al 11');
+  assert.match(html, /7 días × 4,5: una cuenta aproximada/);
+});
+
+test('un mes que ya pasó: contra el tope, sin "quedan" ni últimos 7 días', () => {
+  let e = familias(tomas(['2026-11-02', 'Marca X', 20]), { 'Marca X': 'triptanes' });
+  e = fijarReglas(e, 'triptanes', { diasPorMes: 8, porSemana: 4 }).estado;
+  const html = dibujarMes({ hoy: HOY, mes: '2026-11', estado: e }).replace(/\s+/g, ' ');
+  assert.match(html, /Días con medicación<\/span><strong>1\/8<\/strong>/);
+  assert.match(html, /Consumos<\/span><strong>20\/18<\/strong>/, 'pasarse no se colorea ni se corta');
+  assert.doesNotMatch(html, /quedan|Últimos 7 días/);
+});
+
+test('el mes en curso muestra también las familias con reglas y sin tomas; pasarse deja 0', () => {
+  let e = familias(tomas(['2026-12-03', 'Marca X', 9]), { 'Marca X': 'triptanes' });
+  e = fijarReglas(e, 'triptanes', { porSemana: 2 }).estado;
+  e = fijarReglas(e, 'analgesicos', { diasPorMes: 4 }).estado;
+  const html = dibujarMes({ hoy: HOY, mes: '2026-12', estado: e }).replace(/\s+/g, ' ');
+  assert.match(html, /<h3>Triptanes<\/h3>[^]*Consumos<\/span><strong>9\/9 · quedan 0<\/strong>[^]*<h3>Analgésicos u otros<\/h3>[^]*Días con medicación<\/span><strong>0\/4 · quedan 4<\/strong>[^]*Consumos<\/span><strong>0<\/strong>/);
+  assert.doesNotMatch(html, /Antiinflamatorios/, 'sin reglas y sin tomas, no aparece');
+  const sinTomas = dibujarMes({ hoy: HOY, mes: '2026-12', estado: fijarReglas(estadoVacio(), 'triptanes', { porDia: 2 }).estado });
+  assert.match(sinTomas, /No hay tomas de rescate anotadas este mes\.[^]*<h3>Triptanes<\/h3>/);
+  assert.doesNotMatch(sinTomas, /cuenta aproximada/, 'sin regla de 7 días no hay tope del mes');
+  const noviembre = dibujarMes({ hoy: HOY, mes: '2026-11', estado: e });
+  assert.doesNotMatch(noviembre, /Analgésicos/, 'en un mes pasado, solo las que tuvieron tomas');
+});
+
+test('el mes en curso: cada familia una sola vez, en su orden, los sin familia al final; pasarse no da negativo', () => {
+  let e = familias(tomas(['2026-12-03', 'Marca X', 9], ['2026-12-04', 'Suelto']), { 'Marca X': 'triptanes' });
+  e = fijarReglas(e, 'triptanes', { porSemana: 1 }).estado;
+  e = fijarReglas(e, 'antiinflamatorios', { porDia: 2 }).estado;
+  const html = dibujarMes({ hoy: HOY, mes: '2026-12', estado: e }).replace(/\s+/g, ' ');
+  const titulos = [...html.matchAll(/<li> <h3>([^<]*)/g)].map((m) => m[1].trim());
+  assert.deepEqual(titulos, ['Antiinflamatorios', 'Triptanes', 'Suelto']);
+  assert.match(html, /Consumos<\/span><strong>9\/4 · quedan 0<\/strong>/);
+});

@@ -812,3 +812,27 @@ familia. Cómo quedó:
   sin que nadie lo decida.
 - Escribirla en el Día sigue andando como antes, para el día que aparece una
   marca nueva en la mano.
+
+## D-041 · Lo que queda del mes, y el día siguiente de cada etiqueta (usuario y agente, 2026-12-12)
+
+El usuario pidió ver lo que queda por semana y por mes en el Día y en el Mes,
+y en las etiquetas comparar los días con la etiqueta, el día siguiente y los
+demás días. Lo que respondió a las dudas, y cómo quedó:
+
+- **El tope de consumos del mes es el de 7 días × 4,5** (respuesta del
+  usuario: "calculalos basado en el límite por semana, con un proxy (tipo
+  semana x 4,5)"). No es una regla nueva: se calcula, **redondeado hacia
+  abajo** porque un consumo es una unidad entera, y cada pantalla que lo usa
+  dice que es una cuenta aproximada y no una regla del médico (RN-05). Sin
+  regla de 7 días, no hay tope del mes. 4,5 vive en `SEMANAS_POR_MES`.
+- **En el Día**, "Consumos este mes" cuenta del 1 hasta ese día; un día pasado
+  dice lo que había ese día, no lo que vino después.
+- **En el Mes**, cada familia muestra días y consumos contra su tope (`3/8`,
+  `6/18`). **Solo el mes en curso** dice "quedan" y suma "Últimos 7 días",
+  porque solo ahí queda algo; ahí aparecen también las familias con reglas y
+  sin tomas, porque lo que queda de ellas es todo. Pasarse dice "quedan 0", sin
+  color.
+- **Cada día va en un solo grupo de cada etiqueta** (respuesta del usuario): si
+  tiene la etiqueta, es "con", aunque el anterior también la tenga; si no la
+  tiene y el anterior, anotado, sí, es "día siguiente"; si no, "demás". Un día
+  anterior sin anotar no se sabe si tuvo la etiqueta: el día va a "demás".

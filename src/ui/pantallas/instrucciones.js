@@ -106,8 +106,12 @@ export function dibujarInstrucciones() {
         <strong>Fijar las reglas</strong>: cuántos consumos por día, cuántos en
         los últimos 7 días, cuántas horas entre tomas y en cuántos días del mes.
         Ponés las que te indicó tu médico; una vacía no cuenta. Con reglas, el
-        Día muestra los consumos de cada familia y, hoy, cuánto queda de cada una y a qué hora se cumplen las
-        horas desde la última toma. La app cuenta: no te avisa ni te frena.</p>
+        Día muestra los consumos de cada familia y, hoy, cuánto queda de cada
+        una y a qué hora se cumplen las horas desde la última toma.</p>
+        <p>No hay una regla de consumos por mes: si fijaste la de 7 días, el mes
+        se cuenta contra esa por 4,5 (con 4 en 7 días, 18 en el mes). Es una
+        cuenta aproximada, no algo que te haya dicho tu médico. La app cuenta:
+        no te avisa ni te frena.</p>
       `)}
 
       ${seccion('5 · Los tratamientos crónicos', `
@@ -134,9 +138,9 @@ export function dibujarInstrucciones() {
         menos de 3, con 3 y con más de 3, y cuántos sin anotar.</p>
         <p>Y la <strong>Medicación</strong> del mes, por familia: en cuántos días
         tomaste algo de esa familia y cuántas unidades en total, con todas sus
-        marcas juntas. Si la familia tiene la regla de días por mes, se ve como
-        <strong>3/8</strong>. La app no te avisa ni te frena. Un medicamento sin
-        familia se cuenta solo.</p>
+        marcas juntas, contra sus reglas: <strong>3/8</strong>. En el mes en
+        curso, además, cuánto queda del mes y de los últimos 7 días. La app no
+        te avisa ni te frena. Un medicamento sin familia se cuenta solo.</p>
       `)}
 
       ${seccion('7 · Resumen: la evolución, todo junto', `
@@ -152,7 +156,8 @@ export function dibujarInstrucciones() {
         meses tienen cinco lunes). Se desliza de costado.</p>
         <p><strong>Por día de la semana</strong>: el promedio de todos los lunes,
         todos los martes, y así. <strong>Por etiqueta</strong>: el promedio de los
-        días con cada etiqueta al lado del de los demás días.</p>
+        días con cada etiqueta, el de los días siguientes y el de los demás días.
+        Sirve para lo que se nota al otro día, como el alcohol o el ejercicio.</p>
         <p>Cada número dice sobre cuántos días se calculó: con pocos días, una
         diferencia grande puede ser casualidad.</p>
       `)}

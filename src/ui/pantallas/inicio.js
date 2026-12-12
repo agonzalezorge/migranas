@@ -12,7 +12,7 @@
 
 import { formatearFechaLarga, formatearFechaCorta, sumarDias, diasEntre } from '../../core/fechas.js';
 import { escapar } from '../../core/html.js';
-import { duracionEnMinutos, cruzaLaMedianoche } from '../../core/modelo.js';
+import { duracionEnMinutos, cruzaLaMedianoche, consumosPorMes } from '../../core/modelo.js';
 import { reglasDelDia } from '../../core/reglas.js';
 import { consumoPorFamilia } from '../../core/medicacion.js';
 import { SIN_DOLOR, NIVEL_MAXIMO } from '../../core/escala.js';
@@ -21,7 +21,7 @@ import { normalizar } from '../../core/texto.js';
 import { dibujarDatos } from './datos.js';
 import { dibujarMensaje } from './mensaje.js';
 import { dibujarImportacion } from './importar.js';
-import { dibujarMes } from './mes.js';
+import { dibujarMes, TOPE_DEL_MES } from './mes.js';
 import { dibujarTratamientos } from './tratamientos.js';
 import { dibujarEvolucion } from './evolucion.js';
 import { dibujarSemana } from './semana.js';
@@ -392,6 +392,8 @@ function loQueQueda({ estado, fecha, hoy, ahora }) {
     const filas = [];
     if (reglas.porDia) filas.push(fila(esHoy ? 'Hoy' : 'Ese día', cuenta(uso.dia, reglas.porDia)));
     if (reglas.porSemana) filas.push(fila(esHoy ? 'Últimos 7 días' : 'Los 7 días hasta ese', cuenta(uso.semana, reglas.porSemana)));
+    const tope = consumosPorMes(reglas);
+    if (tope) filas.push(fila(esHoy ? 'Consumos este mes' : 'Consumos ese mes', cuenta(uso.consumosDelMes, tope)));
     if (reglas.diasPorMes) filas.push(fila(esHoy ? 'Días este mes' : 'Días ese mes', cuenta(uso.diasDelMes, reglas.diasPorMes)));
     if (uso.horas) filas.push(fila(`${reglas.horasEntreTomas} h entre tomas`, horasEnPalabras(uso.horas)));
     // Otro día, con solo la regla de horas, no tiene nada que mostrar.
@@ -408,8 +410,10 @@ function loQueQueda({ estado, fecha, hoy, ahora }) {
       </div>`;
   }).join('');
   if (bloques === '') return '';
+  const aproximado = familias.some((f) => f.reglas.porSemana) ? `
+      <p class="suave">${TOPE_DEL_MES}</p>` : '';
   return `
-      <p class="suave">Según las reglas que fijaste en Tratamientos:</p>${bloques}`;
+      <p class="suave">Según las reglas que fijaste en Tratamientos:</p>${bloques}${aproximado}`;
 }
 
 /** Cuándo se cumplen las horas desde la última toma, en palabras. */

@@ -4,6 +4,19 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.28.0 — 2026-12-12
+
+### Nuevo
+- **Lo que queda de los últimos 7 días y del mes**, en el **Día** y en el
+  **Mes**. No hay una regla de consumos por mes: se cuenta contra la de 7 días
+  × 4,5 (con 4 en 7 días, 18 en el mes), y la app aclara que es aproximado.
+- En el **Mes en curso**, cada familia dice cuánto queda del mes y de los
+  últimos 7 días; aparecen también las familias con reglas que todavía no
+  tienen tomas.
+- **Por etiqueta**: además de los días con la etiqueta y los demás, **el día
+  siguiente**. Sirve para lo que se nota al otro día, como el alcohol o el
+  ejercicio.
+
 ## 0.27.0 — 2026-12-12
 
 ### Nuevo
