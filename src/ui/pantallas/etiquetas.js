@@ -9,7 +9,8 @@
 
 import { escapar } from '../../core/html.js';
 import { formatearDecimal } from '../../core/mes.js';
-import { cruceDeEtiquetas } from '../../core/etiquetas.js';
+import { cruceDeEtiquetas, inicioDeLasEtiquetas } from '../../core/etiquetas.js';
+import { formatearFechaNumerica } from '../../core/fechas.js';
 
 const cuantosDias = (n) => (n === 1 ? '1 día' : `${n} días`);
 
@@ -29,6 +30,7 @@ export function dibujarEtiquetas({ hoy, estado }) {
   // Sin nada anotado, la evolución ya lo dice arriba.
   if (Object.keys(estado.dias).length === 0) return '';
   const cruces = cruceDeEtiquetas(estado, hoy);
+  const desde = inicioDeLasEtiquetas(estado, hoy);
   const lista = cruces.length === 0
     ? '<p>Ningún día tiene etiquetas todavía. Se agregan en el detalle de cada día.</p>'
     : `<ul class="cruces">${cruces.map((c) => `
@@ -46,7 +48,9 @@ export function dibujarEtiquetas({ hoy, estado }) {
       <h2>Por etiqueta</h2>
       <p class="suave">El promedio de dolor de los días con cada etiqueta, el de los días
         siguientes (sin la etiqueta, después de uno con ella) y el de los demás días
-        anotados. Que sean distintos no dice qué causó qué.</p>
+        anotados. Que sean distintos no dice qué causó qué.</p>${desde === null ? '' : `
+      <p class="suave">Cuenta desde el ${formatearFechaNumerica(desde)}, el primer día con alguna
+        etiqueta: los días de antes no las tenían, y no entran.</p>`}
       ${lista}
     </section>`;
 }

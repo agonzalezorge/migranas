@@ -28,16 +28,36 @@ const vacio = () => ({ anotados: 0, suma: 0 });
 const cerrar = ({ suma, ...g }) => ({ ...g, promedio: g.anotados === 0 ? null : suma / g.anotados });
 
 /**
+ * Desde cuándo se cruzan las etiquetas: **el primer día con alguna etiqueta**
+ * (hasta `hoy`), o `null` si ninguno tiene (T-031).
+ *
+ * Los días de antes no se cuentan, ni siquiera en "demás": son días de antes
+ * de empezar a usar etiquetas (los del Excel, que no las tenía), y no tener
+ * una no dice nada. Contarlos llenaría "los demás días" de días en que nadie
+ * se fijó. Se calcula y no se escribe a mano: así no hace falta guardar una
+ * fecha del usuario, y vale para cualquiera.
+ */
+export function inicioDeLasEtiquetas(estado, hoy) {
+  const fechas = Object.entries(estado.dias)
+    .filter(([fecha, dia]) => fecha <= hoy && (dia.etiquetas ?? []).length > 0)
+    .map(([fecha]) => fecha)
+    .sort();
+  return fechas[0] ?? null;
+}
+
+/**
  * Una entrada por etiqueta usada en algún día: `{ etiqueta, con, siguiente,
  * demas }`, cada uno `{ anotados, promedio }`. Ordenadas por cuántos
  * días la tienen, de más a menos, y después por nombre. Una etiqueta del
  * catálogo que ningún día usa no aparece: no hay nada que cruzar.
  *
- * Los días con fecha posterior a `hoy` (de un respaldo editado a mano) no
- * entran.
+ * Solo entran los días desde `inicioDeLasEtiquetas` hasta `hoy`: ni los de
+ * antes de empezar a usar etiquetas, ni los de fecha posterior a `hoy` (de un
+ * respaldo editado a mano).
  */
 export function cruceDeEtiquetas(estado, hoy) {
-  const dias = Object.entries(estado.dias).filter(([fecha]) => fecha <= hoy);
+  const desde = inicioDeLasEtiquetas(estado, hoy);
+  const dias = Object.entries(estado.dias).filter(([fecha]) => fecha >= desde && fecha <= hoy);
   const nombres = new Map(estado.etiquetas.map((e) => [normalizar(e), e]));
   const suyas = (dia) => new Set((dia?.etiquetas ?? []).map(normalizar));
   const usadas = new Map();

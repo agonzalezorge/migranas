@@ -9,7 +9,7 @@ import { leerGuardado } from '../src/core/lectura.js';
 import {
   alternarEtiqueta, escribirEtiqueta, escribirComentario, escribirSintoma, alternarSintoma,
 } from '../src/core/anotar.js';
-import { cruceDeEtiquetas } from '../src/core/etiquetas.js';
+import { cruceDeEtiquetas, inicioDeLasEtiquetas } from '../src/core/etiquetas.js';
 import { dibujarEtiquetas } from '../src/ui/pantallas/etiquetas.js';
 import { dibujarInicio } from '../src/ui/pantallas/inicio.js';
 
@@ -255,4 +255,38 @@ test('el cruce va en Evolución, debajo del día de la semana', () => {
   assert.ok(html.indexOf('id="semana"') < html.indexOf('id="etiquetas"'));
   assert.ok(html.indexOf('id="semana"') > 0);
   assert.doesNotMatch(dibujarInicio({ ...base, estado: e }), /id="etiquetas"/);
+});
+
+// ── Desde el primer día con etiqueta (T-031) ──
+
+test('los días anteriores al primero con alguna etiqueta no entran en ningún grupo', () => {
+  const e = con({
+    '2026-11-20': { nivel: 5 },
+    '2026-12-01': { nivel: 5 },
+    '2026-12-04': { nivel: 2, etiquetas: ['Ejercicio'] },
+    '2026-12-05': { nivel: 3, etiquetas: ['Alcohol'] },
+    '2026-12-06': { nivel: 4 },
+    '2026-12-07': { nivel: 1 },
+  });
+  assert.equal(inicioDeLasEtiquetas(e, HOY), '2026-12-04', 'el primero con cualquier etiqueta, no con cada una');
+  const alcohol = cruceDeEtiquetas(e, HOY).find((c) => c.etiqueta === 'Alcohol');
+  assert.deepEqual(alcohol.demas, { anotados: 2, promedio: 1.5 }, 'el 4 y el 7; no el 20 ni el 1');
+  assert.deepEqual(alcohol.siguiente, { anotados: 1, promedio: 4 });
+});
+
+test('sin etiquetas no hay desde; una etiqueta en un día futuro no cuenta como inicio', () => {
+  assert.equal(inicioDeLasEtiquetas(con({ '2026-12-01': { nivel: 1 } }), HOY), null);
+  const listaVacia = { ...estadoVacio(), dias: { '2026-12-01': { nivel: 1, etiquetas: [] }, '2026-12-03': { nivel: 1, etiquetas: ['Viaje'] } } };
+  assert.equal(inicioDeLasEtiquetas(listaVacia, HOY), '2026-12-03', 'una lista vacía (de un respaldo editado) no es una etiqueta');
+  const desordenado = { ...estadoVacio(), dias: { '2026-12-08': { nivel: 1, etiquetas: ['B'] }, '2026-12-02': { nivel: 1, etiquetas: ['A'] } } };
+  assert.equal(inicioDeLasEtiquetas(desordenado, HOY), '2026-12-02', 'el primero por fecha, no por orden de guardado');
+  const futuro = con({ '2026-12-01': { nivel: 1 }, '2026-12-20': { nivel: 1, etiquetas: ['Viaje'] } });
+  assert.equal(inicioDeLasEtiquetas(futuro, HOY), null);
+  assert.deepEqual(cruceDeEtiquetas(futuro, HOY), []);
+});
+
+test('la tarjeta dice desde qué fecha cuenta', () => {
+  const e = con({ '2026-11-20': { nivel: 5 }, '2026-12-04': { nivel: 2, etiquetas: ['Viaje'] } });
+  assert.match(dibujarEtiquetas({ hoy: HOY, estado: e }), /Cuenta desde el 4\/12\/2026, el primer día con alguna\s+etiqueta: los días de antes no las tenían, y no entran\./);
+  assert.doesNotMatch(dibujarEtiquetas({ hoy: HOY, estado: con({ '2026-12-01': { nivel: 1 } }) }), /Cuenta desde/);
 });

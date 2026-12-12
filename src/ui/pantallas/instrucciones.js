@@ -161,7 +161,9 @@ export function dibujarInstrucciones() {
         <p><strong>Por día de la semana</strong>: el promedio de todos los lunes,
         todos los martes, y así. <strong>Por etiqueta</strong>: el promedio de los
         días con cada etiqueta, el de los días siguientes y el de los demás días.
-        Sirve para lo que se nota al otro día, como el alcohol o el ejercicio.</p>
+        Sirve para lo que se nota al otro día, como el alcohol o el ejercicio.
+        Cuenta desde el primer día con alguna etiqueta: los de antes no las
+        tenían.</p>
         <p>Cada número dice sobre cuántos días se calculó: con pocos días, una
         diferencia grande puede ser casualidad.</p>
       `)}

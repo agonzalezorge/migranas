@@ -183,7 +183,7 @@ importación no pueda conocer.
 | CU-07 | Ver el promedio por día de la semana | **Hecho** (v0.15.0) |
 | CU-08 | Ver la medicación del mes, por familia | **Hecho** (v0.13.0; por familia, v0.26.0) |
 | CU-09 | Ver si un tratamiento cambió algo | **Hecho** (v0.17.0) |
-| CU-10 | Cruzar etiquetas con el dolor | **Hecho** (v0.16.0; el día siguiente, v0.28.0) |
+| CU-10 | Cruzar etiquetas con el dolor | **Hecho** (v0.16.0; el día siguiente, v0.28.0; desde el primer día con etiqueta, v0.30.1) |
 | CU-11 | Bajar un respaldo y volver a cargarlo | **Hecho** (v0.7.0) |
 | CU-12 | Importar el Excel (una vez) | **Hecho** (v0.11.0) |
 | CU-13 | Corregir y borrar lo anotado | **Hecho** (v0.9.0) |
@@ -227,7 +227,8 @@ es un campo de texto que se guarda al salir de él; vaciarlo lo saca, con
 "Deshacer". En la pestaña "Evolución", la tarjeta "Por etiqueta" pone, para
 cada etiqueta usada, el promedio de los días que la tienen, el de **los días
 siguientes** (sin la etiqueta, después de uno anotado con ella; v0.28.0) y el
-de los demás días anotados, cada uno con sus días, y dice que eso no muestra qué
+de los demás días anotados —**contando desde el primer día con alguna etiqueta**
+(v0.30.1, D-044): los días de antes no las tenían—, cada uno con sus días, y dice que eso no muestra qué
 causó qué.
 
 La app abre en el día de hoy. Si hoy ya está anotado, lo muestra y deja

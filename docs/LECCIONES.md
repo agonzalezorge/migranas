@@ -467,3 +467,11 @@ se quería corregir no se podía leer. Ningún test lo ve; lo mostró la captura
 **Un campo que trae un valor para corregir necesita espacio para leerlo**: si
 no entra al lado del botón, el botón baja (`flex-wrap` y un ancho base para el
 campo).
+
+## L-042 · Un ayudante de test que limpia los datos esconde el caso que se quiere probar
+
+Para probar que una lista de etiquetas vacía no marca el inicio, el test armó
+el día con el mismo ayudante de siempre, que pasa por `anotarDia`, y
+`anotarDia` saca las listas vacías: el caso nunca llegaba a la función. La
+mutación lo mostró. **Los casos raros —los de un respaldo editado a mano— se
+arman a mano**, sin pasar por las funciones que los limpian.

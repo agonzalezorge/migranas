@@ -886,3 +886,20 @@ quedó:
   hacer: quitarlas en el Día, o juntarla con otra. Sin tomas, sale con
   "Deshacer".
 - Los crónicos no se editan acá: tienen su tratamiento.
+
+## D-044 · Las etiquetas se cruzan desde el primer día con alguna (agente, 2026-12-12)
+
+El usuario pidió que la comparación por etiqueta empiece el día que empezó a
+usar la app y a anotar etiquetas: los días de antes no tienen ninguna, y
+contarlos en "los demás días" mezcla días en que nadie se fijó.
+
+- **El inicio se calcula, no se escribe**: es el primer día (hasta hoy) con
+  alguna etiqueta, cualquiera. El repositorio es público y no lleva fechas del
+  usuario (regla 7), y así vale para cualquiera que empiece después.
+- Es el primero con **cualquier** etiqueta, no con cada una: una etiqueta
+  nueva que se empieza a usar en marzo tiene "demás días" desde el inicio
+  general, porque desde entonces el usuario ya anotaba etiquetas y no ponerla
+  sí dice algo.
+- La tarjeta dice desde qué fecha cuenta, para que se pueda revisar.
+- Si el primer día de uso no tuvo ninguna etiqueta, el inicio es el primero que
+  sí; son días de diferencia, y el usuario lo ve en la tarjeta.

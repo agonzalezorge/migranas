@@ -4,6 +4,13 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.30.1 — 2026-12-12
+
+### Cambios
+- **Por etiqueta** cuenta desde el primer día con alguna etiqueta. Los días de
+  antes (los del Excel, que no tenía etiquetas) ya no entran en "los demás
+  días". La tarjeta dice desde qué fecha cuenta.
+
 ## 0.30.0 — 2026-12-12
 
 ### Nuevo
