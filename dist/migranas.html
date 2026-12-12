@@ -118,19 +118,18 @@ body {
 
 /* ── El formulario del día (CU-01) ─────────────────────────────────────────── */
 
-/* La rampa del dolor: semáforo, de verde fuerte (0) a rojo fuerte (5), elegida
-   por el usuario (D-032, PRODUCTO §8). El 0 y el 1 casi iguales —el 0 casi no
-   se anota—; del 2 al 5, un tono distinto cada uno. No cambia con el modo
+/* La rampa del dolor, elegida por el usuario (D-032, D-034, PRODUCTO §8): tres
+   verdes de oscuro a claro (0, 1, 2), y después amarillo, naranja y rojo. No cambia con el modo
    oscuro: es el dato, y un 3 tiene que ser el mismo 3 de día y de noche.
    Cada nivel lleva la tinta que se lee mejor sobre él, con 4,5:1 como mínimo:
    lo controla `test/colores.test.js`. */
 :root {
-  --nivel-0: #157a3c;
-  --nivel-1: #2f9a4a;
-  --nivel-2: #e6b800;
-  --nivel-3: #f07c10;
-  --nivel-4: #d93025;
-  --nivel-5: #8f0d0d;
+  --nivel-0: #145c2e;
+  --nivel-1: #237a3b;
+  --nivel-2: #8fd18f;
+  --nivel-3: #f2c200;
+  --nivel-4: #f07c10;
+  --nivel-5: #d32f2f;
   --tinta-clara: #ffffff;
   --tinta-oscura: #0b1a2e;
 }
@@ -199,10 +198,10 @@ body {
 .nivel .rotulo { font-size: 0.75rem; margin-top: 0.25rem; }
 
 .nivel-0 { background: var(--nivel-0); color: var(--tinta-clara); }
-.nivel-1 { background: var(--nivel-1); color: var(--tinta-oscura); }
+.nivel-1 { background: var(--nivel-1); color: var(--tinta-clara); }
 .nivel-2 { background: var(--nivel-2); color: var(--tinta-oscura); }
 .nivel-3 { background: var(--nivel-3); color: var(--tinta-oscura); }
-.nivel-4 { background: var(--nivel-4); color: var(--tinta-clara); }
+.nivel-4 { background: var(--nivel-4); color: var(--tinta-oscura); }
 .nivel-5 { background: var(--nivel-5); color: var(--tinta-clara); }
 
 /* El elegido: un anillo del color del texto, separado del botón. No un cambio
@@ -927,7 +926,7 @@ html { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0)); }
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.21.0";
+globalThis.__MIGRANAS_VERSION__ = "0.21.1";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.

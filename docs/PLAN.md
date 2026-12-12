@@ -148,6 +148,9 @@ fuerte a rojo fuerte, con la tinta de cada número elegida por contraste. Un
 test nuevo mide el contraste sobre el CSS (PRODUCTO §8). 535 tests.
 **Lo próximo es T-022** (fuera "sin dolor"; menos de 3, 3 y más de 3).
 
+**2026-12-12 · v0.21.1** — Los pasos del semáforo, como los pidió el usuario
+(D-034): tres verdes, amarillo, naranja y rojo.
+
 ## El orden, y su motivo
 
 Primero lo que hace que los datos existan y no se pierdan (T-001 a T-005).

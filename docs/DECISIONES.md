@@ -640,3 +640,10 @@ evolución, y Datos con las instrucciones. El cómo lo eligió el agente:
   hace seguido va arriba; las instrucciones, que se leen una vez, al final.
   La invitación del Día lleva directo a ellas.
 - **El encabezado vuelve a ser solo el nombre y la versión.**
+
+## D-034 · Los pasos del semáforo (usuario, 2026-12-12)
+
+Después de ver el semáforo de v0.21.0, el usuario fijó los pasos: **0 verde
+oscuro, 1 verde un poco más claro, 2 verde claro, 3 amarillo, 4 naranja,
+5 rojo**. Los tonos exactos y la tinta de cada número los eligió el agente por
+contraste (PRODUCTO §8); el test de colores los mide.

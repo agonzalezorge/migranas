@@ -449,24 +449,25 @@ anotados antes de diciembre, y la importación no crea ninguno.
 
 ## 8. La escala de colores del dolor
 
-**Desde v0.21.0 es un semáforo**, de verde fuerte (0) a rojo fuerte (5), elegido
-por el usuario (D-032). La rampa azul anterior, de un solo tono, hacía que los
-pasos vecinos se vieran casi iguales.
+**Desde v0.21.0 es un semáforo** (D-032), y desde v0.21.1 con los pasos que
+fijó el usuario (D-034): tres verdes de oscuro a claro, y después amarillo,
+naranja y rojo. La rampa azul anterior, de un solo tono, hacía que los pasos
+vecinos se vieran casi iguales.
 
 | Nivel | Color | Tinta del número | Contraste |
 |---|---|---|---|
-| 0 | `#157a3c` verde fuerte | blanca | 5,41:1 |
-| 1 | `#2f9a4a` verde | oscura | 4,86:1 |
-| 2 | `#e6b800` amarillo | oscura | 9,34:1 |
-| 3 | `#f07c10` naranja | oscura | 6,32:1 |
-| 4 | `#d93025` rojo | blanca | 4,77:1 |
-| 5 | `#8f0d0d` rojo oscuro | blanca | 9,41:1 |
+| 0 | `#145c2e` verde oscuro | blanca | 8,08:1 |
+| 1 | `#237a3b` verde un poco más claro | blanca | 5,36:1 |
+| 2 | `#8fd18f` verde claro | oscura | 9,73:1 |
+| 3 | `#f2c200` amarillo | oscura | 10,40:1 |
+| 4 | `#f07c10` naranja | oscura | 6,32:1 |
+| 5 | `#d32f2f` rojo | blanca | 4,98:1 |
 | sin anotar | — sin relleno, color de la superficie, borde punteado | — | — |
 
 **Las reglas que siguen valiendo**, y por qué:
 
-1. **El 0 y el 1 casi iguales, del 2 al 5 un tono distinto cada uno.** El 0
-   casi nunca se anota; la diferencia que importa está más arriba.
+1. **Del 0 al 2, verdes; del 3 en adelante, amarillo, naranja y rojo.** El
+   corte de color cae justo en el 3, el mismo umbral de las cuentas (T-022).
 2. **Cada celda lleva su número, siempre.** Con el semáforo es más importante
    que antes: rojo y verde se confunden con el daltonismo más común, y el
    número es la única forma de leer un nivel que no depende de ver colores. El

@@ -4,6 +4,12 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.21.1 — 2026-12-12
+
+### Cambios
+- **Colores ajustados**: 0 verde oscuro, 1 verde un poco más claro, 2 verde
+  claro, 3 amarillo, 4 naranja y 5 rojo.
+
 ## 0.21.0 — 2026-12-12
 
 ### Cambios
