@@ -105,7 +105,7 @@ function tablaAntesYDurante(comparacion) {
   if (comparacion === null) return '';
   const { antes, durante } = comparacion;
   const promedio = (g) => (g.promedio === null ? '—' : formatearDecimal(g.promedio));
-  const conDolor = (g) => (g.anotados === 0 ? '—' : String(g.conDolor));
+  const grupo = (g, cual) => (g.anotados === 0 ? '—' : String(g.grupos[cual]));
   const fecha = formatearFechaNumerica;
   const dias = durante.dias === 1 ? 'el día anterior' : `los ${durante.dias} días anteriores`;
   const sinAntes = antes.anotados > 0 ? ''
@@ -117,7 +117,9 @@ function tablaAntesYDurante(comparacion) {
               <thead><tr><td></td><th scope="col">Antes</th><th scope="col">Durante</th></tr></thead>
               <tbody>
                 <tr><th scope="row">Promedio</th><td>${promedio(antes)}</td><td>${promedio(durante)}</td></tr>
-                <tr><th scope="row">Días con dolor</th><td>${conDolor(antes)}</td><td>${conDolor(durante)}</td></tr>
+                <tr><th scope="row">Días con menos de 3</th><td>${grupo(antes, 'debajo')}</td><td>${grupo(durante, 'debajo')}</td></tr>
+                <tr><th scope="row">Días con 3</th><td>${grupo(antes, 'tres')}</td><td>${grupo(durante, 'tres')}</td></tr>
+                <tr><th scope="row">Días con más de 3</th><td>${grupo(antes, 'encima')}</td><td>${grupo(durante, 'encima')}</td></tr>
                 <tr><th scope="row">Días anotados</th><td>${antes.anotados} de ${antes.dias}</td><td>${durante.anotados} de ${durante.dias}</td></tr>
               </tbody>
             </table>${sinAntes}`;

@@ -723,7 +723,7 @@ input[type="number"] {
 .tabla-evolucion summary { cursor: pointer; color: var(--acento); padding: 0.625rem 0; }
 .tabla-evolucion table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.9375rem; }
 .tabla-evolucion th,
-.tabla-evolucion td { padding: 0.375rem 0.375rem 0.375rem 0; border-bottom: 1px solid var(--borde); text-align: right; white-space: nowrap; }
+.tabla-evolucion td { padding: 0.375rem 0.375rem 0.375rem 0.625rem; border-bottom: 1px solid var(--borde); text-align: right; white-space: nowrap; }
 .tabla-evolucion th:first-child { text-align: left; }
 .tabla-evolucion thead th { font-size: 0.8125rem; color: var(--texto-suave); font-weight: 600; white-space: normal; vertical-align: bottom; }
 .tabla-evolucion td:last-child, .tabla-evolucion th:last-child { padding-right: 0; }

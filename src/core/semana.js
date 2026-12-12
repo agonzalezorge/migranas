@@ -12,11 +12,10 @@
 // No toca el navegador (regla 2).
 
 import { diaDeLaSemana } from './fechas.js';
-import { SIN_DOLOR } from './escala.js';
 
 /**
  * Siete entradas, de lunes (0) a domingo (6), cada una con
- * `{ dia, anotados, conDolor, promedio }`; `promedio` es `null` si ese día de
+ * `{ dia, anotados, promedio }`; `promedio` es `null` si ese día de
  * la semana no tiene nada anotado. Y el período: `desde` y `hasta` (la primera
  * y la última fecha anotadas, o `null`), cuántos días entraron y cuántos de
  * ellos vinieron de la escala vieja.
@@ -25,7 +24,7 @@ import { SIN_DOLOR } from './escala.js';
  * editado a mano) no entran: todavía no pasaron.
  */
 export function promedioPorDiaDeLaSemana(estado, hoy) {
-  const dias = Array.from({ length: 7 }, (_, dia) => ({ dia, anotados: 0, conDolor: 0, suma: 0 }));
+  const dias = Array.from({ length: 7 }, (_, dia) => ({ dia, anotados: 0, suma: 0 }));
   const fechas = Object.keys(estado.dias).filter((f) => f <= hoy).sort();
   let convertidos = 0;
   for (const fecha of fechas) {
@@ -33,7 +32,6 @@ export function promedioPorDiaDeLaSemana(estado, hoy) {
     const d = dias[diaDeLaSemana(fecha)];
     d.anotados += 1;
     d.suma += nivel;
-    if (nivel !== SIN_DOLOR) d.conDolor += 1;
     if ('nivelOriginal' in estado.dias[fecha]) convertidos += 1;
   }
   return {

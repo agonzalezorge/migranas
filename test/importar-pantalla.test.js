@@ -64,12 +64,12 @@ test('la tabla de la recodificación, con cuántos días caen en cada tramo', ()
   assert.match(html, /<tr><td>2, 3<\/td><td>2<\/td><td>3 <span class="suave">\(1 con 2, 2 con 3\)<\/span><\/td><\/tr>/);
   assert.match(html, /<tr><td>4, 5<\/td><td>3<\/td><td>0<\/td><\/tr>/, 'un tramo vacío va con 0 y sin detalle');
   assert.match(html, /<tr><td>8, 9, 10<\/td><td>5<\/td><td>1 <span class="suave">\(0 con 8, 1 con 9, 0 con 10\)<\/span><\/td><\/tr>/);
-  assert.match(html, /El 1 viejo es dolor leve: queda en 1, no en sin dolor/);
+  assert.match(html, /El 1 viejo es dolor leve: queda en 1, no en 0/);
 });
 
 test('los días de diciembre se cuentan aparte, sin convertir', () => {
   const html = sinEspacios(previa(leer(hojaDeMes(12, { 1: { d: 0 }, 2: { d: 4 }, 3: { d: 4 } }))));
-  assert.match(html, /Desde diciembre ya se anotaba de 1 a 5, y entran sin convertir 3 días \(sin dolor: 1 · nivel 4: 2\)\./);
+  assert.match(html, /Desde diciembre ya se anotaba de 1 a 5, y entran sin convertir 3 días \(nivel 0: 1 · nivel 4: 2\)\./);
   const uno = sinEspacios(previa(leer(hojaDeMes(12, { 1: { d: 2 } }))));
   assert.match(uno, /y entra sin convertir 1 día \(nivel 2: 1\)\./);
 });

@@ -132,13 +132,13 @@ test('cada etiqueta: los días con ella y los demás días anotados', () => {
   const [viaje, noche] = cruceDeEtiquetas(e, HOY);
   assert.deepEqual(viaje, {
     etiqueta: 'Viaje',
-    con: { anotados: 2, conDolor: 2, promedio: 3 },
-    sin: { anotados: 2, conDolor: 1, promedio: 0.5 },
+    con: { anotados: 2, promedio: 3 },
+    sin: { anotados: 2, promedio: 0.5 },
   });
   assert.deepEqual(noche, {
     etiqueta: 'Noche mala',
-    con: { anotados: 1, conDolor: 1, promedio: 2 },
-    sin: { anotados: 3, conDolor: 2, promedio: 5 / 3 },
+    con: { anotados: 1, promedio: 2 },
+    sin: { anotados: 3, promedio: 5 / 3 },
   });
 });
 
@@ -156,7 +156,7 @@ test('una etiqueta en todos los días no tiene "demás días"; una sin usar no a
   e = { ...e, etiquetas: [...e.etiquetas, 'Sin usar'] };
   const cruces = cruceDeEtiquetas(e, HOY);
   assert.equal(cruces.length, 1);
-  assert.deepEqual(cruces[0].sin, { anotados: 0, conDolor: 0, promedio: null });
+  assert.deepEqual(cruces[0].sin, { anotados: 0, promedio: null });
 });
 
 test('se compara normalizado, con el nombre del catálogo, y sin los días futuros', () => {
@@ -172,7 +172,7 @@ test('se compara normalizado, con el nombre del catálogo, y sin los días futur
     },
   };
   assert.deepEqual(cruceDeEtiquetas(e, HOY), [{
-    etiqueta: 'Viaje', con: { anotados: 2, conDolor: 2, promedio: 3 }, sin: { anotados: 0, conDolor: 0, promedio: null },
+    etiqueta: 'Viaje', con: { anotados: 2, promedio: 3 }, sin: { anotados: 0, promedio: null },
   }]);
   const sinCatalogo = { ...e, etiquetas: [] };
   assert.equal(cruceDeEtiquetas(sinCatalogo, HOY)[0].etiqueta, 'VIAJE ', 'sin catálogo, la primera forma que aparece');

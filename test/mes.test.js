@@ -18,8 +18,7 @@ test('un día sin anotar no entra al promedio; un 0 sí (RN-02)', () => {
   assert.equal(r.promedio, 2, '(4 + 0 + 2) / 3, no / 30 ni / 2');
   assert.equal(r.anotados, 3);
   assert.equal(r.sinAnotar, 27);
-  assert.equal(r.conDolor, 2);
-  assert.equal(r.sinDolor, 1);
+  assert.deepEqual(r.grupos, { debajo: 2, tres: 0, encima: 1 }, '0 y 2 abajo de 3, 4 arriba');
 });
 
 test('sin días anotados no hay promedio: no es 0', () => {
@@ -134,7 +133,7 @@ test('cada día anotado lleva su color y su número; sin anotar, ni color ni nú
   assert.doesNotMatch(uno, /marca/, 'sin tomas, sin marca');
   assert.match(dos, /class="celda nivel-0"/);
   assert.match(dos, /<span class="nivel-celda">0<\/span><span class="marca"/);
-  assert.match(dos, /sin dolor, con medicación"/);
+  assert.match(dos, /nivel 0, con medicación"/);
   assert.match(tres, /class="celda sin-anotar"/);
   assert.doesNotMatch(tres, /nivel-celda|nivel-\d/, 'sin anotar no usa la rampa (PRODUCTO §8)');
   assert.match(tres, /: sin anotar"/);
@@ -162,8 +161,10 @@ test('el promedio dice sobre cuántos días y cuántos faltan (RN-02)', () => {
   const html = dibujarMes({ hoy: HOY, mes: '2026-11', estado: conDias({ '2026-11-01': 4, '2026-11-02': 0, '2026-11-03': 2 }) });
   assert.match(html, /<span class="numero-grande">2,0<\/span> de promedio,\s+sobre 3 días anotados\./);
   assert.match(html, /<strong>Faltan 27 días<\/strong>:\s+no entran en el promedio/);
-  assert.match(html, /Con dolor<\/span><strong>2</);
-  assert.match(html, /Sin dolor<\/span><strong>1</);
+  assert.match(html, /Días con menos de 3<\/span><strong>2</);
+  assert.match(html, /Días con 3<\/span><strong>0</);
+  assert.match(html, /Días con más de 3<\/span><strong>1</);
+  assert.doesNotMatch(html, /sin dolor|con dolor/i);
   assert.match(html, /Sin anotar<\/span><strong>27</);
   assert.match(html, /Mes incompleto\./);
 });
@@ -230,4 +231,12 @@ test('un mes convertido de la escala vieja lo dice, con la fecha de la conversi�
   assert.match(sinTexto(dibujarMes({ hoy: HOY, mes: '2026-06', estado: uno })), /1 día se anotó en la escala de 1 a 10/);
 
   assert.doesNotMatch(dibujarMes({ hoy: HOY, mes: '2026-12', estado: conDias({ '2026-12-01': 3 }) }), /escala de 1 a 10/);
+});
+
+test('el umbral de 3: tres grupos, con el 3 solo en el suyo (D-032)', async () => {
+  const { grupoDelNivel, contarGrupos, UMBRAL } = await import('../src/core/escala.js');
+  assert.equal(UMBRAL, 3);
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(grupoDelNivel), ['debajo', 'debajo', 'debajo', 'tres', 'encima', 'encima']);
+  assert.deepEqual(contarGrupos([]), { debajo: 0, tres: 0, encima: 0 });
+  assert.deepEqual(contarGrupos([3, 3, 2, 4, 0]), { debajo: 2, tres: 2, encima: 1 });
 });

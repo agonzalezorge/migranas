@@ -140,12 +140,12 @@ function tablaDeRecodificacion(plan) {
           <thead><tr><th scope="col">Era</th><th scope="col">Queda</th><th scope="col">Días</th></tr></thead>
           <tbody>${filas}</tbody>
         </table>
-        <p class="suave">El 1 viejo es dolor leve: queda en 1, no en sin dolor. Cada día guarda también su número viejo.</p>`;
+        <p class="suave">El 1 viejo es dolor leve: queda en 1, no en 0. Cada día guarda también su número viejo.</p>`;
 }
 
 function escalaNueva(porNivel) {
   const partes = porNivel
-    .map((n, nivel) => (n > 0 ? `${nivel === 0 ? 'sin dolor' : `nivel ${nivel}`}: ${n}` : ''))
+    .map((n, nivel) => (n > 0 ? `nivel ${nivel}: ${n}` : ''))
     .filter(Boolean);
   const total = porNivel.reduce((a, b) => a + b, 0);
   return `<p>Desde diciembre ya se anotaba de 1 a 5, y entra${total === 1 ? '' : 'n'} sin convertir

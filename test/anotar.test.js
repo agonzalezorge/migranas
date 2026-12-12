@@ -33,11 +33,11 @@ test('el mismo nivel otra vez no cambia nada: devuelve el mismo estado', () => {
   assert.equal(r.estado, antes, 'el mismo objeto: así la app sabe que no hay nada que guardar');
 });
 
-test('sin dolor saca las horas, y lo avisa', () => {
+test('el 0 saca las horas, y lo avisa', () => {
   const antes = con(HOY, { nivel: 3, horaInicio: '09:00', horaFin: '11:00', sintomas: ['Uno'] });
   const r = elegirNivel(antes, HOY, 0);
   assert.deepEqual(r.estado.dias[HOY], { nivel: 0, sintomas: ['Uno'] });
-  assert.match(r.aviso, /sin dolor no lleva horas: se sacaron \(de 09:00 a 11:00\)/);
+  assert.match(r.aviso, /Un día con 0 no lleva horas: se sacaron \(de 09:00 a 11:00\)/);
 
   const soloInicio = elegirNivel(con(HOY, { nivel: 3, horaInicio: '09:00' }), HOY, 0);
   assert.match(soloInicio.aviso, /\(desde las 09:00\)/);

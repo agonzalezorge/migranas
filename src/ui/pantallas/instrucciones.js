@@ -56,7 +56,7 @@ export function dibujarInstrucciones() {
         Si no te acordás, dejalo en blanco.</p>
       `, true)}
 
-      ${seccion('2 · Sin dolor no es lo mismo que sin anotar', `
+      ${seccion('2 · Un 0 no es lo mismo que sin anotar', `
         <p>Es la regla más importante de la app. Un <strong>0</strong> dice "ese
         día no me dolió". Un día <strong>en blanco</strong> dice "ese día no lo
         anoté", y puede haber dolido o no.</p>
@@ -64,8 +64,11 @@ export function dibujarInstrucciones() {
         ni como cero ni como nada, y cada promedio dice sobre cuántos días se
         calculó y cuántos faltan. Si contara los días en blanco como ceros, diría
         que estás mejor de lo que estás.</p>
-        <p>En los colores: un 0 es el celeste más claro, con su número; un día sin
-        anotar no tiene color, solo un borde punteado.</p>
+        <p><strong>Los colores</strong> van de verde (0, 1 y 2) a amarillo (3),
+        naranja (4) y rojo (5), siempre con su número. Un día sin anotar no tiene
+        color, solo un borde punteado.</p>
+        <p><strong>Las cuentas</strong> separan los días anotados en tres grupos:
+        <strong>menos de 3</strong>, <strong>3</strong> y <strong>más de 3</strong>.</p>
       `)}
 
       ${seccion('3 · Más detalle del día', `
@@ -100,7 +103,7 @@ export function dibujarInstrucciones() {
         <p>Cuando cambia la dosis, tocá <strong>Cambiar la dosis</strong> sobre el
         período en curso: el anterior se cierra el día antes y empieza uno nuevo.</p>
         <p>Debajo de cada período, <strong>Antes / Durante</strong>: el promedio
-        de dolor y los días con dolor mientras lo tomabas, y en la misma cantidad
+        de dolor y los días de cada grupo mientras lo tomabas, y en la misma cantidad
         de días justo antes. <strong>No dice que el cambio lo haya hecho el
         tratamiento</strong>: pasan otras cosas, y el dolor cambia solo. Es un
         número para llevar a la consulta.</p>
@@ -113,7 +116,7 @@ export function dibujarInstrucciones() {
         día. Tocá un día para ir a anotarlo. Un puntito marca los días con
         medicación de rescate.</p>
         <p>Debajo, el <strong>Resumen</strong>: el promedio, cuántos días con
-        dolor, sin dolor y sin anotar.</p>
+        menos de 3, con 3 y con más de 3, y cuántos sin anotar.</p>
         <p>Y la <strong>Medicación</strong> del mes: por cada medicamento de
         rescate, en cuántos días lo tomaste y cuántas unidades en total. Si tu
         médico te dio un máximo de días por mes, fijalo ahí y se ve como
@@ -123,11 +126,12 @@ export function dibujarInstrucciones() {
 
       ${seccion('7 · Resumen: la evolución, todo junto', `
         <p><strong>Evolución mes a mes</strong>: dos gráficos, el promedio de
-        cada mes y cuántos días dolió. Tocá un mes para ver sus números. Un punto
+        cada mes y cuántos días tuvieron más de 3. Debajo, los números de cada
+        mes, con los tres grupos. Tocá un mes para ver sus números. Un punto
         hueco es un mes incompleto, como el actual: sus números son solo los de
         los días anotados.</p>
         <p><strong>Todos los meses, por día de la semana</strong>: una tabla con
-        un mes por columna y los días agrupados de lunes a domingo. Más oscuro es
+        un mes por columna y los días agrupados de lunes a domingo. Del verde al rojo,
         más dolor. Una celda rayada es un día que ese mes no tuvo (no todos los
         meses tienen cinco lunes). Se desliza de costado.</p>
         <p><strong>Por día de la semana</strong>: el promedio de todos los lunes,

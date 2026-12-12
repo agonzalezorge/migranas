@@ -172,7 +172,7 @@ function validarHoras(dia) {
   // de los dos datos está mal, y no se puede saber cuál. Alcanza con mirar el
   // inicio: un fin sin inicio ya se rechazó arriba.
   if (dia.nivel === SIN_DOLOR && 'horaInicio' in dia) {
-    errores.push('Un día sin dolor no tiene horas de dolor.');
+    errores.push('Un día con 0 no tiene horas de dolor.');
   }
   return errores;
 }

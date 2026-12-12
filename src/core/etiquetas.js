@@ -11,15 +11,14 @@
 //
 // No toca el navegador (regla 2).
 
-import { SIN_DOLOR } from './escala.js';
 import { normalizar } from './texto.js';
 
-const vacio = () => ({ anotados: 0, conDolor: 0, suma: 0 });
+const vacio = () => ({ anotados: 0, suma: 0 });
 const cerrar = ({ suma, ...g }) => ({ ...g, promedio: g.anotados === 0 ? null : suma / g.anotados });
 
 /**
  * Una entrada por etiqueta usada en algún día: `{ etiqueta, con, sin }`, donde
- * `con` y `sin` son `{ anotados, conDolor, promedio }`. Ordenadas por cuántos
+ * `con` y `sin` son `{ anotados, promedio }`. Ordenadas por cuántos
  * días la tienen, de más a menos, y después por nombre. Una etiqueta del
  * catálogo que ningún día usa no aparece: no hay nada que cruzar.
  *
@@ -42,7 +41,6 @@ export function cruceDeEtiquetas(estado, hoy) {
       const lado = suyas.has(clave) ? cruce.con : cruce.sin;
       lado.anotados += 1;
       lado.suma += dia.nivel;
-      if (dia.nivel !== SIN_DOLOR) lado.conDolor += 1;
     }
   }
   return [...usadas.values()]

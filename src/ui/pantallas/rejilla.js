@@ -29,7 +29,7 @@ function celdaDeRejilla(c) {
   if (c.tipo === 'sin anotar') {
     return `<td class="rejilla-celda sin-anotar" title="${fecha}: sin anotar"><span class="para-lector">sin anotar</span></td>`;
   }
-  return `<td class="rejilla-celda nivel-${c.nivel}" title="${fecha}: ${c.tipo === 'sin dolor' ? 'sin dolor' : `nivel ${c.nivel}`}">${c.nivel}</td>`;
+  return `<td class="rejilla-celda nivel-${c.nivel}" title="${fecha}: nivel ${c.nivel}">${c.nivel}</td>`;
 }
 
 function bloqueDeRejilla(b, meses) {
@@ -55,10 +55,9 @@ export function dibujarRejilla({ hoy, estado }) {
     <section class="tarjeta rejilla" id="rejilla">
       <h2>Todos los meses, por día de la semana</h2>
       <p class="suave">Cada columna es un mes. Las filas de “Lunes” son el 1.º, 2.º, … lunes
-        de cada mes, y así con cada día. Más oscuro es más dolor. El promedio al pie
+        de cada mes, y así con cada día. Del verde al rojo, más dolor. El promedio al pie
         de cada bloque no cuenta los días sin anotar.</p>
       <p class="leyenda suave">
-        <span class="item"><span class="muestra nivel-0"></span> sin dolor</span>
         <span class="item"><span class="muestra sin-anotar"></span> sin anotar</span>
         <span class="item"><span class="muestra no-existe"></span> ese mes no lo tuvo</span>
       </p>

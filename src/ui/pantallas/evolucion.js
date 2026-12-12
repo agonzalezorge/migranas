@@ -1,9 +1,9 @@
 // La evolución mes a mes (CU-06): dos gráficos chicos, uno arriba del otro,
-// con los mismos meses abajo — el promedio de dolor y los días con dolor.
+// con los mismos meses abajo — el promedio de dolor y los días con más de 3.
 //
 // ── Por qué dos gráficos y no dos líneas en uno ─────────────────────────────
 //
-// El promedio va de 0 a 5 y los días con dolor de 0 a 31. En un mismo dibujo
+// El promedio va de 0 a 5 y los días con más de 3 de 0 a 31. En un mismo dibujo
 // hacen falta dos escalas, y entonces dónde se cruzan las líneas depende de
 // cómo se eligió cada escala, no de los datos: el ojo compara alturas que no
 // se pueden comparar. Uno arriba del otro, cada uno con su escala, y con los
@@ -28,7 +28,7 @@ import { escapar } from '../../core/html.js';
 import { formatearMes } from '../../core/fechas.js';
 import { formatearDecimal } from '../../core/mes.js';
 import { evolucion } from '../../core/evolucion.js';
-import { capitalizar } from './mes.js';
+import { capitalizar, cuentasDeGrupos } from './mes.js';
 
 /** El tamaño del dibujo, en unidades del `viewBox`; en pantalla se estira al ancho. */
 export const ANCHO = 280;
@@ -40,8 +40,11 @@ const MARGEN = 10;
 const ABAJO = ARRIBA + ALTO_GRAFICO;
 const ALTO_TOTAL = ABAJO + 22;
 
-/** Lo que ocupa una etiqueta como "nov 26" sin pisar a la de al lado. */
-const SEPARACION_ETIQUETAS = 44;
+// Lo que ocupa una etiqueta del eje sin pisar a la de al lado. Una etiqueta ("nov 26") mide unos 36 de ancho en las unidades del dibujo.
+// La primera y la última se apoyan hacia adentro (para no salirse), así que
+// entre una de ellas y su vecina, centrada, hacen falta 36 + 18 = 54: con 44,
+// seis meses se pisaban en las puntas (L-033).
+export const SEPARACION_ETIQUETAS = 56;
 
 const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
 
@@ -80,7 +83,7 @@ export function indicesConEtiqueta(n) {
 }
 
 /**
- * Hasta dónde llega el eje de los días con dolor, y cada cuánto una marca.
+ * Hasta dónde llega el eje de los días con más de 3, y cada cuánto una marca.
  * **Siempre desde 0**: un eje que empieza en 8 hace que pasar de 9 a 12 días
  * parezca el triple.
  */
@@ -122,7 +125,7 @@ export function dibujarGrafico({ clave, puntos, valores, techo, marcas, elegido 
         <text class="marca-eje valor" x="${IZQUIERDA - 6}" y="${aCentesimos(y(v) + 4)}">${v}</text>`).join('');
 
   // Un tramo por par de meses vecinos. **Punteado si llega a un mes
-  // incompleto**: el mes en curso casi siempre tiene menos días con dolor que
+  // incompleto**: el mes en curso casi siempre tiene menos días con más de 3 que
   // el anterior, porque todavía no terminó, y una línea llena que baja se lee
   // como una mejora.
   const lineas = tramos(valores).flatMap((t) => t.slice(1).map((i) => {
@@ -187,12 +190,12 @@ function lectura(puntos, i) {
 
   let numeros;
   if (p.anotados === 0) {
-    numeros = '<p>Sin días anotados: no hay promedio ni días con dolor. No es un mes sin dolor.</p>';
+    numeros = '<p>Sin días anotados: no hay promedio ni cuentas. No es un mes de ceros.</p>';
   } else {
     numeros = `
         <ul class="cuentas">
           <li><span>Promedio</span><strong>${formatearDecimal(p.promedio)}</strong></li>
-          <li><span>Días con dolor</span><strong>${p.conDolor}</strong></li>
+          ${cuentasDeGrupos(p.grupos)}
           <li><span>Días anotados</span><strong>${p.anotados}</strong></li>
         </ul>`;
   }
@@ -224,7 +227,9 @@ function tabla(puntos) {
             <tr>
               <th scope="row">${mesCorto(p.mes)}${p.completo ? '' : ' *'}</th>
               <td>${p.anotados === 0 ? '—' : formatearDecimal(p.promedio)}</td>
-              <td>${p.anotados === 0 ? '—' : p.conDolor}</td>
+              <td>${p.anotados === 0 ? '—' : p.grupos.debajo}</td>
+              <td>${p.anotados === 0 ? '—' : p.grupos.tres}</td>
+              <td>${p.anotados === 0 ? '—' : p.grupos.encima}</td>
               <td>${p.anotados}</td>
               <td>${p.sinAnotar}</td>
             </tr>`).join('');
@@ -233,7 +238,7 @@ function tabla(puntos) {
         <summary>Ver los números en una tabla</summary>
         <div class="desliza">
           <table>
-            <thead><tr><th scope="col">Mes</th><th scope="col">Promedio</th><th scope="col">Con dolor</th>
+            <thead><tr><th scope="col">Mes</th><th scope="col">Promedio</th><th scope="col"><abbr title="Días con menos de 3">&lt;&nbsp;3</abbr></th><th scope="col"><abbr title="Días con 3">3</abbr></th><th scope="col"><abbr title="Días con más de 3">&gt;&nbsp;3</abbr></th>
               <th scope="col">Anotados</th><th scope="col">Faltan</th></tr></thead>
             <tbody>${filas}
             </tbody>
@@ -260,9 +265,9 @@ export function dibujarEvolucion({ hoy, estado, mesEvolucion = null }) {
   }
   const elegido = mesElegido(puntos, mesEvolucion);
   const promedios = puntos.map((p) => p.promedio);
-  const conDolor = puntos.map((p) => p.conDolor);
+  const masDeTres = puntos.map((p) => p.grupos?.encima ?? null);
   // Siempre hay al menos un mes con valor: la serie empieza en uno anotado.
-  const escala = escalaDeDias(Math.max(...conDolor.filter((v) => v !== null)));
+  const escala = escalaDeDias(Math.max(...masDeTres.filter((v) => v !== null)));
   return `
     <section class="tarjeta evolucion" id="evolucion">
       <h2>Evolución mes a mes</h2>
@@ -273,8 +278,8 @@ export function dibujarEvolucion({ hoy, estado, mesEvolucion = null }) {
       </p>
       <h3>Promedio de dolor</h3>
       ${dibujarGrafico({ clave: 'promedio', puntos, valores: promedios, techo: 5, marcas: [0, 1, 2, 3, 4, 5], elegido })}
-      <h3>Días con dolor</h3>
-      ${dibujarGrafico({ clave: 'con-dolor', puntos, valores: conDolor, ...escala, elegido })}
+      <h3>Días con más de 3</h3>
+      ${dibujarGrafico({ clave: 'mas-de-tres', puntos, valores: masDeTres, ...escala, elegido })}
       ${lectura(puntos, elegido)}
       ${tabla(puntos)}
     </section>`;

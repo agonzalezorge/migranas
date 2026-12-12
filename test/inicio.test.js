@@ -37,7 +37,7 @@ test('seis botones de nivel, del 0 al 5, cada uno con su número y su color', ()
     assert.match(b, new RegExp(`<span class="numero">${nivel}</span>`));
     assert.match(b, /aria-pressed="false"/);
   });
-  assert.match(botones[0], /sin dolor/);
+  assert.doesNotMatch(botones[0], /sin dolor/i, 'el 0 es un número más (D-032)');
 });
 
 test('un día sin anotar dice "sin anotar", no "sin dolor" (regla 3)', () => {
@@ -53,7 +53,7 @@ test('un día anotado marca su nivel y lo dice', () => {
   const botones = niveles(html);
   assert.match(botones[4], /aria-pressed="true"/);
   assert.equal(botones.filter((b) => b.includes('aria-pressed="true"')).length, 1);
-  assert.match(dibujar({ estado: con(HOY, { nivel: 0 }) }), /Anotado: sin dolor\./);
+  assert.match(dibujar({ estado: con(HOY, { nivel: 0 }) }), /Anotado: nivel 0\./);
 });
 
 test('si el navegador no guarda, lo dice primero y también al anotar', () => {
@@ -129,7 +129,7 @@ test('los días sin anotar se listan para saltar, sin regañar', () => {
   assert.match(html, /2 días sin anotar/);
   assert.match(html, /data-fecha="2026-12-10"\s+aria-current="false">jue 10\/12</);
   assert.match(html, /data-fecha="2026-12-09"\s+aria-current="date">mié 9\/12</);
-  assert.match(html, /un día en blanco no cuenta como sin dolor/);
+  assert.match(html, /un día en blanco no cuenta como 0/);
   assert.match(dibujar({ estado: con('2026-12-10', { nivel: 1 }, con('2026-12-08', { nivel: 1 })) }), /Un día sin anotar/);
   assert.doesNotMatch(dibujar({ estado: con('2026-12-10', { nivel: 1 }) }), /sin anotar<\/h2>/);
 });

@@ -7,6 +7,7 @@ import { estadoVacio } from '../src/core/modelo.js';
 import { evolucion, mesesConRegistro } from '../src/core/evolucion.js';
 import {
   dibujarEvolucion, dibujarGrafico, indicesConEtiqueta, escalaDeDias, tramos, mesElegido, mesCorto, posicionX, ANCHO,
+  SEPARACION_ETIQUETAS,
 } from '../src/ui/pantallas/evolucion.js';
 import { dibujarInicio } from '../src/ui/pantallas/inicio.js';
 import { fechasDelMes } from '../src/core/mes.js';
@@ -33,19 +34,19 @@ test('cada mes trae lo mismo que el resumen del mes, y un mes vacío no tiene ce
   const e = conDias({ ...mesEntero('2026-10', 2), '2026-11-01': 0, '2026-11-02': 4 });
   const [, , oct, nov, dic] = evolucion({ ...e, dias: { ...e.dias, '2026-08-05': { nivel: 1 } } }, HOY);
   assert.deepEqual(oct, {
-    mes: '2026-10', promedio: 2, conDolor: 31, anotados: 31, sinAnotar: 0, completo: true, enCurso: false, convertidos: 0,
+    mes: '2026-10', promedio: 2, grupos: { debajo: 31, tres: 0, encima: 0 }, anotados: 31, sinAnotar: 0, completo: true, enCurso: false, convertidos: 0,
   });
   assert.equal(nov.promedio, 2);
-  assert.equal(nov.conDolor, 1, 'el 0 es un día sin dolor, no con dolor');
+  assert.deepEqual(nov.grupos, { debajo: 1, tres: 0, encima: 1 }, 'el 0 cuenta, en menos de 3');
   assert.equal(nov.anotados, 2);
   assert.equal(nov.sinAnotar, 28);
   assert.equal(nov.completo, false);
   assert.equal(dic.promedio, null);
-  assert.equal(dic.conDolor, null, 'sin días anotados no hay "0 días con dolor"');
+  assert.equal(dic.grupos, null, 'sin días anotados no hay "0 días" de nada');
   assert.equal(dic.enCurso, true);
   const sep = evolucion({ ...e, dias: { ...e.dias, '2026-08-05': { nivel: 1 } } }, HOY)[1];
   assert.equal(sep.mes, '2026-09');
-  assert.equal(sep.conDolor, null);
+  assert.equal(sep.grupos, null);
 });
 
 test('un mes con un día convertido de la escala vieja lo cuenta', () => {
@@ -74,18 +75,20 @@ test('las etiquetas del eje: el primero y el último siempre, y sin pisarse', ()
   assert.deepEqual(indicesConEtiqueta(1), [0]);
   assert.deepEqual(indicesConEtiqueta(2), [0, 1]);
   assert.deepEqual(indicesConEtiqueta(3), [0, 1, 2]);
-  for (const n of [4, 7, 12, 25, 60, 240]) {
+  // 36 de una etiqueta apoyada en la punta + 18 de la mitad de su vecina.
+  assert.ok(SEPARACION_ETIQUETAS >= 54);
+  for (const n of [4, 5, 6, 7, 12, 25, 60, 240]) {
     const indices = indicesConEtiqueta(n);
     assert.equal(indices[0], 0, `${n}`);
     assert.equal(indices.at(-1), n - 1, `${n}`);
     for (let k = 1; k < indices.length; k += 1) {
-      assert.ok(posicionX(indices[k], n) - posicionX(indices[k - 1], n) >= 44, `${n}: ${indices}`);
+      assert.ok(posicionX(indices[k], n) - posicionX(indices[k - 1], n) >= SEPARACION_ETIQUETAS, `${n}: ${indices}`);
     }
   }
   assert.ok(indicesConEtiqueta(240).length >= 4, 'con muchos meses siguen habiendo varias');
 });
 
-test('el eje de los días con dolor arranca en 0 y termina en un número redondo', () => {
+test('el eje de los días con más de 3 arranca en 0 y termina en un número redondo', () => {
   assert.deepEqual(escalaDeDias(0), { techo: 5, marcas: [0, 5] });
   assert.deepEqual(escalaDeDias(3), { techo: 5, marcas: [0, 5] });
   assert.deepEqual(escalaDeDias(5), { techo: 5, marcas: [0, 5] });
@@ -172,15 +175,18 @@ test('la pantalla: dos gráficos, la lectura del último mes con datos y la tabl
   const e = conDias({ ...mesEntero('2026-10', 2), '2026-11-01': 0, '2026-11-02': 4 });
   const html = dibujarEvolucion({ hoy: HOY, estado: e });
   assert.match(html, /<svg class="grafico promedio"/);
-  assert.match(html, /<svg class="grafico con-dolor"/);
+  assert.match(html, /<svg class="grafico mas-de-tres"/);
+  assert.match(html, /<h3>Días con más de 3<\/h3>/);
   assert.match(html, /<h3>Noviembre de 2026<\/h3>/, 'diciembre no tiene nada: se abre en noviembre');
   assert.match(html, /<span>Promedio<\/span><strong>2,0<\/strong>/);
-  assert.match(html, /<span>Días con dolor<\/span><strong>1<\/strong>/);
+  assert.match(html, /<span>Días con menos de 3<\/span><strong>1<\/strong><\/li>\s*<li><span>Días con 3<\/span><strong>0<\/strong><\/li>\s*<li><span>Días con más de 3<\/span><strong>1<\/strong>/);
   assert.match(html, /<span>Días anotados<\/span><strong>2<\/strong>/);
   assert.match(html, /Mes incompleto\. Faltan 28 días, que no entran/);
   assert.match(html, /data-accion="ver-mes" data-mes="2026-11"/);
-  assert.match(html, /<th scope="row">oct 26<\/th>\s*<td>2,0<\/td>\s*<td>31<\/td>\s*<td>31<\/td>\s*<td>0<\/td>/);
-  assert.match(html, /<th scope="row">dic 26 \*<\/th>\s*<td>—<\/td>\s*<td>—<\/td>\s*<td>0<\/td>/);
+  // Mes, promedio, menos de 3, 3, más de 3, anotados, faltan.
+  assert.match(html, /<th scope="row">oct 26<\/th>\s*<td>2,0<\/td>\s*<td>31<\/td>\s*<td>0<\/td>\s*<td>0<\/td>\s*<td>31<\/td>\s*<td>0<\/td>/);
+  assert.match(html, /<th scope="row">nov 26 \*<\/th>\s*<td>2,0<\/td>\s*<td>1<\/td>\s*<td>0<\/td>\s*<td>1<\/td>\s*<td>2<\/td>\s*<td>28<\/td>/);
+  assert.match(html, /<th scope="row">dic 26 \*<\/th>\s*<td>—<\/td>\s*<td>—<\/td>\s*<td>—<\/td>\s*<td>—<\/td>\s*<td>0<\/td>/);
 });
 
 test('las flechas de la lectura llevan al vecino, y se apagan en las puntas', () => {
@@ -194,10 +200,10 @@ test('las flechas de la lectura llevan al vecino, y se apagan en las puntas', ()
   assert.match(dic, /data-flecha="evolucion-siguiente" data-mes="" aria-label="Mes siguiente" disabled>/);
 });
 
-test('un mes vacío elegido dice que no es un mes sin dolor', () => {
+test('un mes vacío elegido dice que no es un mes de ceros', () => {
   const e = conDias({ '2026-10-01': 1, '2026-12-01': 2 });
   const html = dibujarEvolucion({ hoy: HOY, estado: e, mesEvolucion: '2026-11' });
-  assert.match(html, /Sin días anotados: no hay promedio ni días con dolor\. No es un mes sin dolor\./);
+  assert.match(html, /Sin días anotados: no hay promedio ni cuentas\. No es un mes de ceros\./);
   assert.doesNotMatch(html.slice(html.indexOf('class="lectura"')), /<span>Promedio/);
   assert.doesNotMatch(html.slice(html.indexOf('class="lectura"'), html.indexOf('tabla-evolucion')), /Faltan/);
 });
@@ -216,11 +222,11 @@ test('la lectura: mes completo, en curso, un día que falta, y los convertidos',
   assert.doesNotMatch(completo, /escala de 1 a 10/);
 });
 
-test('la escala de los días con dolor sale del mes con más', () => {
-  const html = dibujarEvolucion({ hoy: HOY, estado: conDias({ ...mesEntero('2026-10', 2), '2026-11-01': 1 }) });
-  const conDolor = html.slice(html.indexOf('grafico con-dolor'));
-  assert.match(conDolor, />40<\/text>/);
-  assert.doesNotMatch(conDolor, />5<\/text>/);
+test('la escala de los días con más de 3 sale del mes con más', () => {
+  const html = dibujarEvolucion({ hoy: HOY, estado: conDias({ ...mesEntero('2026-10', 4), '2026-11-01': 1 }) });
+  const masDeTres = html.slice(html.indexOf('grafico mas-de-tres'));
+  assert.match(masDeTres, />40<\/text>/);
+  assert.doesNotMatch(masDeTres, />5<\/text>/);
 });
 
 test('la pestaña Evolución muestra la pantalla y lleva el mes elegido', () => {

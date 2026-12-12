@@ -647,3 +647,19 @@ Después de ver el semáforo de v0.21.0, el usuario fijó los pasos: **0 verde
 oscuro, 1 verde un poco más claro, 2 verde claro, 3 amarillo, 4 naranja,
 5 rojo**. Los tonos exactos y la tinta de cada número los eligió el agente por
 contraste (PRODUCTO §8); el test de colores los mide.
+
+## D-035 · Cómo se muestran los tres grupos (agente, 2026-12-12)
+
+El usuario eligió los tres grupos (D-032, RN-11); lo demás lo eligió el agente:
+
+- **El segundo gráfico de la evolución es "días con más de 3"**: un gráfico
+  muestra una sola serie, y de los tres grupos es el que más dice del mes.
+  Los otros dos van en la lectura de cada mes y en la tabla.
+- **En las tablas angostas, "< 3", "3" y "> 3"**, con el nombre completo al
+  pasar por encima. En las listas de cuentas, el nombre completo ("Días con
+  más de 3").
+- **El botón 0 pierde el rótulo "sin dolor"**: es un número más. El estado del
+  día dice "nivel 0".
+- **Los cruces por día de la semana y por etiqueta no muestran grupos**: ya
+  mostraban solo el promedio y sobre cuántos días; se quitó la cuenta "con
+  dolor" que calculaban sin mostrar.

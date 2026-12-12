@@ -46,7 +46,7 @@ export function elegirNivel(estado, fecha, nivel) {
   const dia = { ...anterior, nivel };
   const avisos = [];
   if (nivel === SIN_DOLOR && 'horaInicio' in dia) {
-    avisos.push(`Un día sin dolor no lleva horas: se sacaron (${rango(dia)}).`);
+    avisos.push(`Un día con 0 no lleva horas: se sacaron (${rango(dia)}).`);
     delete dia.horaInicio;
     delete dia.horaFin;
   }
@@ -219,7 +219,7 @@ export function borrarLoAnotado(estado, fecha) {
   const dia = estado.dias[fecha];
   const resultado = borrarDia(estado, fecha);
   if (!resultado.ok) return resultado;
-  const partes = [dia.nivel === SIN_DOLOR ? 'sin dolor' : `nivel ${dia.nivel}`];
+  const partes = [`nivel ${dia.nivel}`];
   if (dia.horaInicio) partes.push(`horas ${rango(dia)}`);
   if (dia.sintomas) partes.push(`síntomas: ${dia.sintomas.join(', ')}`);
   if (dia.comentario) partes.push('comentario');

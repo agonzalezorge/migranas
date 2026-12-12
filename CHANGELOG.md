@@ -4,6 +4,19 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.22.0 — 2026-12-12
+
+### Cambios
+- **Fuera "sin dolor" y "con dolor"**: las cuentas del mes, de la evolución y
+  del antes y durante de cada tratamiento separan los días en **menos de 3**,
+  **3** y **más de 3**. El 0 se sigue pudiendo anotar.
+- En la evolución, el segundo gráfico muestra los **días con más de 3**, y la
+  tabla tiene una columna por grupo.
+
+### Arreglos
+- Con seis meses o más, los nombres de los meses debajo del gráfico de la
+  evolución se pisaban en las puntas.
+
 ## 0.21.1 — 2026-12-12
 
 ### Cambios

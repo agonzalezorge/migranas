@@ -52,6 +52,15 @@ sin compartir. Si eso cambia, cambia este documento primero.
 la pena anotar y 5 el peor. **0 es un día sin dolor**, y es un dato: un mes con
 veinte ceros anotados dice algo muy distinto de un mes con veinte días en blanco.
 
+**RN-11 · Las cuentas van por umbral, no por "con dolor".** Decidido por el
+usuario el 2026-12-12 (D-032): casi nunca anota un 0, así que "días con dolor"
+y "días sin dolor" no separaban nada. Los días anotados se cuentan en **tres
+grupos: menos de 3, 3 y más de 3**, en el mes, la evolución y el antes y
+durante de un tratamiento. El 0 se sigue anotando y sigue entrando en los
+promedios, dentro de "menos de 3". El umbral vive en un solo lugar
+(`UMBRAL` en `core/escala.js`). En las pantallas no queda ninguna mención a
+"sin dolor" o "con dolor".
+
 **RN-02 · Un día sin anotar no se cuenta como cero, nunca.** Dicho por el usuario
 el 2026-12-11: *"quiero que se distinga un 0 de un NA al calcular promedios; los
 días sin dato no deben incluirse en los denominadores"*.
@@ -234,12 +243,14 @@ días sin anotar se distinguen a simple vista por no tener relleno, y los días 
 medicación llevan una marca. Debajo:
 
 - Promedio del mes, **con cuántos días lo calculó y cuántos faltan** (RN-02).
-- Días con dolor, días sin dolor, días sin anotar.
+- Días con menos de 3, con 3 y con más de 3, y días sin anotar (RN-11; hasta
+  v0.21 eran días con dolor y sin dolor).
 - El bloque de medicación del CU-08.
 
 ### CU-06 — Evolución mes a mes
 
-Una línea con el promedio de cada mes, y otra con los días con dolor. Se toca un
+Una línea con el promedio de cada mes, y otra con los días con más de 3 (hasta
+v0.21, los días con dolor; RN-11). Se toca un
 punto y abajo dice de qué mes es y cuánto valía cada línea ahí.
 
 **Un mes incompleto se marca como incompleto**, siempre (RN-02).
@@ -325,7 +336,7 @@ alineaciones cruzan los mismos días; lo que cambia es qué salta a la vista. Si
 filas van en orden de calendario (1.º lunes, 1.º martes, …, 5.º domingo), los
 lunes quedan repartidos de a uno cada siete filas y hay que ir a buscarlos. Con
 los bloques, **los cinco lunes de todos los meses forman un rectángulo**: si ese
-rectángulo es más oscuro que los demás, la respuesta a "¿me duele más los lunes?"
+rectángulo es más rojo que los demás, la respuesta a "¿me duele más los lunes?"
 está sin leer un solo número. Y la pregunta del usuario es exactamente ésa.
 
 El precio: se pierde la noción de "principio o fin de mes". Si alguna vez importa,

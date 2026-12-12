@@ -103,7 +103,7 @@ test('cada bloque abre con el nombre del día y los meses, para no perderlos al 
 
 test('cada celda con nivel lleva su color y su número (PRODUCTO §8)', () => {
   assert.match(html, /class="rejilla-celda nivel-5" title="[^"]*9 de noviembre[^"]*: nivel 5">5<\/td>/);
-  assert.match(html, /class="rejilla-celda nivel-0" title="[^"]*: sin dolor">0<\/td>/);
+  assert.match(html, /class="rejilla-celda nivel-0" title="[^"]*: nivel 0">0<\/td>/);
 });
 
 test('los vacíos se distinguen, y cada uno dice qué es para un lector de pantalla', () => {

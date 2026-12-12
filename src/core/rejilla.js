@@ -3,7 +3,7 @@
 // Siete bloques, de lunes a domingo. Dentro de cada bloque, una fila por
 // "el 1.º lunes del mes", "el 2.º lunes", … hasta el 5.º; cada mes es una
 // columna. Así los lunes de todos los meses forman un rectángulo, y si ese
-// rectángulo es más oscuro que los demás se ve sin leer un número.
+// rectángulo es más rojo que los demás se ve sin leer un número.
 //
 // Cada celda es una de cinco cosas, y ninguna se confunde con otra (regla 3):
 // `con dolor` y `sin dolor` (llevan su nivel), `sin anotar` (no hay registro),

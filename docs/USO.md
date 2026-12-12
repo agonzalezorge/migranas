@@ -74,7 +74,7 @@ se cuentan como tomas de rescate. Al pie están los comentarios que anotaste
 (los del Excel también), por si tenías ahí escritos los cambios de dosis.
 
 Debajo de cada período hay una tabla **Antes / Durante**: el promedio de dolor,
-los días con dolor y los días anotados mientras lo tomabas, y en la misma
+los días con menos de 3, con 3 y con más de 3, y los días anotados mientras lo tomabas, y en la misma
 cantidad de días justo antes. Sirve para llevar a la consulta; no dice que el
 cambio lo haya hecho el tratamiento.
 
@@ -100,7 +100,7 @@ En la tarjeta **Si querés, más detalle** de cada día, debajo de los síntomas
 ## La evolución
 
 En **Resumen → Evolución** hay dos gráficos, uno arriba del otro: el promedio de dolor
-de cada mes y cuántos días te dolió. Tocá cerca de un mes, o usá las flechas,
+de cada mes y cuántos días tuvieron más de 3. Tocá cerca de un mes, o usá las flechas,
 y abajo aparecen sus números, sobre cuántos días anotados y cuántos faltan. Un
 punto hueco es un mes incompleto (el actual, casi siempre): sus números son
 los de los días anotados, y la línea que llega a él va punteada. Un mes sin
@@ -110,7 +110,7 @@ junto, para llevar a la consulta.
 Debajo, **Todos los meses, por día de la semana**: una tabla con un mes por
 columna. Las filas de "Lunes" son el primer lunes de cada mes, el segundo, y
 así; después vienen los martes, y así hasta el domingo. Cada celda tiene el
-nivel con su color: más oscuro es más dolor.
+nivel con su color: del verde al rojo, más dolor.
 Una celda con borde punteado es un día sin anotar; una rayada, un día que ese
 mes no tuvo (no todos los meses tienen cinco lunes). Al pie de cada bloque va
 el promedio de ese día en cada mes. La tabla se desliza de costado y arranca

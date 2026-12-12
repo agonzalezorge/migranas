@@ -7,6 +7,27 @@ export const SIN_DOLOR = 0;
 export const NIVEL_MAXIMO = 5;
 
 /**
+ * El umbral de las cuentas (D-032): los días anotados se cuentan en tres
+ * grupos, **menos de 3**, **3** y **más de 3**. Reemplaza a "con dolor" y "sin
+ * dolor", que no servían porque el 0 casi no se anota. Los días sin anotar no
+ * entran en ningún grupo (regla 3).
+ */
+export const UMBRAL = 3;
+
+/** El grupo de un nivel anotado: `'debajo'`, `'tres'` o `'encima'`. */
+export function grupoDelNivel(nivel) {
+  if (nivel < UMBRAL) return 'debajo';
+  return nivel === UMBRAL ? 'tres' : 'encima';
+}
+
+/** Cuántos niveles caen en cada grupo: `{ debajo, tres, encima }`. */
+export function contarGrupos(niveles) {
+  const grupos = { debajo: 0, tres: 0, encima: 0 };
+  for (const nivel of niveles) grupos[grupoDelNivel(nivel)] += 1;
+  return grupos;
+}
+
+/**
  * El primer día anotado en la escala 1 a 5. Todo lo anterior está en 1 a 10.
  *
  * **La regla es por fecha, no por valor** (RN-08, D-002): los valores de

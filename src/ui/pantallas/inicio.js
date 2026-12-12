@@ -136,8 +136,8 @@ function tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje }) {
     botones.push(`
         <button type="button" class="nivel nivel-${nivel}" data-accion="nivel" data-nivel="${nivel}"
           aria-pressed="${elegido}"${editable ? '' : ' disabled'}
-          aria-label="${nivel === SIN_DOLOR ? 'Sin dolor' : `Nivel ${nivel}`}">
-          <span class="numero">${nivel}</span>${nivel === SIN_DOLOR ? '<span class="rotulo">sin dolor</span>' : ''}
+          aria-label="Nivel ${nivel}">
+          <span class="numero">${nivel}</span>
         </button>`);
   }
   return `
@@ -173,12 +173,12 @@ function cuando(hoy, fecha) {
 }
 
 /**
- * Los tres estados de un día (regla 3), en palabras. "Sin anotar" no es "sin
- * dolor", y la pantalla lo dice así.
+ * El estado de un día, en palabras. "Sin anotar" no es un 0 (regla 3), y la
+ * pantalla lo dice así.
  */
 function estadoEnPalabras(dia, guarda) {
   if (!dia) return 'Sin anotar todavía.';
-  const nivel = dia.nivel === SIN_DOLOR ? 'sin dolor' : `nivel ${dia.nivel}`;
+  const nivel = `nivel ${dia.nivel}`;
   // Un día convertido de la escala vieja lo dice, con su número de entonces
   // (RN-08): un 3 que fue un 5 de 10 no es lo mismo que un 3 elegido hoy.
   const viejo = 'nivelOriginal' in dia ? ` Era ${dia.nivelOriginal} en la escala de 1 a 10.` : '';
@@ -319,7 +319,7 @@ function tarjetaDeHuecos({ hoy, fecha, estado }) {
   return `
     <section class="tarjeta">
       <h2>${faltan.length === 1 ? 'Un día sin anotar' : `${faltan.length} días sin anotar`}</h2>
-      <p class="suave">Si te acordás, tocá uno para anotarlo. Si no, quedan en blanco: un día en blanco no cuenta como sin dolor.</p>
+      <p class="suave">Si te acordás, tocá uno para anotarlo. Si no, quedan en blanco: un día en blanco no cuenta como 0.</p>
       <div class="fichas">${botones}</div>
     </section>`;
 }

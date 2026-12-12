@@ -151,6 +151,13 @@ test nuevo mide el contraste sobre el CSS (PRODUCTO §8). 535 tests.
 **2026-12-12 · v0.21.1** — Los pasos del semáforo, como los pidió el usuario
 (D-034): tres verdes, amarillo, naranja y rojo.
 
+**2026-12-12 · v0.22.0** — T-022 hecha: las cuentas pasan a tres grupos
+(menos de 3, 3, más de 3) en el mes, la evolución y el antes y durante; el 0
+se sigue anotando, sin el rótulo "sin dolor" (RN-11). El segundo gráfico de la
+evolución pasa a ser "días con más de 3". De paso, arreglado que las etiquetas
+del eje se pisaran con seis meses (L-033). 536 tests, ronda de mutaciones
+limpia, recorrido a 390 y 320 px. **Lo próximo es T-023** (varios horarios).
+
 ## El orden, y su motivo
 
 Primero lo que hace que los datos existan y no se pierdan (T-001 a T-005).
@@ -181,7 +188,7 @@ se pierden al recargar no sirve de nada.
 | T-019 | Arreglo: elegir un archivo en el celular no hacía nada | **Hecha** (v0.19.1) | — |
 | T-020 | La barra de abajo: Día, Resumen, Tratamientos, Datos | **Hecha** (v0.20.0) | — |
 | T-021 | Los colores del dolor, de semáforo | **Hecha** (v0.21.0) | — |
-| T-022 | Fuera "sin dolor" de las cuentas; menos de 3, 3 y más de 3 | Pendiente | T-020 |
+| T-022 | Fuera "sin dolor" de las cuentas; menos de 3, 3 y más de 3 | **Hecha** (v0.22.0) | T-020 |
 | T-023 | Varios horarios de dolor en un mismo día | Pendiente | — |
 | T-024 | Familias de rescate, y marcas dentro de una familia | Pendiente | — |
 | T-025 | Las reglas de cada familia, y lo disponible ahora en el Día | Pendiente | T-020, T-024 |

@@ -405,11 +405,11 @@ test('una hora mal escrita se rechaza, en los dos campos', () => {
 });
 
 test('un día sin dolor no tiene horas de dolor', () => {
-  assert.match(mal(anotarDia(estadoVacio(), '2026-12-11', { nivel: 0, horaInicio: '10:00' })), /sin dolor no tiene horas/);
-  assert.match(mal(anotarDia(estadoVacio(), '2026-12-11', { nivel: 0, horaInicio: '10:00', horaFin: '11:00' })), /sin dolor no tiene horas/);
+  assert.match(mal(anotarDia(estadoVacio(), '2026-12-11', { nivel: 0, horaInicio: '10:00' })), /con 0 no tiene horas/);
+  assert.match(mal(anotarDia(estadoVacio(), '2026-12-11', { nivel: 0, horaInicio: '10:00', horaFin: '11:00' })), /con 0 no tiene horas/);
   // Y pasar a 0 un día que tenía horas obliga a sacarlas: no se borran solas.
   const estado = bien(anotarDia(estadoVacio(), '2026-12-11', { nivel: 2, horaInicio: '10:00', horaFin: '11:00' }));
-  assert.match(mal(anotarDia(estado, '2026-12-11', { nivel: 0 })), /sin dolor no tiene horas/);
+  assert.match(mal(anotarDia(estado, '2026-12-11', { nivel: 0 })), /con 0 no tiene horas/);
   bien(anotarDia(estado, '2026-12-11', { nivel: 0, horaInicio: '', horaFin: null }));
 });
 

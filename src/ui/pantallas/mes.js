@@ -1,9 +1,9 @@
 // La pantalla del mes (CU-05): un calendario con la rampa del dolor, y debajo
 // el resumen.
 //
-// Tres estados que no se pueden confundir (regla 3), y se ven distintos:
-// con dolor (color de la rampa, con su número), sin dolor (el paso 0, con
-// "0") y sin anotar (sin relleno y sin número). Los días que todavía no
+// Dos estados que no se pueden confundir (regla 3), y se ven distintos:
+// anotado (el color de la rampa, con su número, también el 0) y sin anotar
+// (sin relleno y sin número). Los días que todavía no
 // pasaron no son "sin anotar": van apagados.
 //
 // Devuelve texto: no toca el navegador, así que se prueba con `node --test`.
@@ -42,7 +42,6 @@ export function dibujarMes({ hoy, mes, estado, editable = true, mensaje = null, 
       ${calendario(resumen, hoy)}
       <p class="leyenda suave">
         <span class="item"><span class="muestra sin-anotar"></span> sin anotar</span>
-        <span class="item"><span class="muestra nivel-0"></span> sin dolor</span>
         <span class="item"><span class="punto-ejemplo" aria-hidden="true"></span> con medicación de rescate</span>
       </p>
     </section>
@@ -72,10 +71,20 @@ function celda(d, hoy) {
   const clase = d.nivel === undefined ? 'sin-anotar' : `nivel-${d.nivel}`;
   const nivel = d.nivel === undefined ? '' : `<span class="nivel-celda">${d.nivel}</span>`;
   const marca = d.conTomas ? '<span class="marca" aria-hidden="true"></span>' : '';
-  const estado = d.tipo === 'con dolor' ? `nivel ${d.nivel}` : d.tipo;
+  const estado = d.nivel === undefined ? d.tipo : `nivel ${d.nivel}`;
   const etiqueta = `${formatearFechaLarga(d.fecha)}: ${estado}${d.conTomas ? ', con medicación' : ''}`;
   return `<button type="button" class="celda ${clase}${d.fecha === hoy ? ' hoy' : ''}" data-accion="ir-a-fecha"
           data-fecha="${d.fecha}" aria-label="${escapar(etiqueta)}"><span class="fecha-celda">${numero}</span>${nivel}${marca}</button>`;
+}
+
+/**
+ * Los días anotados en sus tres grupos (D-032), como renglones de una lista
+ * de cuentas. La usan el mes y la evolución.
+ */
+export function cuentasDeGrupos(grupos) {
+  return `<li><span>Días con menos de 3</span><strong>${grupos.debajo}</strong></li>
+        <li><span>Días con 3</span><strong>${grupos.tres}</strong></li>
+        <li><span>Días con más de 3</span><strong>${grupos.encima}</strong></li>`;
 }
 
 /**
@@ -106,8 +115,7 @@ function tarjetaDeResumen(r) {
       ${convertidos}
       ${faltan}
       <ul class="cuentas">
-        <li><span>Con dolor</span><strong>${r.conDolor}</strong></li>
-        <li><span>Sin dolor</span><strong>${r.sinDolor}</strong></li>
+        ${cuentasDeGrupos(r.grupos)}
         <li><span>Sin anotar</span><strong>${r.sinAnotar}</strong></li>
       </ul>
       <p class="suave">${estadoDelMes}</p>

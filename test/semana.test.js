@@ -17,13 +17,13 @@ test('el nombre de cada día, con el lunes primero', () => {
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(nombreDelDia), ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']);
 });
 
-test('cada día de la semana: promedio, sobre cuántos días y cuántos con dolor', () => {
+test('cada día de la semana: promedio, y sobre cuántos días', () => {
   // Dos lunes (4 y 0), un martes (3), un domingo (2).
   const r = promedioPorDiaDeLaSemana(conDias({ '2026-11-30': 4, '2026-12-07': 0, '2026-12-08': 3, '2026-12-06': 2 }), HOY);
-  assert.deepEqual(r.dias[0], { dia: 0, anotados: 2, conDolor: 1, promedio: 2 });
-  assert.deepEqual(r.dias[1], { dia: 1, anotados: 1, conDolor: 1, promedio: 3 });
-  assert.deepEqual(r.dias[6], { dia: 6, anotados: 1, conDolor: 1, promedio: 2 });
-  assert.deepEqual(r.dias[2], { dia: 2, anotados: 0, conDolor: 0, promedio: null }, 'sin días no es cero (RN-02)');
+  assert.deepEqual(r.dias[0], { dia: 0, anotados: 2, promedio: 2 });
+  assert.deepEqual(r.dias[1], { dia: 1, anotados: 1, promedio: 3 });
+  assert.deepEqual(r.dias[6], { dia: 6, anotados: 1, promedio: 2 });
+  assert.deepEqual(r.dias[2], { dia: 2, anotados: 0, promedio: null }, 'sin días no es cero (RN-02)');
   assert.equal(r.dias.length, 7);
   assert.equal(r.desde, '2026-11-30');
   assert.equal(r.hasta, '2026-12-08');

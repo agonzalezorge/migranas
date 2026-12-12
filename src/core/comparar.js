@@ -17,22 +17,19 @@
 // No toca el navegador (regla 2).
 
 import { sumarDias, diasEntre } from './fechas.js';
-import { SIN_DOLOR } from './escala.js';
+import { contarGrupos } from './escala.js';
 
 /** Las cuentas de una ventana de fechas, `desde` y `hasta` incluidos. */
 export function cuentasDeVentana(estado, desde, hasta) {
-  let anotados = 0;
-  let conDolor = 0;
-  let suma = 0;
+  const niveles = [];
   const dias = diasEntre(desde, hasta) + 1;
   for (let fecha = desde; fecha <= hasta; fecha = sumarDias(fecha, 1)) {
     const dia = estado.dias[fecha];
-    if (!dia) continue;
-    anotados += 1;
-    suma += dia.nivel;
-    if (dia.nivel !== SIN_DOLOR) conDolor += 1;
+    if (dia) niveles.push(dia.nivel);
   }
-  return { desde, hasta, dias, anotados, conDolor, promedio: anotados === 0 ? null : suma / anotados };
+  const anotados = niveles.length;
+  const suma = niveles.reduce((total, n) => total + n, 0);
+  return { desde, hasta, dias, anotados, grupos: contarGrupos(niveles), promedio: anotados === 0 ? null : suma / anotados };
 }
 
 /**

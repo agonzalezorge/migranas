@@ -11,15 +11,16 @@ const HOY = '2026-12-11';
 const conDias = (dias) => ({ ...estadoVacio(), dias: Object.fromEntries(Object.entries(dias).map(([f, n]) => [f, { nivel: n }])) });
 const periodo = (inicio, fin = null) => ({ id: 1, medicamento: 'Crónico B', dosis: '1 u', inicio, fin });
 
-test('las cuentas de una ventana: sin anotar no cuenta; el 0 sí, y no es con dolor', () => {
+test('las cuentas de una ventana: sin anotar no cuenta; el 0 sí, en el grupo de menos de 3', () => {
   const e = conDias({ '2026-11-30': 4, '2026-12-01': 0, '2026-12-03': 2, '2026-12-05': 5 });
   assert.deepEqual(cuentasDeVentana(e, '2026-12-01', '2026-12-04'), {
-    desde: '2026-12-01', hasta: '2026-12-04', dias: 4, anotados: 2, conDolor: 1, promedio: 1,
+    desde: '2026-12-01', hasta: '2026-12-04', dias: 4, anotados: 2, grupos: { debajo: 2, tres: 0, encima: 0 }, promedio: 1,
   });
   assert.deepEqual(cuentasDeVentana(e, '2026-12-02', '2026-12-02'), {
-    desde: '2026-12-02', hasta: '2026-12-02', dias: 1, anotados: 0, conDolor: 0, promedio: null,
+    desde: '2026-12-02', hasta: '2026-12-02', dias: 1, anotados: 0, grupos: { debajo: 0, tres: 0, encima: 0 }, promedio: null,
   });
   assert.equal(cuentasDeVentana(e, '2026-11-30', '2026-12-05').anotados, 4, 'los dos bordes adentro');
+  assert.deepEqual(cuentasDeVentana(e, '2026-11-30', '2026-12-05').grupos, { debajo: 2, tres: 0, encima: 2 });
 });
 
 test('antes y durante tienen el mismo largo, y el antes termina el día anterior al inicio', () => {
@@ -70,7 +71,11 @@ test('cada período lleva su tabla de antes y durante, y la tarjeta dice que no 
   assert.match(html, /No dice que el tratamiento haya causado el cambio/);
   assert.match(html, /Antes: los 2 días anteriores, del 29\/11\/2026 al 30\/11\/2026\.\s+Durante: del 1\/12\/2026 al 2\/12\/2026\./);
   assert.match(html, /<th scope="row">Promedio<\/th><td>3,0<\/td><td>0,5<\/td>/);
-  assert.match(html, /<th scope="row">Días con dolor<\/th><td>2<\/td><td>1<\/td>/);
+  // Antes: 4 y 2. Durante: 1 y 0.
+  assert.match(html, /<th scope="row">Días con menos de 3<\/th><td>1<\/td><td>2<\/td>/);
+  assert.match(html, /<th scope="row">Días con 3<\/th><td>0<\/td><td>0<\/td>/);
+  assert.match(html, /<th scope="row">Días con más de 3<\/th><td>1<\/td><td>0<\/td>/);
+  assert.doesNotMatch(html, /con dolor/i);
   assert.match(html, /<th scope="row">Días anotados<\/th><td>2 de 2<\/td><td>2 de 2<\/td>/);
   assert.doesNotMatch(html, /no hay con qué comparar/);
 });
@@ -79,7 +84,8 @@ test('sin días anotados antes lo dice, con rayas en vez de ceros', () => {
   const e = conTratamientos(conDias({ '2026-12-05': 2 }), { medicamento: 'Crónico B', dosis: '1 u', inicio: '2026-12-05' });
   const html = dibujarTratamientos({ hoy: HOY, estado: e, editable: true });
   assert.match(html, /<th scope="row">Promedio<\/th><td>—<\/td><td>2,0<\/td>/);
-  assert.match(html, /<th scope="row">Días con dolor<\/th><td>—<\/td><td>1<\/td>/);
+  assert.match(html, /<th scope="row">Días con menos de 3<\/th><td>—<\/td><td>1<\/td>/);
+  assert.match(html, /<th scope="row">Días con más de 3<\/th><td>—<\/td><td>0<\/td>/);
   assert.match(html, /<th scope="row">Días anotados<\/th><td>0 de 7<\/td><td>1 de 7<\/td>/);
   assert.match(html, /Antes de que empezara no hay días anotados: no hay con qué comparar\./);
 });

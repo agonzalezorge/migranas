@@ -738,7 +738,7 @@ input[type="number"] {
 .tabla-evolucion summary { cursor: pointer; color: var(--acento); padding: 0.625rem 0; }
 .tabla-evolucion table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.9375rem; }
 .tabla-evolucion th,
-.tabla-evolucion td { padding: 0.375rem 0.375rem 0.375rem 0; border-bottom: 1px solid var(--borde); text-align: right; white-space: nowrap; }
+.tabla-evolucion td { padding: 0.375rem 0.375rem 0.375rem 0.625rem; border-bottom: 1px solid var(--borde); text-align: right; white-space: nowrap; }
 .tabla-evolucion th:first-child { text-align: left; }
 .tabla-evolucion thead th { font-size: 0.8125rem; color: var(--texto-suave); font-weight: 600; white-space: normal; vertical-align: bottom; }
 .tabla-evolucion td:last-child, .tabla-evolucion th:last-child { padding-right: 0; }
@@ -926,7 +926,7 @@ html { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0)); }
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.21.1";
+globalThis.__MIGRANAS_VERSION__ = "0.22.0";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.
@@ -1103,6 +1103,27 @@ const SIN_DOLOR = 0;
 
 /** El nivel más alto de la escala actual. */
 const NIVEL_MAXIMO = 5;
+
+/**
+ * El umbral de las cuentas (D-032): los días anotados se cuentan en tres
+ * grupos, **menos de 3**, **3** y **más de 3**. Reemplaza a "con dolor" y "sin
+ * dolor", que no servían porque el 0 casi no se anota. Los días sin anotar no
+ * entran en ningún grupo (regla 3).
+ */
+const UMBRAL = 3;
+
+/** El grupo de un nivel anotado: `'debajo'`, `'tres'` o `'encima'`. */
+function grupoDelNivel(nivel) {
+  if (nivel < UMBRAL) return 'debajo';
+  return nivel === UMBRAL ? 'tres' : 'encima';
+}
+
+/** Cuántos niveles caen en cada grupo: `{ debajo, tres, encima }`. */
+function contarGrupos(niveles) {
+  const grupos = { debajo: 0, tres: 0, encima: 0 };
+  for (const nivel of niveles) grupos[grupoDelNivel(nivel)] += 1;
+  return grupos;
+}
 
 /**
  * El primer día anotado en la escala 1 a 5. Todo lo anterior está en 1 a 10.
@@ -1336,7 +1357,7 @@ function validarHoras(dia) {
   // de los dos datos está mal, y no se puede saber cuál. Alcanza con mirar el
   // inicio: un fin sin inicio ya se rechazó arriba.
   if (dia.nivel === SIN_DOLOR && 'horaInicio' in dia) {
-    errores.push('Un día sin dolor no tiene horas de dolor.');
+    errores.push('Un día con 0 no tiene horas de dolor.');
   }
   return errores;
 }
@@ -1921,7 +1942,7 @@ function elegirNivel(estado, fecha, nivel) {
   const dia = { ...anterior, nivel };
   const avisos = [];
   if (nivel === SIN_DOLOR && 'horaInicio' in dia) {
-    avisos.push(`Un día sin dolor no lleva horas: se sacaron (${rango(dia)}).`);
+    avisos.push(`Un día con 0 no lleva horas: se sacaron (${rango(dia)}).`);
     delete dia.horaInicio;
     delete dia.horaFin;
   }
@@ -2094,7 +2115,7 @@ function borrarLoAnotado(estado, fecha) {
   const dia = estado.dias[fecha];
   const resultado = borrarDia(estado, fecha);
   if (!resultado.ok) return resultado;
-  const partes = [dia.nivel === SIN_DOLOR ? 'sin dolor' : `nivel ${dia.nivel}`];
+  const partes = [`nivel ${dia.nivel}`];
   if (dia.horaInicio) partes.push(`horas ${rango(dia)}`);
   if (dia.sintomas) partes.push(`síntomas: ${dia.sintomas.join(', ')}`);
   if (dia.comentario) partes.push('comentario');
@@ -2319,8 +2340,8 @@ function resumenDelMes(estado, mes, hoy) {
     mes,
     dias,
     anotados: anotados.length,
-    conDolor: contar('con dolor'),
-    sinDolor: contar('sin dolor'),
+    // Los anotados, por grupo respecto del umbral de 3 (D-032).
+    grupos: contarGrupos(anotados.map((d) => d.nivel)),
     sinAnotar,
     // Los días que vinieron de la escala vieja (RN-08): el promedio de un mes
     // así es de números convertidos, y la pantalla lo tiene que decir.
@@ -2887,18 +2908,15 @@ function comentariosDelRegistro(estado) {
 
 /** Las cuentas de una ventana de fechas, `desde` y `hasta` incluidos. */
 function cuentasDeVentana(estado, desde, hasta) {
-  let anotados = 0;
-  let conDolor = 0;
-  let suma = 0;
+  const niveles = [];
   const dias = diasEntre(desde, hasta) + 1;
   for (let fecha = desde; fecha <= hasta; fecha = sumarDias(fecha, 1)) {
     const dia = estado.dias[fecha];
-    if (!dia) continue;
-    anotados += 1;
-    suma += dia.nivel;
-    if (dia.nivel !== SIN_DOLOR) conDolor += 1;
+    if (dia) niveles.push(dia.nivel);
   }
-  return { desde, hasta, dias, anotados, conDolor, promedio: anotados === 0 ? null : suma / anotados };
+  const anotados = niveles.length;
+  const suma = niveles.reduce((total, n) => total + n, 0);
+  return { desde, hasta, dias, anotados, grupos: contarGrupos(niveles), promedio: anotados === 0 ? null : suma / anotados };
 }
 
 /**
@@ -2993,7 +3011,7 @@ function fijarElMaximo(estado, nombre, texto) {
 }
 
 // ── src/core/evolucion.js ───────────────────────────────────────
-// La evolución mes a mes (CU-06): el promedio y los días con dolor de cada mes,
+// La evolución mes a mes (CU-06): el promedio y los días de cada grupo de cada mes,
 // desde el primero que tiene algo anotado hasta el de hoy.
 //
 // Cada mes sale de `resumenDelMes`, el mismo cálculo que la pantalla del mes:
@@ -3018,11 +3036,11 @@ function mesesConRegistro(estado, hoy) {
 }
 
 /**
- * Un punto por mes: `{ mes, promedio, conDolor, anotados, sinAnotar, completo,
- * enCurso, convertidos }`. `promedio` y `conDolor` son `null` en un mes sin
- * días anotados.
+ * Un punto por mes: `{ mes, promedio, grupos, anotados, sinAnotar, completo,
+ * enCurso, convertidos }`. `grupos` es `{ debajo, tres, encima }` (D-032).
+ * `promedio` y `grupos` son `null` en un mes sin días anotados.
  *
- * Los días con dolor de un mes incompleto **son los que se anotaron**: pueden
+ * Los días de cada grupo de un mes incompleto **son los que se anotaron**: pueden
  * ser más. Por eso cada punto lleva `completo`, y la pantalla lo marca.
  */
 function evolucion(estado, hoy) {
@@ -3032,7 +3050,7 @@ function evolucion(estado, hoy) {
     return {
       mes,
       promedio: r.promedio,
-      conDolor: vacio ? null : r.conDolor,
+      grupos: vacio ? null : r.grupos,
       anotados: r.anotados,
       sinAnotar: r.sinAnotar,
       completo: r.completo,
@@ -3056,10 +3074,9 @@ function evolucion(estado, hoy) {
 //
 // No toca el navegador (regla 2).
 
-
 /**
  * Siete entradas, de lunes (0) a domingo (6), cada una con
- * `{ dia, anotados, conDolor, promedio }`; `promedio` es `null` si ese día de
+ * `{ dia, anotados, promedio }`; `promedio` es `null` si ese día de
  * la semana no tiene nada anotado. Y el período: `desde` y `hasta` (la primera
  * y la última fecha anotadas, o `null`), cuántos días entraron y cuántos de
  * ellos vinieron de la escala vieja.
@@ -3068,7 +3085,7 @@ function evolucion(estado, hoy) {
  * editado a mano) no entran: todavía no pasaron.
  */
 function promedioPorDiaDeLaSemana(estado, hoy) {
-  const dias = Array.from({ length: 7 }, (_, dia) => ({ dia, anotados: 0, conDolor: 0, suma: 0 }));
+  const dias = Array.from({ length: 7 }, (_, dia) => ({ dia, anotados: 0, suma: 0 }));
   const fechas = Object.keys(estado.dias).filter((f) => f <= hoy).sort();
   let convertidos = 0;
   for (const fecha of fechas) {
@@ -3076,7 +3093,6 @@ function promedioPorDiaDeLaSemana(estado, hoy) {
     const d = dias[diaDeLaSemana(fecha)];
     d.anotados += 1;
     d.suma += nivel;
-    if (nivel !== SIN_DOLOR) d.conDolor += 1;
     if ('nivelOriginal' in estado.dias[fecha]) convertidos += 1;
   }
   return {
@@ -3102,13 +3118,12 @@ function promedioPorDiaDeLaSemana(estado, hoy) {
 //
 // No toca el navegador (regla 2).
 
-
-const vacio = () => ({ anotados: 0, conDolor: 0, suma: 0 });
+const vacio = () => ({ anotados: 0, suma: 0 });
 const cerrar = ({ suma, ...g }) => ({ ...g, promedio: g.anotados === 0 ? null : suma / g.anotados });
 
 /**
  * Una entrada por etiqueta usada en algún día: `{ etiqueta, con, sin }`, donde
- * `con` y `sin` son `{ anotados, conDolor, promedio }`. Ordenadas por cuántos
+ * `con` y `sin` son `{ anotados, promedio }`. Ordenadas por cuántos
  * días la tienen, de más a menos, y después por nombre. Una etiqueta del
  * catálogo que ningún día usa no aparece: no hay nada que cruzar.
  *
@@ -3131,7 +3146,6 @@ function cruceDeEtiquetas(estado, hoy) {
       const lado = suyas.has(clave) ? cruce.con : cruce.sin;
       lado.anotados += 1;
       lado.suma += dia.nivel;
-      if (dia.nivel !== SIN_DOLOR) lado.conDolor += 1;
     }
   }
   return [...usadas.values()]
@@ -3145,7 +3159,7 @@ function cruceDeEtiquetas(estado, hoy) {
 // Siete bloques, de lunes a domingo. Dentro de cada bloque, una fila por
 // "el 1.º lunes del mes", "el 2.º lunes", … hasta el 5.º; cada mes es una
 // columna. Así los lunes de todos los meses forman un rectángulo, y si ese
-// rectángulo es más oscuro que los demás se ve sin leer un número.
+// rectángulo es más rojo que los demás se ve sin leer un número.
 //
 // Cada celda es una de cinco cosas, y ninguna se confunde con otra (regla 3):
 // `con dolor` y `sin dolor` (llevan su nivel), `sin anotar` (no hay registro),
@@ -4211,9 +4225,9 @@ function nombreDeLaCopia(clave) {
 // La pantalla del mes (CU-05): un calendario con la rampa del dolor, y debajo
 // el resumen.
 //
-// Tres estados que no se pueden confundir (regla 3), y se ven distintos:
-// con dolor (color de la rampa, con su número), sin dolor (el paso 0, con
-// "0") y sin anotar (sin relleno y sin número). Los días que todavía no
+// Dos estados que no se pueden confundir (regla 3), y se ven distintos:
+// anotado (el color de la rampa, con su número, también el 0) y sin anotar
+// (sin relleno y sin número). Los días que todavía no
 // pasaron no son "sin anotar": van apagados.
 //
 // Devuelve texto: no toca el navegador, así que se prueba con `node --test`.
@@ -4250,7 +4264,6 @@ function dibujarMes({ hoy, mes, estado, editable = true, mensaje = null, formula
       ${calendario(resumen, hoy)}
       <p class="leyenda suave">
         <span class="item"><span class="muestra sin-anotar"></span> sin anotar</span>
-        <span class="item"><span class="muestra nivel-0"></span> sin dolor</span>
         <span class="item"><span class="punto-ejemplo" aria-hidden="true"></span> con medicación de rescate</span>
       </p>
     </section>
@@ -4280,10 +4293,20 @@ function celda(d, hoy) {
   const clase = d.nivel === undefined ? 'sin-anotar' : `nivel-${d.nivel}`;
   const nivel = d.nivel === undefined ? '' : `<span class="nivel-celda">${d.nivel}</span>`;
   const marca = d.conTomas ? '<span class="marca" aria-hidden="true"></span>' : '';
-  const estado = d.tipo === 'con dolor' ? `nivel ${d.nivel}` : d.tipo;
+  const estado = d.nivel === undefined ? d.tipo : `nivel ${d.nivel}`;
   const etiqueta = `${formatearFechaLarga(d.fecha)}: ${estado}${d.conTomas ? ', con medicación' : ''}`;
   return `<button type="button" class="celda ${clase}${d.fecha === hoy ? ' hoy' : ''}" data-accion="ir-a-fecha"
           data-fecha="${d.fecha}" aria-label="${escapar(etiqueta)}"><span class="fecha-celda">${numero}</span>${nivel}${marca}</button>`;
+}
+
+/**
+ * Los días anotados en sus tres grupos (D-032), como renglones de una lista
+ * de cuentas. La usan el mes y la evolución.
+ */
+function cuentasDeGrupos(grupos) {
+  return `<li><span>Días con menos de 3</span><strong>${grupos.debajo}</strong></li>
+        <li><span>Días con 3</span><strong>${grupos.tres}</strong></li>
+        <li><span>Días con más de 3</span><strong>${grupos.encima}</strong></li>`;
 }
 
 /**
@@ -4314,8 +4337,7 @@ function tarjetaDeResumen(r) {
       ${convertidos}
       ${faltan}
       <ul class="cuentas">
-        <li><span>Con dolor</span><strong>${r.conDolor}</strong></li>
-        <li><span>Sin dolor</span><strong>${r.sinDolor}</strong></li>
+        ${cuentasDeGrupos(r.grupos)}
         <li><span>Sin anotar</span><strong>${r.sinAnotar}</strong></li>
       </ul>
       <p class="suave">${estadoDelMes}</p>
@@ -4520,12 +4542,12 @@ function tablaDeRecodificacion(plan) {
           <thead><tr><th scope="col">Era</th><th scope="col">Queda</th><th scope="col">Días</th></tr></thead>
           <tbody>${filas}</tbody>
         </table>
-        <p class="suave">El 1 viejo es dolor leve: queda en 1, no en sin dolor. Cada día guarda también su número viejo.</p>`;
+        <p class="suave">El 1 viejo es dolor leve: queda en 1, no en 0. Cada día guarda también su número viejo.</p>`;
 }
 
 function escalaNueva(porNivel) {
   const partes = porNivel
-    .map((n, nivel) => (n > 0 ? `${nivel === 0 ? 'sin dolor' : `nivel ${nivel}`}: ${n}` : ''))
+    .map((n, nivel) => (n > 0 ? `nivel ${nivel}: ${n}` : ''))
     .filter(Boolean);
   const total = porNivel.reduce((a, b) => a + b, 0);
   return `<p>Desde diciembre ya se anotaba de 1 a 5, y entra${total === 1 ? '' : 'n'} sin convertir
@@ -4662,7 +4684,7 @@ function tablaAntesYDurante(comparacion) {
   if (comparacion === null) return '';
   const { antes, durante } = comparacion;
   const promedio = (g) => (g.promedio === null ? '—' : formatearDecimal(g.promedio));
-  const conDolor = (g) => (g.anotados === 0 ? '—' : String(g.conDolor));
+  const grupo = (g, cual) => (g.anotados === 0 ? '—' : String(g.grupos[cual]));
   const fecha = formatearFechaNumerica;
   const dias = durante.dias === 1 ? 'el día anterior' : `los ${durante.dias} días anteriores`;
   const sinAntes = antes.anotados > 0 ? ''
@@ -4674,7 +4696,9 @@ function tablaAntesYDurante(comparacion) {
               <thead><tr><td></td><th scope="col">Antes</th><th scope="col">Durante</th></tr></thead>
               <tbody>
                 <tr><th scope="row">Promedio</th><td>${promedio(antes)}</td><td>${promedio(durante)}</td></tr>
-                <tr><th scope="row">Días con dolor</th><td>${conDolor(antes)}</td><td>${conDolor(durante)}</td></tr>
+                <tr><th scope="row">Días con menos de 3</th><td>${grupo(antes, 'debajo')}</td><td>${grupo(durante, 'debajo')}</td></tr>
+                <tr><th scope="row">Días con 3</th><td>${grupo(antes, 'tres')}</td><td>${grupo(durante, 'tres')}</td></tr>
+                <tr><th scope="row">Días con más de 3</th><td>${grupo(antes, 'encima')}</td><td>${grupo(durante, 'encima')}</td></tr>
                 <tr><th scope="row">Días anotados</th><td>${antes.anotados} de ${antes.dias}</td><td>${durante.anotados} de ${durante.dias}</td></tr>
               </tbody>
             </table>${sinAntes}`;
@@ -4719,11 +4743,11 @@ function tarjetaDeComentarios(comentarios) {
 
 // ── src/ui/pantallas/evolucion.js ───────────────────────────────
 // La evolución mes a mes (CU-06): dos gráficos chicos, uno arriba del otro,
-// con los mismos meses abajo — el promedio de dolor y los días con dolor.
+// con los mismos meses abajo — el promedio de dolor y los días con más de 3.
 //
 // ── Por qué dos gráficos y no dos líneas en uno ─────────────────────────────
 //
-// El promedio va de 0 a 5 y los días con dolor de 0 a 31. En un mismo dibujo
+// El promedio va de 0 a 5 y los días con más de 3 de 0 a 31. En un mismo dibujo
 // hacen falta dos escalas, y entonces dónde se cruzan las líneas depende de
 // cómo se eligió cada escala, no de los datos: el ojo compara alturas que no
 // se pueden comparar. Uno arriba del otro, cada uno con su escala, y con los
@@ -4758,8 +4782,11 @@ const MARGEN = 10;
 const ABAJO = ARRIBA + ALTO_GRAFICO;
 const ALTO_TOTAL = ABAJO + 22;
 
-/** Lo que ocupa una etiqueta como "nov 26" sin pisar a la de al lado. */
-const SEPARACION_ETIQUETAS = 44;
+// Lo que ocupa una etiqueta del eje sin pisar a la de al lado. Una etiqueta ("nov 26") mide unos 36 de ancho en las unidades del dibujo.
+// La primera y la última se apoyan hacia adentro (para no salirse), así que
+// entre una de ellas y su vecina, centrada, hacen falta 36 + 18 = 54: con 44,
+// seis meses se pisaban en las puntas (L-033).
+const SEPARACION_ETIQUETAS = 56;
 
 const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
 
@@ -4798,7 +4825,7 @@ function indicesConEtiqueta(n) {
 }
 
 /**
- * Hasta dónde llega el eje de los días con dolor, y cada cuánto una marca.
+ * Hasta dónde llega el eje de los días con más de 3, y cada cuánto una marca.
  * **Siempre desde 0**: un eje que empieza en 8 hace que pasar de 9 a 12 días
  * parezca el triple.
  */
@@ -4840,7 +4867,7 @@ function dibujarGrafico({ clave, puntos, valores, techo, marcas, elegido }) {
         <text class="marca-eje valor" x="${IZQUIERDA - 6}" y="${aCentesimos(y(v) + 4)}">${v}</text>`).join('');
 
   // Un tramo por par de meses vecinos. **Punteado si llega a un mes
-  // incompleto**: el mes en curso casi siempre tiene menos días con dolor que
+  // incompleto**: el mes en curso casi siempre tiene menos días con más de 3 que
   // el anterior, porque todavía no terminó, y una línea llena que baja se lee
   // como una mejora.
   const lineas = tramos(valores).flatMap((t) => t.slice(1).map((i) => {
@@ -4905,12 +4932,12 @@ function lectura(puntos, i) {
 
   let numeros;
   if (p.anotados === 0) {
-    numeros = '<p>Sin días anotados: no hay promedio ni días con dolor. No es un mes sin dolor.</p>';
+    numeros = '<p>Sin días anotados: no hay promedio ni cuentas. No es un mes de ceros.</p>';
   } else {
     numeros = `
         <ul class="cuentas">
           <li><span>Promedio</span><strong>${formatearDecimal(p.promedio)}</strong></li>
-          <li><span>Días con dolor</span><strong>${p.conDolor}</strong></li>
+          ${cuentasDeGrupos(p.grupos)}
           <li><span>Días anotados</span><strong>${p.anotados}</strong></li>
         </ul>`;
   }
@@ -4942,7 +4969,9 @@ function tabla(puntos) {
             <tr>
               <th scope="row">${mesCorto(p.mes)}${p.completo ? '' : ' *'}</th>
               <td>${p.anotados === 0 ? '—' : formatearDecimal(p.promedio)}</td>
-              <td>${p.anotados === 0 ? '—' : p.conDolor}</td>
+              <td>${p.anotados === 0 ? '—' : p.grupos.debajo}</td>
+              <td>${p.anotados === 0 ? '—' : p.grupos.tres}</td>
+              <td>${p.anotados === 0 ? '—' : p.grupos.encima}</td>
               <td>${p.anotados}</td>
               <td>${p.sinAnotar}</td>
             </tr>`).join('');
@@ -4951,7 +4980,7 @@ function tabla(puntos) {
         <summary>Ver los números en una tabla</summary>
         <div class="desliza">
           <table>
-            <thead><tr><th scope="col">Mes</th><th scope="col">Promedio</th><th scope="col">Con dolor</th>
+            <thead><tr><th scope="col">Mes</th><th scope="col">Promedio</th><th scope="col"><abbr title="Días con menos de 3">&lt;&nbsp;3</abbr></th><th scope="col"><abbr title="Días con 3">3</abbr></th><th scope="col"><abbr title="Días con más de 3">&gt;&nbsp;3</abbr></th>
               <th scope="col">Anotados</th><th scope="col">Faltan</th></tr></thead>
             <tbody>${filas}
             </tbody>
@@ -4978,9 +5007,9 @@ function dibujarEvolucion({ hoy, estado, mesEvolucion = null }) {
   }
   const elegido = mesElegido(puntos, mesEvolucion);
   const promedios = puntos.map((p) => p.promedio);
-  const conDolor = puntos.map((p) => p.conDolor);
+  const masDeTres = puntos.map((p) => p.grupos?.encima ?? null);
   // Siempre hay al menos un mes con valor: la serie empieza en uno anotado.
-  const escala = escalaDeDias(Math.max(...conDolor.filter((v) => v !== null)));
+  const escala = escalaDeDias(Math.max(...masDeTres.filter((v) => v !== null)));
   return `
     <section class="tarjeta evolucion" id="evolucion">
       <h2>Evolución mes a mes</h2>
@@ -4991,8 +5020,8 @@ function dibujarEvolucion({ hoy, estado, mesEvolucion = null }) {
       </p>
       <h3>Promedio de dolor</h3>
       ${dibujarGrafico({ clave: 'promedio', puntos, valores: promedios, techo: 5, marcas: [0, 1, 2, 3, 4, 5], elegido })}
-      <h3>Días con dolor</h3>
-      ${dibujarGrafico({ clave: 'con-dolor', puntos, valores: conDolor, ...escala, elegido })}
+      <h3>Días con más de 3</h3>
+      ${dibujarGrafico({ clave: 'mas-de-tres', puntos, valores: masDeTres, ...escala, elegido })}
       ${lectura(puntos, elegido)}
       ${tabla(puntos)}
     </section>`;
@@ -5146,7 +5175,7 @@ function celdaDeRejilla(c) {
   if (c.tipo === 'sin anotar') {
     return `<td class="rejilla-celda sin-anotar" title="${fecha}: sin anotar"><span class="para-lector">sin anotar</span></td>`;
   }
-  return `<td class="rejilla-celda nivel-${c.nivel}" title="${fecha}: ${c.tipo === 'sin dolor' ? 'sin dolor' : `nivel ${c.nivel}`}">${c.nivel}</td>`;
+  return `<td class="rejilla-celda nivel-${c.nivel}" title="${fecha}: nivel ${c.nivel}">${c.nivel}</td>`;
 }
 
 function bloqueDeRejilla(b, meses) {
@@ -5172,10 +5201,9 @@ function dibujarRejilla({ hoy, estado }) {
     <section class="tarjeta rejilla" id="rejilla">
       <h2>Todos los meses, por día de la semana</h2>
       <p class="suave">Cada columna es un mes. Las filas de “Lunes” son el 1.º, 2.º, … lunes
-        de cada mes, y así con cada día. Más oscuro es más dolor. El promedio al pie
+        de cada mes, y así con cada día. Del verde al rojo, más dolor. El promedio al pie
         de cada bloque no cuenta los días sin anotar.</p>
       <p class="leyenda suave">
-        <span class="item"><span class="muestra nivel-0"></span> sin dolor</span>
         <span class="item"><span class="muestra sin-anotar"></span> sin anotar</span>
         <span class="item"><span class="muestra no-existe"></span> ese mes no lo tuvo</span>
       </p>
@@ -5245,7 +5273,7 @@ function dibujarInstrucciones() {
         Si no te acordás, dejalo en blanco.</p>
       `, true)}
 
-      ${seccion('2 · Sin dolor no es lo mismo que sin anotar', `
+      ${seccion('2 · Un 0 no es lo mismo que sin anotar', `
         <p>Es la regla más importante de la app. Un <strong>0</strong> dice "ese
         día no me dolió". Un día <strong>en blanco</strong> dice "ese día no lo
         anoté", y puede haber dolido o no.</p>
@@ -5253,8 +5281,11 @@ function dibujarInstrucciones() {
         ni como cero ni como nada, y cada promedio dice sobre cuántos días se
         calculó y cuántos faltan. Si contara los días en blanco como ceros, diría
         que estás mejor de lo que estás.</p>
-        <p>En los colores: un 0 es el celeste más claro, con su número; un día sin
-        anotar no tiene color, solo un borde punteado.</p>
+        <p><strong>Los colores</strong> van de verde (0, 1 y 2) a amarillo (3),
+        naranja (4) y rojo (5), siempre con su número. Un día sin anotar no tiene
+        color, solo un borde punteado.</p>
+        <p><strong>Las cuentas</strong> separan los días anotados en tres grupos:
+        <strong>menos de 3</strong>, <strong>3</strong> y <strong>más de 3</strong>.</p>
       `)}
 
       ${seccion('3 · Más detalle del día', `
@@ -5289,7 +5320,7 @@ function dibujarInstrucciones() {
         <p>Cuando cambia la dosis, tocá <strong>Cambiar la dosis</strong> sobre el
         período en curso: el anterior se cierra el día antes y empieza uno nuevo.</p>
         <p>Debajo de cada período, <strong>Antes / Durante</strong>: el promedio
-        de dolor y los días con dolor mientras lo tomabas, y en la misma cantidad
+        de dolor y los días de cada grupo mientras lo tomabas, y en la misma cantidad
         de días justo antes. <strong>No dice que el cambio lo haya hecho el
         tratamiento</strong>: pasan otras cosas, y el dolor cambia solo. Es un
         número para llevar a la consulta.</p>
@@ -5302,7 +5333,7 @@ function dibujarInstrucciones() {
         día. Tocá un día para ir a anotarlo. Un puntito marca los días con
         medicación de rescate.</p>
         <p>Debajo, el <strong>Resumen</strong>: el promedio, cuántos días con
-        dolor, sin dolor y sin anotar.</p>
+        menos de 3, con 3 y con más de 3, y cuántos sin anotar.</p>
         <p>Y la <strong>Medicación</strong> del mes: por cada medicamento de
         rescate, en cuántos días lo tomaste y cuántas unidades en total. Si tu
         médico te dio un máximo de días por mes, fijalo ahí y se ve como
@@ -5312,11 +5343,12 @@ function dibujarInstrucciones() {
 
       ${seccion('7 · Resumen: la evolución, todo junto', `
         <p><strong>Evolución mes a mes</strong>: dos gráficos, el promedio de
-        cada mes y cuántos días dolió. Tocá un mes para ver sus números. Un punto
+        cada mes y cuántos días tuvieron más de 3. Debajo, los números de cada
+        mes, con los tres grupos. Tocá un mes para ver sus números. Un punto
         hueco es un mes incompleto, como el actual: sus números son solo los de
         los días anotados.</p>
         <p><strong>Todos los meses, por día de la semana</strong>: una tabla con
-        un mes por columna y los días agrupados de lunes a domingo. Más oscuro es
+        un mes por columna y los días agrupados de lunes a domingo. Del verde al rojo,
         más dolor. Una celda rayada es un día que ese mes no tuvo (no todos los
         meses tienen cinco lunes). Se desliza de costado.</p>
         <p><strong>Por día de la semana</strong>: el promedio de todos los lunes,
@@ -5494,8 +5526,8 @@ function tarjetaDelDia({ hoy, fecha, estado, editable, guarda, mensaje }) {
     botones.push(`
         <button type="button" class="nivel nivel-${nivel}" data-accion="nivel" data-nivel="${nivel}"
           aria-pressed="${elegido}"${editable ? '' : ' disabled'}
-          aria-label="${nivel === SIN_DOLOR ? 'Sin dolor' : `Nivel ${nivel}`}">
-          <span class="numero">${nivel}</span>${nivel === SIN_DOLOR ? '<span class="rotulo">sin dolor</span>' : ''}
+          aria-label="Nivel ${nivel}">
+          <span class="numero">${nivel}</span>
         </button>`);
   }
   return `
@@ -5531,12 +5563,12 @@ function cuando(hoy, fecha) {
 }
 
 /**
- * Los tres estados de un día (regla 3), en palabras. "Sin anotar" no es "sin
- * dolor", y la pantalla lo dice así.
+ * El estado de un día, en palabras. "Sin anotar" no es un 0 (regla 3), y la
+ * pantalla lo dice así.
  */
 function estadoEnPalabras(dia, guarda) {
   if (!dia) return 'Sin anotar todavía.';
-  const nivel = dia.nivel === SIN_DOLOR ? 'sin dolor' : `nivel ${dia.nivel}`;
+  const nivel = `nivel ${dia.nivel}`;
   // Un día convertido de la escala vieja lo dice, con su número de entonces
   // (RN-08): un 3 que fue un 5 de 10 no es lo mismo que un 3 elegido hoy.
   const viejo = 'nivelOriginal' in dia ? ` Era ${dia.nivelOriginal} en la escala de 1 a 10.` : '';
@@ -5677,7 +5709,7 @@ function tarjetaDeHuecos({ hoy, fecha, estado }) {
   return `
     <section class="tarjeta">
       <h2>${faltan.length === 1 ? 'Un día sin anotar' : `${faltan.length} días sin anotar`}</h2>
-      <p class="suave">Si te acordás, tocá uno para anotarlo. Si no, quedan en blanco: un día en blanco no cuenta como sin dolor.</p>
+      <p class="suave">Si te acordás, tocá uno para anotarlo. Si no, quedan en blanco: un día en blanco no cuenta como 0.</p>
       <div class="fichas">${botones}</div>
     </section>`;
 }

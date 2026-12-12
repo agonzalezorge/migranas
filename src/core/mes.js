@@ -9,7 +9,7 @@
 // No toca el navegador (regla 2): recibe el estado y devuelve números.
 
 import { sumarDias, diaDeLaSemana, esFecha } from './fechas.js';
-import { SIN_DOLOR } from './escala.js';
+import { SIN_DOLOR, contarGrupos } from './escala.js';
 
 /** `AAAA-MM` de una fecha. */
 export const mesDe = (fecha) => fecha.slice(0, 7);
@@ -63,8 +63,8 @@ export function resumenDelMes(estado, mes, hoy) {
     mes,
     dias,
     anotados: anotados.length,
-    conDolor: contar('con dolor'),
-    sinDolor: contar('sin dolor'),
+    // Los anotados, por grupo respecto del umbral de 3 (D-032).
+    grupos: contarGrupos(anotados.map((d) => d.nivel)),
     sinAnotar,
     // Los días que vinieron de la escala vieja (RN-08): el promedio de un mes
     // así es de números convertidos, y la pantalla lo tiene que decir.

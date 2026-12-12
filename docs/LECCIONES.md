@@ -365,3 +365,16 @@ tapando botones. Ningún test de Node lo podía ver, porque el HTML era correcto
 lo vio el recorrido, cuando un toque no llegó a su botón. La guardia de
 nombres repetidos del build cubre el JavaScript, no el CSS. **Antes de usar un
 nombre de clase nuevo, buscarlo** (`grep -n "\.nombre\b" src/estilos.css`).
+
+## L-033 · Un caso que no estaba en los datos de prueba: seis meses
+
+Las etiquetas del eje de la evolución se pisaban con seis meses: la primera y
+la última se apoyan hacia adentro y quedaban encima de su vecina. El test
+comprobaba una separación mínima de 44 **entre centros**, que no es lo mismo
+que "no se pisan": para las de las puntas hace falta más. Pasó desde T-012 sin
+que nadie lo viera porque los recorridos usaban cuatro o cinco meses. El test
+ahora prueba también 5 y 6 meses, y la separación sale de medir una etiqueta.
+
+Y la de método: **al cambiar un color, buscar las frases que lo describen.**
+"Más oscuro es más dolor" quedó falsa con el semáforo (el 0 es el más oscuro)
+en tres lugares, y ningún test lo podía ver.

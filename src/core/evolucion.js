@@ -1,4 +1,4 @@
-// La evolución mes a mes (CU-06): el promedio y los días con dolor de cada mes,
+// La evolución mes a mes (CU-06): el promedio y los días de cada grupo de cada mes,
 // desde el primero que tiene algo anotado hasta el de hoy.
 //
 // Cada mes sale de `resumenDelMes`, el mismo cálculo que la pantalla del mes:
@@ -25,11 +25,11 @@ export function mesesConRegistro(estado, hoy) {
 }
 
 /**
- * Un punto por mes: `{ mes, promedio, conDolor, anotados, sinAnotar, completo,
- * enCurso, convertidos }`. `promedio` y `conDolor` son `null` en un mes sin
- * días anotados.
+ * Un punto por mes: `{ mes, promedio, grupos, anotados, sinAnotar, completo,
+ * enCurso, convertidos }`. `grupos` es `{ debajo, tres, encima }` (D-032).
+ * `promedio` y `grupos` son `null` en un mes sin días anotados.
  *
- * Los días con dolor de un mes incompleto **son los que se anotaron**: pueden
+ * Los días de cada grupo de un mes incompleto **son los que se anotaron**: pueden
  * ser más. Por eso cada punto lleva `completo`, y la pantalla lo marca.
  */
 export function evolucion(estado, hoy) {
@@ -39,7 +39,7 @@ export function evolucion(estado, hoy) {
     return {
       mes,
       promedio: r.promedio,
-      conDolor: vacio ? null : r.conDolor,
+      grupos: vacio ? null : r.grupos,
       anotados: r.anotados,
       sinAnotar: r.sinAnotar,
       completo: r.completo,

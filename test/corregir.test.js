@@ -10,7 +10,7 @@ import { dibujarInicio } from '../src/ui/pantallas/inicio.js';
 const HOY = '2026-12-11';
 const con = (fecha, dia, estado = estadoVacio()) => anotarDia(estado, fecha, dia).estado;
 
-test('borrar lo anotado deja el día sin anotar, no en sin dolor (regla 3)', () => {
+test('borrar lo anotado deja el día sin anotar, no en 0 (regla 3)', () => {
   const r = borrarLoAnotado(con(HOY, { nivel: 3 }), HOY);
   assert.equal(r.ok, true);
   assert.deepEqual(r.estado.dias, {});
@@ -22,7 +22,7 @@ test('el aviso dice todo lo que se borró', () => {
   const e = con(HOY, { nivel: 4, horaInicio: '09:00', horaFin: '11:00', sintomas: ['A', 'B'], comentario: 'x', etiquetas: ['E'] });
   assert.equal(borrarLoAnotado(e, HOY).aviso,
     'Se borró lo anotado (nivel 4; horas de 09:00 a 11:00; síntomas: A, B; comentario; etiquetas: E). El día vuelve a estar sin anotar.');
-  assert.match(borrarLoAnotado(con(HOY, { nivel: 0 }), HOY).aviso, /\(sin dolor\)/);
+  assert.match(borrarLoAnotado(con(HOY, { nivel: 0 }), HOY).aviso, /\(nivel 0\)/);
   assert.match(borrarLoAnotado(con(HOY, { nivel: 2, horaInicio: '22:00' }), HOY).aviso, /horas desde las 22:00/);
 });
 
