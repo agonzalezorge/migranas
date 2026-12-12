@@ -1,5 +1,6 @@
-// La evolución mes a mes (CU-06): dos gráficos chicos, uno arriba del otro,
-// con los mismos meses abajo — el promedio de dolor y los días con más de 3.
+// La evolución mes a mes (CU-06): tres gráficos chicos, uno arriba del otro,
+// con los mismos meses abajo — el promedio de dolor, los días con más de 3 y
+// los días con medicación de rescate (T-026), que es otra forma de ver el dolor.
 //
 // ── Por qué dos gráficos y no dos líneas en uno ─────────────────────────────
 //
@@ -28,6 +29,7 @@ import { escapar } from '../../core/html.js';
 import { formatearMes } from '../../core/fechas.js';
 import { formatearDecimal } from '../../core/mes.js';
 import { evolucion } from '../../core/evolucion.js';
+import { FAMILIAS } from '../../core/modelo.js';
 import { capitalizar, cuentasDeGrupos } from './mes.js';
 
 /** El tamaño del dibujo, en unidades del `viewBox`; en pantalla se estira al ancho. */
@@ -179,6 +181,27 @@ export function mesElegido(puntos, elegido) {
 }
 
 const dias = (n) => (n === 1 ? '1 día' : `${n} días`);
+const consumos = (n) => (n === 1 ? '1 consumo' : `${n} consumos`);
+
+/**
+ * La medicación de rescate del mes elegido, por familia (T-026). En un mes sin
+ * días anotados no se dice "ninguna toma", por lo mismo que no hay cero de
+ * dolor: no se sabe. Las tomas que sí estén, se muestran igual.
+ */
+function rescateDelMes(p) {
+  if (p.rescate.length === 0) {
+    return p.anotados === 0 ? '' : '<p class="suave">Ninguna toma de rescate anotada este mes.</p>';
+  }
+  const conRescate = p.diasConRescate === null ? ''
+    : `
+          <li><span>Días con medicación</span><strong>${p.diasConRescate}</strong></li>`;
+  const familias = p.rescate.map((g) => `
+          <li><span>${escapar(g.nombre)}${g.familia === null ? ' (sin familia)' : ''}</span><strong>${dias(g.dias)} · ${consumos(g.consumos)}</strong></li>`).join('');
+  return `
+        <h4>Medicación de rescate</h4>
+        <ul class="cuentas">${conRescate}${familias}
+        </ul>`;
+}
 
 /** Lo que dice el mes elegido, en palabras. Es lo que pide CU-06 al tocar un punto. */
 function lectura(puntos, i) {
@@ -215,14 +238,26 @@ function lectura(puntos, i) {
           ${flecha(siguiente, 'evolucion-siguiente', 'Mes siguiente', '›')}
         </nav>
         ${numeros}
+        ${rescateDelMes(p)}
         ${p.anotados === 0 ? '' : `<p class="suave">${estadoDelMes}${faltan}</p>`}
         ${convertidos}
         <button type="button" class="secundario" data-accion="ver-mes" data-mes="${p.mes}">Ver el calendario de este mes</button>
       </div>`;
 }
 
-/** Los mismos números, en una tabla: para leerlos de corrido o copiarlos para la consulta. */
+/** Cómo se llama cada familia en la cabecera de la tabla, donde no entra entera. */
+const FAMILIA_CORTA = { antiinflamatorios: 'Antiinf.', triptanes: 'Tript.', analgesicos: 'Analg.' };
+
+/**
+ * Los mismos números, en una tabla: para leerlos de corrido o copiarlos para la consulta.
+ *
+ * Al final, los días con medicación de rescate y los consumos de cada familia
+ * que tenga alguna toma en todo el período (T-026). Los medicamentos sin
+ * familia no tienen columna: serían una por nombre, y están en la lectura.
+ */
 function tabla(puntos) {
+  const familias = FAMILIAS.filter((f) => puntos.some((p) => p.rescate.some((g) => g.familia === f.clave)));
+  const consumosDe = (p, clave) => p.rescate.find((g) => g.familia === clave)?.consumos ?? 0;
   const filas = puntos.map((p) => `
             <tr>
               <th scope="row">${mesCorto(p.mes)}${p.completo ? '' : ' *'}</th>
@@ -232,6 +267,8 @@ function tabla(puntos) {
               <td>${p.anotados === 0 ? '—' : p.grupos.encima}</td>
               <td>${p.anotados}</td>
               <td>${p.sinAnotar}</td>
+              <td>${p.diasConRescate ?? '—'}</td>${familias.map((f) => `
+              <td>${consumosDe(p, f.clave)}</td>`).join('')}
             </tr>`).join('');
   return `
       <details class="tabla-evolucion">
@@ -239,12 +276,15 @@ function tabla(puntos) {
         <div class="desliza">
           <table>
             <thead><tr><th scope="col">Mes</th><th scope="col">Promedio</th><th scope="col"><abbr title="Días con menos de 3">&lt;&nbsp;3</abbr></th><th scope="col"><abbr title="Días con 3">3</abbr></th><th scope="col"><abbr title="Días con más de 3">&gt;&nbsp;3</abbr></th>
-              <th scope="col">Anotados</th><th scope="col">Faltan</th></tr></thead>
+              <th scope="col">Anotados</th><th scope="col">Faltan</th>
+              <th scope="col"><abbr title="Días con medicación de rescate">Rescate</abbr></th>${familias.map((f) => `
+              <th scope="col"><abbr title="Consumos de ${f.nombre}">${FAMILIA_CORTA[f.clave]}</abbr></th>`).join('')}</tr></thead>
             <tbody>${filas}
             </tbody>
           </table>
         </div>
-        <p class="suave">* Mes incompleto: sus números son los de los días anotados.</p>
+        <p class="suave">* Mes incompleto: sus números son los de los días anotados.
+        Rescate: días con medicación de rescate; después, los consumos de cada familia.</p>
       </details>`;
 }
 
@@ -268,6 +308,8 @@ export function dibujarEvolucion({ hoy, estado, mesEvolucion = null }) {
   const masDeTres = puntos.map((p) => p.grupos?.encima ?? null);
   // Siempre hay al menos un mes con valor: la serie empieza en uno anotado.
   const escala = escalaDeDias(Math.max(...masDeTres.filter((v) => v !== null)));
+  const conRescate = puntos.map((p) => p.diasConRescate);
+  const escalaRescate = escalaDeDias(Math.max(...conRescate.filter((v) => v !== null)));
   return `
     <section class="tarjeta evolucion" id="evolucion">
       <h2>Evolución mes a mes</h2>
@@ -280,6 +322,8 @@ export function dibujarEvolucion({ hoy, estado, mesEvolucion = null }) {
       ${dibujarGrafico({ clave: 'promedio', puntos, valores: promedios, techo: 5, marcas: [0, 1, 2, 3, 4, 5], elegido })}
       <h3>Días con más de 3</h3>
       ${dibujarGrafico({ clave: 'mas-de-tres', puntos, valores: masDeTres, ...escala, elegido })}
+      <h3>Días con medicación de rescate</h3>
+      ${dibujarGrafico({ clave: 'rescate', puntos, valores: conRescate, ...escalaRescate, elegido })}
       ${lectura(puntos, elegido)}
       ${tabla(puntos)}
     </section>`;

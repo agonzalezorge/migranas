@@ -786,6 +786,7 @@ input[type="number"] {
 
 .evolucion .lectura { margin-top: 1rem; padding-top: 0.5rem; border-top: 1px solid var(--borde); }
 .evolucion .lectura h3 { margin: 0; }
+.evolucion .lectura h4 { margin: 0.75rem 0 0.25rem; font-size: 1rem; }
 
 /* La tabla se desliza ella sola si no entra: la página no se ensancha (L-007). */
 .desliza { overflow-x: auto; }
@@ -980,7 +981,7 @@ html { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0)); }
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.25.0";
+globalThis.__MIGRANAS_VERSION__ = "0.26.0";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.
@@ -3294,7 +3295,7 @@ function antesYDurante(estado, periodo, hoy) {
 // La medicación de un mes (CU-08): cuánto se usó cada medicamento de rescate,
 // y qué tratamientos crónicos estuvieron activos.
 //
-// Dos números por medicamento, que no son lo mismo (D-016):
+// Dos números por familia (T-026), que no son lo mismo (D-016):
 //
 //   · **días**: en cuántas fechas distintas hubo alguna toma.
 //   · **consumos**: la suma de las cantidades. Tres pastillas en un día son
@@ -3308,35 +3309,59 @@ function antesYDurante(estado, periodo, hoy) {
 
 
 /**
- * Los medicamentos de rescate usados en el mes, ordenados por nombre, cada uno
- * con `{ nombre, dias, consumos }`; y los períodos crónicos que
- * tocan el mes, ordenados por medicamento y por fecha.
+ * El consumo de rescate entre dos fechas (inclusive), **por familia** (RN-12,
+ * T-026): `[{ familia, nombre, dias, consumos, maximo }]`.
  *
- * Se agrupa por el nombre normalizado (regla 5): si una toma vieja quedó
- * escrita distinto, sigue siendo el mismo medicamento.
+ * Las familias van en su orden fijo y solo las que tienen alguna toma. Dos
+ * marcas de una familia suman juntas: si las dos se tomaron el mismo día, es
+ * un día. `maximo` es la regla de días por mes de la familia, o `null` (lo usa
+ * el mes; la app no lo compara con nada, RN-05).
+ *
+ * **Un medicamento sin familia no se suma con otros**: no hay con qué. Va
+ * solo, con su nombre y `familia: null`, al final y por nombre, para que se
+ * vea qué falta elegir. Se reconoce por el nombre normalizado (regla 5).
  */
-function medicacionDelMes(estado, mes) {
+function consumoPorFamilia(estado, desde, hasta) {
   const grupos = new Map();
   for (const toma of estado.tomas) {
-    if (mesDe(toma.fecha) !== mes) continue;
-    const clave = normalizar(toma.medicamento);
-    if (!grupos.has(clave)) grupos.set(clave, { nombre: toma.medicamento, fechas: new Set(), consumos: 0 });
+    if (toma.fecha < desde || toma.fecha > hasta) continue;
+    const medicamento = buscarMedicamento(estado, toma.medicamento);
+    const familia = medicamento?.familia ?? null;
+    const clave = familia ?? `sin:${normalizar(toma.medicamento)}`;
+    if (!grupos.has(clave)) {
+      grupos.set(clave, {
+        familia,
+        nombre: familia ? nombreDeFamilia(familia) : (medicamento?.nombre ?? toma.medicamento),
+        fechas: new Set(),
+        consumos: 0,
+      });
+    }
     const grupo = grupos.get(clave);
     grupo.fechas.add(toma.fecha);
     grupo.consumos += toma.cantidad;
   }
+  const resultado = (g) => ({
+    familia: g.familia,
+    nombre: g.nombre,
+    dias: g.fechas.size,
+    consumos: g.consumos,
+    maximo: g.familia ? (estado.reglas[g.familia]?.diasPorMes ?? null) : null,
+  });
+  const conFamilia = FAMILIAS.filter((f) => grupos.has(f.clave)).map((f) => resultado(grupos.get(f.clave)));
+  const sinFamilia = [...grupos.values()].filter((g) => g.familia === null).map(resultado)
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  return [...conFamilia, ...sinFamilia];
+}
 
-  const rescate = [...grupos.values()].map((g) => {
-    const delCatalogo = buscarMedicamento(estado, g.nombre);
-    return {
-      nombre: delCatalogo?.nombre ?? g.nombre,
-      dias: g.fechas.size,
-      consumos: g.consumos,
-    };
-  }).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-
+/**
+ * La medicación de un mes: el consumo de rescate por familia
+ * (`consumoPorFamilia`), y los períodos crónicos que tocan el mes, ordenados
+ * por medicamento y por fecha.
+ */
+function medicacionDelMes(estado, mes) {
   const fechas = fechasDelMes(mes);
   const elMes = { inicio: fechas[0], fin: fechas[fechas.length - 1] };
+  const rescate = consumoPorFamilia(estado, elMes.inicio, elMes.fin);
   const cronicos = estado.tratamientos
     .filter((t) => sePisan(t, elMes))
     .sort((a, b) => a.medicamento.localeCompare(b.medicamento, 'es') || (a.inicio < b.inicio ? -1 : 1));
@@ -3548,6 +3573,7 @@ function escribirReglas(estado, familia, textos) {
 //
 // No toca el navegador (regla 2).
 
+
 /** Los meses, en orden, del primero con un día anotado hasta el de `hoy`. */
 function mesesConRegistro(estado, hoy) {
   const fechas = Object.keys(estado.dias).sort();
@@ -3561,8 +3587,15 @@ function mesesConRegistro(estado, hoy) {
 
 /**
  * Un punto por mes: `{ mes, promedio, grupos, anotados, sinAnotar, completo,
- * enCurso, convertidos }`. `grupos` es `{ debajo, tres, encima }` (D-032).
- * `promedio` y `grupos` son `null` en un mes sin días anotados.
+ * enCurso, convertidos, diasConRescate, rescate }`. `grupos` es `{ debajo,
+ * tres, encima }` (D-032). `promedio` y `grupos` son `null` en un mes sin días
+ * anotados.
+ *
+ * `diasConRescate` son las fechas con alguna toma de rescate, de cualquier
+ * familia (T-026): un indicio del dolor, por eso va en un gráfico al lado del
+ * otro. **Es `null` en un mes sin días anotados**, como el promedio: si nada se
+ * anotó, un 0 diría "no tomó nada", y no se sabe. `rescate` es el consumo por
+ * familia del mes (`consumoPorFamilia`), siempre, porque son tomas que sí están.
  *
  * Los días de cada grupo de un mes incompleto **son los que se anotaron**: pueden
  * ser más. Por eso cada punto lleva `completo`, y la pantalla lo marca.
@@ -3571,6 +3604,10 @@ function evolucion(estado, hoy) {
   return mesesConRegistro(estado, hoy).map((mes) => {
     const r = resumenDelMes(estado, mes, hoy);
     const vacio = r.anotados === 0;
+    const fechas = fechasDelMes(mes);
+    const desde = fechas[0];
+    const hasta = fechas[fechas.length - 1];
+    const conRescate = new Set(estado.tomas.filter((t) => t.fecha >= desde && t.fecha <= hasta).map((t) => t.fecha));
     return {
       mes,
       promedio: r.promedio,
@@ -3580,6 +3617,8 @@ function evolucion(estado, hoy) {
       completo: r.completo,
       enCurso: r.enCurso,
       convertidos: r.convertidos,
+      diasConRescate: vacio ? null : conRescate.size,
+      rescate: consumoPorFamilia(estado, desde, hasta),
     };
   });
 }
@@ -4760,7 +4799,6 @@ function nombreDeLaCopia(clave) {
 
 
 
-
 const DIAS_CORTOS = ['lu', 'ma', 'mi', 'ju', 'vi', 'sá', 'do'];
 
 /**
@@ -4768,9 +4806,8 @@ const DIAS_CORTOS = ['lu', 'ma', 'mi', 'ju', 'vi', 'sá', 'do'];
  * @param {string} datos.hoy
  * @param {string} datos.mes         AAAA-MM
  * @param {object} datos.estado
- * @param {object|null} datos.mensaje     va en la tarjeta de medicación si `lugar` es 'medicacion'
  */
-function dibujarMes({ hoy, mes, estado, mensaje = null }) {
+function dibujarMes({ hoy, mes, estado }) {
   const resumen = resumenDelMes(estado, mes, hoy);
   const esElActual = mes === mesDe(hoy);
   return `
@@ -4789,7 +4826,7 @@ function dibujarMes({ hoy, mes, estado, mensaje = null }) {
       </p>
     </section>
     ${tarjetaDeResumen(resumen)}
-    ${tarjetaDeMedicacion(medicacionDelMes(estado, mes), { mensaje })}`;
+    ${tarjetaDeMedicacion(medicacionDelMes(estado, mes))}`;
 }
 
 function calendario(resumen, hoy) {
@@ -4866,20 +4903,23 @@ function tarjetaDeResumen(r) {
 }
 
 /**
- * La medicación del mes (CU-08). Por cada medicamento de rescate, días y
- * consumos. Las reglas, con el máximo de días por mes, son de cada familia y
- * se fijan en Tratamientos (T-025).
+ * La medicación del mes (CU-08), **por familia** (RN-12, T-026): dos marcas de
+ * triptán son triptanes. Días y consumos; si la familia tiene la regla de días
+ * por mes (T-025), los días se muestran contra ella: `3/8`.
  *
- * **Sin color ni aviso al llegar al máximo** (RN-05): `10/10` se muestra igual
- * que `3/10`. La app cuenta; qué significa lo dice el médico.
+ * **Sin color ni aviso al llegar al máximo** (RN-05): `8/8` se muestra igual
+ * que `3/8`. La app cuenta; qué significa lo dice el médico.
  */
-function tarjetaDeMedicacion({ rescate, cronicos }, { mensaje }) {
+function tarjetaDeMedicacion({ rescate, cronicos }) {
   // "No hay tomas anotadas", no "no tomaste nada": un mes sin tomas anotadas
   // puede ser un mes en que no se anotaron (la misma idea que RN-02).
   const lista = rescate.length === 0
     ? '<p>No hay tomas de rescate anotadas este mes.</p>'
-    : `<ul class="medicamentos-mes">${rescate.map(medicamentoDelMes).join('')}
+    : `<ul class="medicamentos-mes">${rescate.map(familiaDelMes).join('')}
       </ul>`;
+  const sinFamilia = rescate.some((g) => g.familia === null)
+    ? '<p class="suave">Un medicamento sin familia se cuenta solo. Su familia se elige en Tratamientos.</p>'
+    : '';
   const listaCronicos = cronicos.length === 0
     ? '<p class="suave">Ningún tratamiento crónico cargado para este mes.</p>'
     : `<ul class="cronicos-mes">${cronicos.map((t) => `
@@ -4888,20 +4928,21 @@ function tarjetaDeMedicacion({ rescate, cronicos }, { mensaje }) {
   return `
     <section class="tarjeta medicacion" id="medicacion">
       <h2>Medicación</h2>
-      ${dibujarMensaje(mensaje?.lugar === 'medicacion' ? mensaje : null)}
       ${lista}
+      ${sinFamilia}
       <h3>Tratamientos crónicos</h3>
       ${listaCronicos}
     </section>`;
 }
 
-function medicamentoDelMes(m) {
+function familiaDelMes(g) {
+  const dias = g.maximo === null ? `${g.dias}` : `${g.dias}/${g.maximo}`;
   return `
         <li>
-          <h3>${escapar(m.nombre)}</h3>
+          <h3>${escapar(g.nombre)}${g.familia === null ? ' <span class="suave">(sin familia)</span>' : ''}</h3>
           <ul class="cuentas">
-            <li><span>Días con medicación</span><strong>${m.dias}</strong></li>
-            <li><span>Consumos</span><strong>${m.consumos}</strong></li>
+            <li><span>Días con medicación</span><strong>${dias}</strong></li>
+            <li><span>Consumos</span><strong>${g.consumos}</strong></li>
           </ul>
         </li>`;
 }
@@ -5335,8 +5376,9 @@ function tarjetaDeComentarios(comentarios) {
 }
 
 // ── src/ui/pantallas/evolucion.js ───────────────────────────────
-// La evolución mes a mes (CU-06): dos gráficos chicos, uno arriba del otro,
-// con los mismos meses abajo — el promedio de dolor y los días con más de 3.
+// La evolución mes a mes (CU-06): tres gráficos chicos, uno arriba del otro,
+// con los mismos meses abajo — el promedio de dolor, los días con más de 3 y
+// los días con medicación de rescate (T-026), que es otra forma de ver el dolor.
 //
 // ── Por qué dos gráficos y no dos líneas en uno ─────────────────────────────
 //
@@ -5360,6 +5402,7 @@ function tarjetaDeComentarios(comentarios) {
 //     diría "no dolió", que es justo lo que no se sabe (regla 3).
 //
 // El dibujo es texto: no toca el navegador, se prueba con `node --test`.
+
 
 
 
@@ -5514,6 +5557,27 @@ function mesElegido(puntos, elegido) {
 }
 
 const dias = (n) => (n === 1 ? '1 día' : `${n} días`);
+const consumos = (n) => (n === 1 ? '1 consumo' : `${n} consumos`);
+
+/**
+ * La medicación de rescate del mes elegido, por familia (T-026). En un mes sin
+ * días anotados no se dice "ninguna toma", por lo mismo que no hay cero de
+ * dolor: no se sabe. Las tomas que sí estén, se muestran igual.
+ */
+function rescateDelMes(p) {
+  if (p.rescate.length === 0) {
+    return p.anotados === 0 ? '' : '<p class="suave">Ninguna toma de rescate anotada este mes.</p>';
+  }
+  const conRescate = p.diasConRescate === null ? ''
+    : `
+          <li><span>Días con medicación</span><strong>${p.diasConRescate}</strong></li>`;
+  const familias = p.rescate.map((g) => `
+          <li><span>${escapar(g.nombre)}${g.familia === null ? ' (sin familia)' : ''}</span><strong>${dias(g.dias)} · ${consumos(g.consumos)}</strong></li>`).join('');
+  return `
+        <h4>Medicación de rescate</h4>
+        <ul class="cuentas">${conRescate}${familias}
+        </ul>`;
+}
 
 /** Lo que dice el mes elegido, en palabras. Es lo que pide CU-06 al tocar un punto. */
 function lectura(puntos, i) {
@@ -5550,14 +5614,26 @@ function lectura(puntos, i) {
           ${flecha(siguiente, 'evolucion-siguiente', 'Mes siguiente', '›')}
         </nav>
         ${numeros}
+        ${rescateDelMes(p)}
         ${p.anotados === 0 ? '' : `<p class="suave">${estadoDelMes}${faltan}</p>`}
         ${convertidos}
         <button type="button" class="secundario" data-accion="ver-mes" data-mes="${p.mes}">Ver el calendario de este mes</button>
       </div>`;
 }
 
-/** Los mismos números, en una tabla: para leerlos de corrido o copiarlos para la consulta. */
+/** Cómo se llama cada familia en la cabecera de la tabla, donde no entra entera. */
+const FAMILIA_CORTA = { antiinflamatorios: 'Antiinf.', triptanes: 'Tript.', analgesicos: 'Analg.' };
+
+/**
+ * Los mismos números, en una tabla: para leerlos de corrido o copiarlos para la consulta.
+ *
+ * Al final, los días con medicación de rescate y los consumos de cada familia
+ * que tenga alguna toma en todo el período (T-026). Los medicamentos sin
+ * familia no tienen columna: serían una por nombre, y están en la lectura.
+ */
 function tabla(puntos) {
+  const familias = FAMILIAS.filter((f) => puntos.some((p) => p.rescate.some((g) => g.familia === f.clave)));
+  const consumosDe = (p, clave) => p.rescate.find((g) => g.familia === clave)?.consumos ?? 0;
   const filas = puntos.map((p) => `
             <tr>
               <th scope="row">${mesCorto(p.mes)}${p.completo ? '' : ' *'}</th>
@@ -5567,6 +5643,8 @@ function tabla(puntos) {
               <td>${p.anotados === 0 ? '—' : p.grupos.encima}</td>
               <td>${p.anotados}</td>
               <td>${p.sinAnotar}</td>
+              <td>${p.diasConRescate ?? '—'}</td>${familias.map((f) => `
+              <td>${consumosDe(p, f.clave)}</td>`).join('')}
             </tr>`).join('');
   return `
       <details class="tabla-evolucion">
@@ -5574,12 +5652,15 @@ function tabla(puntos) {
         <div class="desliza">
           <table>
             <thead><tr><th scope="col">Mes</th><th scope="col">Promedio</th><th scope="col"><abbr title="Días con menos de 3">&lt;&nbsp;3</abbr></th><th scope="col"><abbr title="Días con 3">3</abbr></th><th scope="col"><abbr title="Días con más de 3">&gt;&nbsp;3</abbr></th>
-              <th scope="col">Anotados</th><th scope="col">Faltan</th></tr></thead>
+              <th scope="col">Anotados</th><th scope="col">Faltan</th>
+              <th scope="col"><abbr title="Días con medicación de rescate">Rescate</abbr></th>${familias.map((f) => `
+              <th scope="col"><abbr title="Consumos de ${f.nombre}">${FAMILIA_CORTA[f.clave]}</abbr></th>`).join('')}</tr></thead>
             <tbody>${filas}
             </tbody>
           </table>
         </div>
-        <p class="suave">* Mes incompleto: sus números son los de los días anotados.</p>
+        <p class="suave">* Mes incompleto: sus números son los de los días anotados.
+        Rescate: días con medicación de rescate; después, los consumos de cada familia.</p>
       </details>`;
 }
 
@@ -5603,6 +5684,8 @@ function dibujarEvolucion({ hoy, estado, mesEvolucion = null }) {
   const masDeTres = puntos.map((p) => p.grupos?.encima ?? null);
   // Siempre hay al menos un mes con valor: la serie empieza en uno anotado.
   const escala = escalaDeDias(Math.max(...masDeTres.filter((v) => v !== null)));
+  const conRescate = puntos.map((p) => p.diasConRescate);
+  const escalaRescate = escalaDeDias(Math.max(...conRescate.filter((v) => v !== null)));
   return `
     <section class="tarjeta evolucion" id="evolucion">
       <h2>Evolución mes a mes</h2>
@@ -5615,6 +5698,8 @@ function dibujarEvolucion({ hoy, estado, mesEvolucion = null }) {
       ${dibujarGrafico({ clave: 'promedio', puntos, valores: promedios, techo: 5, marcas: [0, 1, 2, 3, 4, 5], elegido })}
       <h3>Días con más de 3</h3>
       ${dibujarGrafico({ clave: 'mas-de-tres', puntos, valores: masDeTres, ...escala, elegido })}
+      <h3>Días con medicación de rescate</h3>
+      ${dibujarGrafico({ clave: 'rescate', puntos, valores: conRescate, ...escalaRescate, elegido })}
       ${lectura(puntos, elegido)}
       ${tabla(puntos)}
     </section>`;
@@ -5914,7 +5999,7 @@ function dibujarInstrucciones() {
         <strong>Fijar las reglas</strong>: cuántos consumos por día, cuántos en
         los últimos 7 días, cuántas horas entre tomas y en cuántos días del mes.
         Ponés las que te indicó tu médico; una vacía no cuenta. Con reglas, el
-        Día de hoy muestra cuánto queda de cada una y a qué hora se cumplen las
+        Día muestra los consumos de cada familia y, hoy, cuánto queda de cada una y a qué hora se cumplen las
         horas desde la última toma. La app cuenta: no te avisa ni te frena.</p>
       `)}
 
@@ -5940,14 +6025,18 @@ function dibujarInstrucciones() {
         medicación de rescate.</p>
         <p>Debajo, el <strong>Resumen</strong>: el promedio, cuántos días con
         menos de 3, con 3 y con más de 3, y cuántos sin anotar.</p>
-        <p>Y la <strong>Medicación</strong> del mes: por cada medicamento de
-        rescate, en cuántos días lo tomaste y cuántas unidades en total.</p>
+        <p>Y la <strong>Medicación</strong> del mes, por familia: en cuántos días
+        tomaste algo de esa familia y cuántas unidades en total, con todas sus
+        marcas juntas. Si la familia tiene la regla de días por mes, se ve como
+        <strong>3/8</strong>. La app no te avisa ni te frena. Un medicamento sin
+        familia se cuenta solo.</p>
       `)}
 
       ${seccion('7 · Resumen: la evolución, todo junto', `
-        <p><strong>Evolución mes a mes</strong>: dos gráficos, el promedio de
-        cada mes y cuántos días tuvieron más de 3. Debajo, los números de cada
-        mes, con los tres grupos. Tocá un mes para ver sus números. Un punto
+        <p><strong>Evolución mes a mes</strong>: tres gráficos, el promedio de
+        cada mes, cuántos días tuvieron más de 3 y en cuántos días tomaste
+        medicación de rescate. Debajo, los números de cada mes, con los tres
+        grupos y el consumo de cada familia. Tocá un mes para ver sus números. Un punto
         hueco es un mes incompleto, como el actual: sus números son solo los de
         los días anotados.</p>
         <p><strong>Todos los meses, por día de la semana</strong>: una tabla con
@@ -6022,6 +6111,7 @@ function dibujarInstrucciones() {
 
 
 
+
 /**
  * @param {object} datos
  * @param {string} datos.version   la versión de la app
@@ -6056,7 +6146,7 @@ function dibujarInicio({
     ${guarda ? '' : avisoSinGuardar()}
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
     ${pantalla === 'mes' || pantalla === 'evolucion' ? navegacionDelResumen(pantalla) : ''}
-    ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado, mensaje }) : ''}
+    ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado }) : ''}
     ${pantalla === 'evolucion' ? dibujarEvolucion({ hoy, estado, mesEvolucion }) + dibujarRejilla({ hoy, estado }) + dibujarSemana({ hoy, estado }) + dibujarEtiquetas({ hoy, estado }) : ''}
     ${pantalla === 'tratamientos' ? dibujarTratamientos({ hoy, estado, editable, mensaje, formulario }) : ''}
     ${pantalla !== 'datos' ? '' : `
@@ -6308,9 +6398,7 @@ function tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje
           <button type="button" class="secundario chico" data-accion="quitar-toma" data-id="${t.id}"
             aria-label="Quitar la toma ${escapar(describirToma(t))}"${apagado}>Quitar</button></li>`).join('')}
       </ul>`;
-  const consumos = tomas.reduce((suma, t) => suma + t.cantidad, 0);
-  const resumen = tomas.length === 0 ? ''
-    : `<p class="suave">${consumos === 1 ? '1 consumo' : `${consumos} consumos`} este día.</p>`;
+  const resumen = tomas.length === 0 ? '' : `<p class="suave">${escapar(consumosDelDia(estado, fecha))}</p>`;
 
   const botones = medicamentosDeRescate(estado).map((nombre) => `
           <button type="submit" class="ficha ficha-accion" name="medicamento" value="${escapar(nombre)}"${apagado}>${escapar(nombre)}</button>`).join('');
@@ -6339,6 +6427,20 @@ function tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje
         </form>
       </fieldset>
     </section>`;
+}
+
+const consumosEnPalabras = (n) => (n === 1 ? '1 consumo' : `${n} consumos`);
+
+/**
+ * Los consumos del día, por familia (T-026): "3 consumos este día: Triptanes
+ * 2 · Antiinflamatorios 1." Con una sola familia, cuál es. Un medicamento sin
+ * familia va con su nombre, porque no suma con nada.
+ */
+function consumosDelDia(estado, fecha) {
+  const grupos = consumoPorFamilia(estado, fecha, fecha);
+  const total = grupos.reduce((suma, g) => suma + g.consumos, 0);
+  if (grupos.length === 1) return `${consumosEnPalabras(total)} este día, de ${grupos[0].nombre}.`;
+  return `${consumosEnPalabras(total)} este día: ${grupos.map((g) => `${g.nombre} ${g.consumos}`).join(' · ')}.`;
 }
 
 /**

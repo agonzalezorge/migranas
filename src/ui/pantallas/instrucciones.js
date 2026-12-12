@@ -104,7 +104,7 @@ export function dibujarInstrucciones() {
         <strong>Fijar las reglas</strong>: cuántos consumos por día, cuántos en
         los últimos 7 días, cuántas horas entre tomas y en cuántos días del mes.
         Ponés las que te indicó tu médico; una vacía no cuenta. Con reglas, el
-        Día de hoy muestra cuánto queda de cada una y a qué hora se cumplen las
+        Día muestra los consumos de cada familia y, hoy, cuánto queda de cada una y a qué hora se cumplen las
         horas desde la última toma. La app cuenta: no te avisa ni te frena.</p>
       `)}
 
@@ -130,14 +130,18 @@ export function dibujarInstrucciones() {
         medicación de rescate.</p>
         <p>Debajo, el <strong>Resumen</strong>: el promedio, cuántos días con
         menos de 3, con 3 y con más de 3, y cuántos sin anotar.</p>
-        <p>Y la <strong>Medicación</strong> del mes: por cada medicamento de
-        rescate, en cuántos días lo tomaste y cuántas unidades en total.</p>
+        <p>Y la <strong>Medicación</strong> del mes, por familia: en cuántos días
+        tomaste algo de esa familia y cuántas unidades en total, con todas sus
+        marcas juntas. Si la familia tiene la regla de días por mes, se ve como
+        <strong>3/8</strong>. La app no te avisa ni te frena. Un medicamento sin
+        familia se cuenta solo.</p>
       `)}
 
       ${seccion('7 · Resumen: la evolución, todo junto', `
-        <p><strong>Evolución mes a mes</strong>: dos gráficos, el promedio de
-        cada mes y cuántos días tuvieron más de 3. Debajo, los números de cada
-        mes, con los tres grupos. Tocá un mes para ver sus números. Un punto
+        <p><strong>Evolución mes a mes</strong>: tres gráficos, el promedio de
+        cada mes, cuántos días tuvieron más de 3 y en cuántos días tomaste
+        medicación de rescate. Debajo, los números de cada mes, con los tres
+        grupos y el consumo de cada familia. Tocá un mes para ver sus números. Un punto
         hueco es un mes incompleto, como el actual: sus números son solo los de
         los días anotados.</p>
         <p><strong>Todos los meses, por día de la semana</strong>: una tabla con

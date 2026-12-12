@@ -180,6 +180,13 @@ y el máximo viejo pasa a la familia cuando no hay dudas (D-038). 590 tests,
 ronda de mutaciones limpia, recorrido a 390 y 320 px con datos de la forma 3.
 **Lo próximo es T-026** (el consumo por familia en Día, Mes y Evolución).
 
+**2026-12-12 · v0.26.0** — T-026 hecha: el consumo de rescate se cuenta por
+familia en el Día, en el Mes (con `días/máximo` de la familia) y en la
+Evolución, que suma un tercer gráfico, días con medicación de rescate, y el
+consumo de cada familia en la lectura y la tabla (D-039). 595 tests, ronda de
+mutaciones limpia, recorrido a 390 y 320 px. **Con esto queda hecha la
+segunda tanda** (T-019 a T-026).
+
 ## El orden, y su motivo
 
 Primero lo que hace que los datos existan y no se pierdan (T-001 a T-005).
@@ -214,7 +221,7 @@ se pierden al recargar no sirve de nada.
 | T-023 | Varios horarios de dolor en un mismo día | **Hecha** (v0.23.0) | — |
 | T-024 | Familias de rescate, y marcas dentro de una familia | **Hecha** (v0.24.0) | — |
 | T-025 | Las reglas de cada familia, y lo disponible ahora en el Día | **Hecha** (v0.25.0) | T-020, T-024 |
-| T-026 | El consumo de rescate en el Día, el Mes y la Evolución | Pendiente | T-024, T-025 |
+| T-026 | El consumo de rescate en el Día, el Mes y la Evolución | **Hecha** (v0.26.0) | T-024, T-025 |
 
 ## La segunda tanda (2026-12-12)
 

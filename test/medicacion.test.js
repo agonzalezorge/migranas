@@ -4,10 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { estadoVacio, agregarToma, agregarTratamiento, fijarFamilia } from '../src/core/modelo.js';
-import { medicacionDelMes, rescatePorFamilia, elegirFamilia } from '../src/core/medicacion.js';
+import { estadoVacio, agregarToma, agregarTratamiento, fijarFamilia, fijarReglas } from '../src/core/modelo.js';
+import { medicacionDelMes, consumoPorFamilia, rescatePorFamilia, elegirFamilia } from '../src/core/medicacion.js';
 import { dibujarMes } from '../src/ui/pantallas/mes.js';
-import { dibujarInicio } from '../src/ui/pantallas/inicio.js';
 
 const HOY = '2026-12-11';
 const tomas = (...lista) => lista.reduce((e, [fecha, medicamento, cantidad = 1]) => {
@@ -19,14 +18,36 @@ const tratamientos = (e, ...lista) => lista.reduce((x, t) => agregarTratamiento(
 
 // ── Las cuentas ──
 
-test('días son fechas distintas; consumos, la suma de las cantidades', () => {
-  const e = tomas(
-    ['2026-11-03', 'Remedio A'], ['2026-11-03', 'Remedio A', 2], ['2026-11-10', 'Remedio A'],
-    ['2026-11-10', 'Otro C', 3],
+const familias = (e, pares) => Object.entries(pares).reduce((x, [nombre, familia]) => fijarFamilia(x, nombre, familia).estado, e);
+
+test('días son fechas distintas; consumos, la suma de las cantidades; marcas de una familia suman juntas', () => {
+  let e = tomas(
+    ['2026-11-03', 'Marca X'], ['2026-11-03', 'Marca Y', 2], ['2026-11-10', 'Marca X'],
+    ['2026-11-10', 'Remedio A', 3], ['2026-11-12', 'Analgésicos u otro'],
   );
+  e = familias(e, { 'Marca X': 'triptanes', 'Marca Y': 'triptanes', 'Remedio A': 'antiinflamatorios' });
   assert.deepEqual(medicacionDelMes(e, '2026-11').rescate, [
-    { nombre: 'Otro C', dias: 1, consumos: 3 },
-    { nombre: 'Remedio A', dias: 2, consumos: 4 },
+    { familia: 'antiinflamatorios', nombre: 'Antiinflamatorios', dias: 1, consumos: 3, maximo: null },
+    { familia: 'triptanes', nombre: 'Triptanes', dias: 2, consumos: 4, maximo: null },
+    { familia: 'analgesicos', nombre: 'Analgésicos u otros', dias: 1, consumos: 1, maximo: null },
+  ], 'en el orden de las familias; el 3 de noviembre es un día aunque haya dos marcas');
+});
+
+test('el máximo es la regla de días por mes de la familia', () => {
+  let e = familias(tomas(['2026-11-03', 'Marca X'], ['2026-11-04', 'Remedio A']), { 'Marca X': 'triptanes', 'Remedio A': 'antiinflamatorios' });
+  e = fijarReglas(e, 'triptanes', { diasPorMes: 8, porDia: 2 }).estado;
+  e = fijarReglas(e, 'antiinflamatorios', { porDia: 3 }).estado;
+  assert.deepEqual(medicacionDelMes(e, '2026-11').rescate.map((g) => [g.familia, g.maximo]), [['antiinflamatorios', null], ['triptanes', 8]]);
+});
+
+test('los sin familia van al final, cada uno solo y por nombre', () => {
+  const e = familias(tomas(['2026-11-03', 'zeta'], ['2026-11-03', 'Árbol', 2], ['2026-11-04', 'Marca X'], ['2026-11-05', 'Beta']),
+    { 'Marca X': 'triptanes' });
+  assert.deepEqual(medicacionDelMes(e, '2026-11').rescate, [
+    { familia: 'triptanes', nombre: 'Triptanes', dias: 1, consumos: 1, maximo: null },
+    { familia: null, nombre: 'Árbol', dias: 1, consumos: 2, maximo: null },
+    { familia: null, nombre: 'Beta', dias: 1, consumos: 1, maximo: null },
+    { familia: null, nombre: 'zeta', dias: 1, consumos: 1, maximo: null },
   ]);
 });
 
@@ -34,6 +55,7 @@ test('solo cuentan las tomas de ese mes, con los bordes adentro', () => {
   const e = tomas(['2026-10-31', 'Remedio A'], ['2026-11-01', 'Remedio A'], ['2026-11-30', 'Remedio A'], ['2026-12-01', 'Remedio A']);
   assert.deepEqual(medicacionDelMes(e, '2026-11').rescate.map((m) => m.dias), [2]);
   assert.deepEqual(medicacionDelMes(e, '2026-09').rescate, []);
+  assert.deepEqual(consumoPorFamilia(e, '2026-11-01', '2026-11-01').map((m) => m.dias), [1], 'un rango de un día');
 });
 
 test('el mismo medicamento escrito distinto es uno solo, con el nombre del catálogo (regla 5)', () => {
@@ -42,12 +64,14 @@ test('el mismo medicamento escrito distinto es uno solo, con el nombre del catá
   // Va primera a propósito: el nombre que se muestra es el del catálogo, no el
   // de la primera toma que aparece.
   const editado = { ...e, tomas: [{ ...e.tomas[0], id: 99, fecha: '2026-11-05', medicamento: 'REMEDIO A' }, ...e.tomas] };
-  assert.deepEqual(medicacionDelMes(editado, '2026-11').rescate, [{ nombre: 'Remedio A', dias: 3, consumos: 3 }]);
+  assert.deepEqual(medicacionDelMes(editado, '2026-11').rescate, [{ familia: null, nombre: 'Remedio A', dias: 3, consumos: 3, maximo: null }]);
+  const conFamilia = familias(editado, { 'Remedio A': 'analgesicos' });
+  assert.deepEqual(medicacionDelMes(conFamilia, '2026-11').rescate.map((g) => [g.familia, g.dias]), [['analgesicos', 3]]);
 });
 
-test('una toma de un medicamento que no está en el catálogo se cuenta igual, sin máximo', () => {
+test('una toma de un medicamento que no está en el catálogo se cuenta igual, sin familia', () => {
   const e = { ...estadoVacio(), tomas: [{ id: 1, fecha: '2026-11-02', hora: null, medicamento: 'Suelto', cantidad: 2 }] };
-  assert.deepEqual(medicacionDelMes(e, '2026-11').rescate, [{ nombre: 'Suelto', dias: 1, consumos: 2 }]);
+  assert.deepEqual(medicacionDelMes(e, '2026-11').rescate, [{ familia: null, nombre: 'Suelto', dias: 1, consumos: 2, maximo: null }]);
 });
 
 test('los crónicos activos ese mes: los que lo tocan aunque sea un día, por nombre y fecha', () => {
@@ -63,13 +87,20 @@ test('los crónicos activos ese mes: los que lo tocan aunque sea un día, por no
 
 // ── La pantalla ──
 
-test('la tarjeta: días y consumos de cada medicamento, sin formulario de máximo (T-025)', () => {
-  const e = tomas(['2026-11-03', 'Remedio A', 2], ['2026-11-05', 'Remedio A'], ['2026-11-05', 'Otro C']);
+test('la tarjeta: días y consumos de cada familia, con su máximo si lo tiene, sin color (T-026)', () => {
+  let e = tomas(['2026-11-03', 'Marca X', 2], ['2026-11-05', 'Marca Y'], ['2026-11-05', 'Otro C']);
+  e = familias(e, { 'Marca X': 'triptanes', 'Marca Y': 'triptanes' });
+  e = fijarReglas(e, 'triptanes', { diasPorMes: 2 }).estado;
   const html = dibujarMes({ hoy: HOY, mes: '2026-11', estado: e });
-  const remedio = html.slice(html.indexOf('<h3>Remedio A</h3>'));
-  assert.match(remedio, /Días con medicación<\/span><strong>2<\/strong>/);
-  assert.match(remedio, /Consumos<\/span><strong>3<\/strong>/);
-  assert.doesNotMatch(html, /name="maximo"|máximo de días/);
+  const triptanes = html.slice(html.indexOf('<h3>Triptanes</h3>'));
+  assert.match(triptanes, /Días con medicación<\/span><strong>2\/2<\/strong>/);
+  assert.match(triptanes, /Consumos<\/span><strong>3<\/strong>/);
+  assert.doesNotMatch(html, /Marca X|Marca Y/, 'las marcas no aparecen: es la familia');
+  assert.match(html, /<h3>Otro C <span class="suave">\(sin familia\)<\/span><\/h3>[\s\S]*Días con medicación<\/span><strong>1<\/strong>/);
+  assert.match(html, /Un medicamento sin familia se cuenta solo/);
+  assert.doesNotMatch(html, /name="maximo"|alerta|peligro/);
+  const sinSueltos = dibujarMes({ hoy: HOY, mes: '2026-11', estado: familias(e, { 'Otro C': 'analgesicos' }) });
+  assert.doesNotMatch(sinSueltos, /sin familia/i);
 });
 
 test('un mes sin tomas no dice que no se tomó nada; los crónicos van aparte', () => {
@@ -86,24 +117,7 @@ test('los nombres se escapan', () => {
   const e = tomas(['2026-11-03', '<b>"x"</b>']);
   const html = dibujarMes({ hoy: HOY, mes: '2026-11', estado: e });
   assert.doesNotMatch(html, /<b>"x"/);
-  assert.match(html, /<h3>&lt;b&gt;&quot;x&quot;&lt;\/b&gt;<\/h3>/);
-});
-
-test('el mensaje va en la tarjeta de medicación solo si es su lugar', () => {
-  const e = tomas(['2026-11-03', 'Remedio A']);
-  const aviso = { tipo: 'aviso', texto: 'Máximo de Remedio A: 9 días por mes.', lugar: 'medicacion' };
-  assert.match(dibujarMes({ hoy: HOY, mes: '2026-11', estado: e, mensaje: aviso }), /id="medicacion">[\s\S]*Máximo de Remedio A: 9 días/);
-  assert.doesNotMatch(dibujarMes({ hoy: HOY, mes: '2026-11', estado: e, mensaje: { ...aviso, lugar: 'dia' } }), /9 días por mes/);
-});
-
-test('la pantalla del mes recibe el mensaje', () => {
-  const e = tomas(['2026-11-03', 'Remedio A']);
-  const html = dibujarInicio({
-    version: '0', hoy: HOY, ahora: '10:00', fecha: '2026-11-03', estado: e, guarda: true,
-    lectura: { incidencias: [], puedeGuardar: false }, respaldo: {}, pantalla: 'mes', mes: '2026-11',
-    mensaje: { tipo: 'aviso', texto: 'Aviso de prueba.', lugar: 'medicacion' },
-  });
-  assert.match(html, /id="medicacion">[\s\S]*Aviso de prueba\./);
+  assert.match(html, /<h3>&lt;b&gt;&quot;x&quot;&lt;\/b&gt; <span class="suave">\(sin familia\)/);
 });
 
 // ── Familias (T-024) ──

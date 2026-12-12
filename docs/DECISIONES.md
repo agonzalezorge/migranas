@@ -762,3 +762,35 @@ tomas— y que el máximo de días por mes pase a la familia (D-032). Cómo qued
 - La mutación que da vuelta `>` por `>=` al buscar la última toma antes de
   ahora sobrevive y es equivalente: una toma a la hora exacta de ahora da 0
   minutos cumplidos con cualquiera de las dos.
+
+## D-039 · El consumo de rescate en los resúmenes (agente, 2026-12-12)
+
+El usuario pidió ver la medicación consumida en el Día, el Mes y la
+Evolución, "porque es un proxy del dolor también", y que en los resúmenes las
+marcas de una familia sean siempre la familia (D-032). Cómo quedó:
+
+- **Un solo cálculo**, `consumoPorFamilia(estado, desde, hasta)`: días
+  (fechas distintas) y consumos (la suma de las cantidades) de cada familia
+  con alguna toma en el rango. El Día lo usa con un día, el Mes con el mes, la
+  Evolución con cada mes. Dos marcas el mismo día son un día.
+- **Las marcas no aparecen en los resúmenes**, como pidió el usuario: el Mes
+  dice "Triptanes", no cada marca. Las marcas se ven en la lista de tomas del
+  Día y en Tratamientos.
+- **Un medicamento sin familia se cuenta solo**, con su nombre, al final y con
+  "(sin familia)": sumarlo con otros sin familia mezclaría cosas que no tienen
+  nada que ver, y esconderlo haría desaparecer tomas. La tabla de la Evolución
+  no le da columna (serían una por nombre); sí entra en los días con rescate.
+- **El Mes muestra `días/máximo`** con la regla de días por mes de la familia,
+  sin color (RN-05), y el formulario de máximo por medicamento no vuelve: las
+  reglas se fijan en Tratamientos (D-038).
+- **La Evolución suma un tercer gráfico, días con medicación de rescate** de
+  cualquier familia, con su propia escala desde 0. Días y no consumos: un
+  consumo de triptán y uno de antiinflamatorio no son la misma unidad, y un
+  día con rescate sí se compara con un día con más de 3. Los consumos de cada
+  familia van en la lectura del mes y en la tabla.
+- **Un mes sin días anotados no tiene "0 días con rescate"**: es un hueco,
+  como el promedio (RN-02). Las tomas que sí estén se muestran en la lectura.
+  En un mes con días anotados y sin tomas, el 0 sí se dice: quien anota el
+  dolor anota también lo que toma.
+- Se sacó el mensaje de la tarjeta de medicación del Mes: era del formulario
+  de máximo, que se fue en T-025, y ya nadie lo mandaba.

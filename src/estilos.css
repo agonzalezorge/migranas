@@ -771,6 +771,7 @@ input[type="number"] {
 
 .evolucion .lectura { margin-top: 1rem; padding-top: 0.5rem; border-top: 1px solid var(--borde); }
 .evolucion .lectura h3 { margin: 0; }
+.evolucion .lectura h4 { margin: 0.75rem 0 0.25rem; font-size: 1rem; }
 
 /* La tabla se desliza ella sola si no entra: la página no se ensancha (L-007). */
 .desliza { overflow-x: auto; }

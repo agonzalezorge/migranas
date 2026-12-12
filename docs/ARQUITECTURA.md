@@ -22,7 +22,7 @@ src/
     mes.js         las cuentas de un mes: cada día y el resumen (D-022)
     importar.js    del Excel viejo a días y tomas: filas, contraste, plan y escritura (D-023)
     tratamientos.js  qué cambia con cada toque de la pantalla de tratamientos, y cómo se listan (D-024)
-    medicacion.js  la medicación de un mes: días y consumos por medicamento, crónicos activos (D-025)
+    medicacion.js  el consumo de rescate por familia entre dos fechas, crónicos activos del mes (D-025, D-039)
     reglas.js      lo usado de cada familia contra sus reglas: día, 7 días, mes, horas (D-038)
     evolucion.js   un punto por mes, del primero anotado al de hoy, con las cuentas del mes (D-026)
     semana.js      el promedio de cada día de la semana, con sobre cuántos días (D-027)

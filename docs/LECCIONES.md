@@ -415,3 +415,16 @@ del mismo lugar que el código. Y la ronda de mutaciones encontró algo que los
 tests no: un día pasado con una familia que solo tenía regla de horas dibujaba
 un título sin nada debajo. Un bloque que puede quedar vacío necesita su test
 del caso vacío.
+
+## L-037 · Un test que recorta el HTML tiene que recortarlo de los dos lados
+
+Los tests de la Evolución recortaban la pantalla "desde la lectura hasta el
+final". Con T-026 la tabla de abajo empezó a decir "Días con medicación de
+rescate", y un test que pedía que la lectura *no* lo dijera falló, aunque la
+lectura estaba bien. El mismo problema, al revés, pasó con el gráfico de días
+con más de 3: el recorte se llevaba el gráfico nuevo, que tiene otras marcas.
+**Un recorte que solo dice dónde empieza crece con la pantalla**; un
+`doesNotMatch` sobre él es el primero en mentir. Recortar entre dos marcas.
+Y la ronda de mutaciones mostró que el gráfico nuevo podía usar la escala del
+otro sin que nadie se quejara: dos gráficos parecidos necesitan un test que
+los distinga.

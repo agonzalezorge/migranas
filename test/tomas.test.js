@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { anotarToma, quitarToma, describirToma, tomasDelDia, medicamentosDeRescate } from '../src/core/anotar.js';
-import { estadoVacio, agregarToma, agregarTratamiento, anotarDia, borrarToma } from '../src/core/modelo.js';
+import { estadoVacio, agregarToma, agregarTratamiento, anotarDia, borrarToma, fijarFamilia } from '../src/core/modelo.js';
 import { horaLocal } from '../src/core/fechas.js';
 import { dibujarInicio } from '../src/ui/pantallas/inicio.js';
 
@@ -161,9 +161,23 @@ test('las tomas del día se listan, con quitar, y se cuentan los consumos', () =
   const html = tarjeta(dibujar({ estado: e }));
   assert.match(html, /<span>15:00 · Remedio A × 2<\/span>[\s\S]*<span>sin hora · B &lt;x&gt;<\/span>/);
   assert.match(html, /data-accion="quitar-toma" data-id="1"\s+aria-label="Quitar la toma 15:00 · Remedio A × 2"/);
-  assert.match(html, /3 consumos este día\./);
+  assert.match(html, /3 consumos este día: B &lt;x&gt; 1 · Remedio A 2\./, "sin familia, cada uno con su nombre y por nombre");
   assert.doesNotMatch(html, /09:00/);
-  assert.match(tarjeta(dibujar({ estado: toma(estadoVacio(), {}) })), /1 consumo este día\./);
+  assert.match(tarjeta(dibujar({ estado: toma(estadoVacio(), {}) })), /1 consumo este día, de Remedio A\./);
+});
+
+test('los consumos del día van por familia: dos marcas suman juntas (T-026)', () => {
+  let e = toma(estadoVacio(), { medicamento: 'Marca X' });
+  e = toma(e, { medicamento: 'Marca Y', cantidad: 2 });
+  e = toma(e, { medicamento: 'Remedio Z' });
+  e = toma(e, { medicamento: 'Triptanes', fecha: '2026-12-10' });
+  e = fijarFamilia(e, 'Marca X', 'triptanes').estado;
+  e = fijarFamilia(e, 'Marca Y', 'triptanes').estado;
+  e = fijarFamilia(e, 'Remedio Z', 'antiinflamatorios').estado;
+  assert.match(tarjeta(dibujar({ estado: e })), /4 consumos este día: Antiinflamatorios 1 · Triptanes 3\./,
+    'en el orden de las familias, y solo las tomas de ese día');
+  const soloTriptanes = fijarFamilia(e, 'Remedio Z', 'triptanes').estado;
+  assert.match(tarjeta(dibujar({ estado: soloTriptanes })), /4 consumos este día, de Triptanes\./);
 });
 
 test('los medicamentos de rescate son botones que anotan, escapados', () => {

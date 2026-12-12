@@ -4,6 +4,20 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.26.0 — 2026-12-12
+
+### Nuevo
+- **La medicación de rescate, por familia, en los resúmenes**:
+  - **Día**: cuántos consumos y de qué familia ("3 consumos este día:
+    Antiinflamatorios 2 · Triptanes 1").
+  - **Mes**: días con medicación y consumos de cada familia, con todas sus
+    marcas juntas. Si la familia tiene la regla de días por mes, se ve como
+    **3/8**.
+  - **Evolución**: un tercer gráfico, días con medicación de rescate por mes,
+    y los consumos de cada familia en la lectura del mes y en la tabla.
+- Un medicamento sin familia se cuenta solo, con su nombre, para que se vea
+  qué falta elegir.
+
 ## 0.25.0 — 2026-12-12
 
 ### Nuevo

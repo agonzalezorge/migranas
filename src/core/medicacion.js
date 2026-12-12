@@ -1,7 +1,7 @@
 // La medicación de un mes (CU-08): cuánto se usó cada medicamento de rescate,
 // y qué tratamientos crónicos estuvieron activos.
 //
-// Dos números por medicamento, que no son lo mismo (D-016):
+// Dos números por familia (T-026), que no son lo mismo (D-016):
 //
 //   · **días**: en cuántas fechas distintas hubo alguna toma.
 //   · **consumos**: la suma de las cantidades. Tres pastillas en un día son
@@ -16,38 +16,62 @@ import {
   buscarMedicamento, sePisan, fijarFamilia, FAMILIAS, nombreDeFamilia,
 } from './modelo.js';
 import { normalizar } from './texto.js';
-import { mesDe, fechasDelMes } from './mes.js';
+import { fechasDelMes } from './mes.js';
 
 /**
- * Los medicamentos de rescate usados en el mes, ordenados por nombre, cada uno
- * con `{ nombre, dias, consumos }`; y los períodos crónicos que
- * tocan el mes, ordenados por medicamento y por fecha.
+ * El consumo de rescate entre dos fechas (inclusive), **por familia** (RN-12,
+ * T-026): `[{ familia, nombre, dias, consumos, maximo }]`.
  *
- * Se agrupa por el nombre normalizado (regla 5): si una toma vieja quedó
- * escrita distinto, sigue siendo el mismo medicamento.
+ * Las familias van en su orden fijo y solo las que tienen alguna toma. Dos
+ * marcas de una familia suman juntas: si las dos se tomaron el mismo día, es
+ * un día. `maximo` es la regla de días por mes de la familia, o `null` (lo usa
+ * el mes; la app no lo compara con nada, RN-05).
+ *
+ * **Un medicamento sin familia no se suma con otros**: no hay con qué. Va
+ * solo, con su nombre y `familia: null`, al final y por nombre, para que se
+ * vea qué falta elegir. Se reconoce por el nombre normalizado (regla 5).
  */
-export function medicacionDelMes(estado, mes) {
+export function consumoPorFamilia(estado, desde, hasta) {
   const grupos = new Map();
   for (const toma of estado.tomas) {
-    if (mesDe(toma.fecha) !== mes) continue;
-    const clave = normalizar(toma.medicamento);
-    if (!grupos.has(clave)) grupos.set(clave, { nombre: toma.medicamento, fechas: new Set(), consumos: 0 });
+    if (toma.fecha < desde || toma.fecha > hasta) continue;
+    const medicamento = buscarMedicamento(estado, toma.medicamento);
+    const familia = medicamento?.familia ?? null;
+    const clave = familia ?? `sin:${normalizar(toma.medicamento)}`;
+    if (!grupos.has(clave)) {
+      grupos.set(clave, {
+        familia,
+        nombre: familia ? nombreDeFamilia(familia) : (medicamento?.nombre ?? toma.medicamento),
+        fechas: new Set(),
+        consumos: 0,
+      });
+    }
     const grupo = grupos.get(clave);
     grupo.fechas.add(toma.fecha);
     grupo.consumos += toma.cantidad;
   }
+  const resultado = (g) => ({
+    familia: g.familia,
+    nombre: g.nombre,
+    dias: g.fechas.size,
+    consumos: g.consumos,
+    maximo: g.familia ? (estado.reglas[g.familia]?.diasPorMes ?? null) : null,
+  });
+  const conFamilia = FAMILIAS.filter((f) => grupos.has(f.clave)).map((f) => resultado(grupos.get(f.clave)));
+  const sinFamilia = [...grupos.values()].filter((g) => g.familia === null).map(resultado)
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  return [...conFamilia, ...sinFamilia];
+}
 
-  const rescate = [...grupos.values()].map((g) => {
-    const delCatalogo = buscarMedicamento(estado, g.nombre);
-    return {
-      nombre: delCatalogo?.nombre ?? g.nombre,
-      dias: g.fechas.size,
-      consumos: g.consumos,
-    };
-  }).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-
+/**
+ * La medicación de un mes: el consumo de rescate por familia
+ * (`consumoPorFamilia`), y los períodos crónicos que tocan el mes, ordenados
+ * por medicamento y por fecha.
+ */
+export function medicacionDelMes(estado, mes) {
   const fechas = fechasDelMes(mes);
   const elMes = { inicio: fechas[0], fin: fechas[fechas.length - 1] };
+  const rescate = consumoPorFamilia(estado, elMes.inicio, elMes.fin);
   const cronicos = estado.tratamientos
     .filter((t) => sePisan(t, elMes))
     .sort((a, b) => a.medicamento.localeCompare(b.medicamento, 'es') || (a.inicio < b.inicio ? -1 : 1));

@@ -172,9 +172,9 @@ importación no pueda conocer.
 | CU-03 | Marcar un tratamiento crónico por período | **Hecho** (v0.12.0) |
 | CU-04 | Escribir el comentario del día | **Hecho** (v0.16.0) |
 | CU-05 | Ver el mes: calendario y resumen | **Hecho** (v0.10.0; el bloque de medicación, v0.13.0) |
-| CU-06 | Ver la evolución mes a mes | **Hecho** (v0.14.0) |
+| CU-06 | Ver la evolución mes a mes | **Hecho** (v0.14.0; medicación de rescate, v0.26.0) |
 | CU-07 | Ver el promedio por día de la semana | **Hecho** (v0.15.0) |
-| CU-08 | Ver la medicación del mes, por medicamento | **Hecho** (v0.13.0) |
+| CU-08 | Ver la medicación del mes, por familia | **Hecho** (v0.13.0; por familia, v0.26.0) |
 | CU-09 | Ver si un tratamiento cambió algo | **Hecho** (v0.17.0) |
 | CU-10 | Cruzar etiquetas con el dolor | **Hecho** (v0.16.0) |
 | CU-11 | Bajar un respaldo y volver a cargarlo | **Hecho** (v0.7.0) |
@@ -248,6 +248,10 @@ tienen familia.
 y "Fijar las reglas". En el Día, la tarjeta de medicación de rescate muestra lo
 disponible según esas reglas, familia por familia.
 
+**Los consumos del día** (v0.26.0): debajo de las tomas, cuántos consumos hubo
+ese día y de qué familia ("3 consumos este día: Antiinflamatorios 2 ·
+Triptanes 1").
+
 ### CU-03 — Marcar un tratamiento crónico por período
 
 Nombre, dosis, fecha de inicio y fecha de fin — o abierto, si lo sigue tomando.
@@ -311,13 +315,14 @@ izquierda y el promedio con sus días a la derecha. El largo va de 0 a 5,
 siempre. Con todo el registro, y dice de qué fecha a qué fecha. Un día de la
 semana sin nada anotado dice "sin días anotados", sin barra ni cero.
 
-### CU-08 — La medicación del mes, por medicamento
+### CU-08 — La medicación del mes, por familia
 
-Por **cada** medicamento de rescate usado ese mes, dos números:
+Por **cada** familia de rescate usada ese mes, dos números:
 
-- **Días con medicación**. Hasta v0.24.0 se mostraba `#/X` con el máximo de
-  cada medicamento; desde v0.25.0 el máximo es de la familia (RN-07, RN-13) y
-  el `#/X` vuelve por familia con T-026.
+- **Días con medicación `#/X`**, por familia (RN-12, v0.26.0): todas sus
+  marcas juntas, y X es la regla de días por mes de la familia (RN-07, RN-13).
+  Si no tiene esa regla, se muestra solo el número. Un medicamento sin familia
+  se cuenta solo, con su nombre.
 - **Consumos**: cuántas unidades en total, que no es lo mismo que días — tres
   pastillas en un día son 1 día y 3 consumos, y la diferencia es información.
   **Es la suma de las cantidades** (decidido por el usuario el 2026-12-11): dos

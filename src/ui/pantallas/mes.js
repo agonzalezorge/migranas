@@ -13,7 +13,6 @@ import { formatearMes, formatearFechaLarga, formatearFechaCorta } from '../../co
 import { resumenDelMes, moverMes, mesDe, formatearDecimal } from '../../core/mes.js';
 import { medicacionDelMes } from '../../core/medicacion.js';
 import { describirRango } from '../../core/tratamientos.js';
-import { dibujarMensaje } from './mensaje.js';
 
 const DIAS_CORTOS = ['lu', 'ma', 'mi', 'ju', 'vi', 'sá', 'do'];
 
@@ -22,9 +21,8 @@ const DIAS_CORTOS = ['lu', 'ma', 'mi', 'ju', 'vi', 'sá', 'do'];
  * @param {string} datos.hoy
  * @param {string} datos.mes         AAAA-MM
  * @param {object} datos.estado
- * @param {object|null} datos.mensaje     va en la tarjeta de medicación si `lugar` es 'medicacion'
  */
-export function dibujarMes({ hoy, mes, estado, mensaje = null }) {
+export function dibujarMes({ hoy, mes, estado }) {
   const resumen = resumenDelMes(estado, mes, hoy);
   const esElActual = mes === mesDe(hoy);
   return `
@@ -43,7 +41,7 @@ export function dibujarMes({ hoy, mes, estado, mensaje = null }) {
       </p>
     </section>
     ${tarjetaDeResumen(resumen)}
-    ${tarjetaDeMedicacion(medicacionDelMes(estado, mes), { mensaje })}`;
+    ${tarjetaDeMedicacion(medicacionDelMes(estado, mes))}`;
 }
 
 function calendario(resumen, hoy) {
@@ -120,20 +118,23 @@ function tarjetaDeResumen(r) {
 }
 
 /**
- * La medicación del mes (CU-08). Por cada medicamento de rescate, días y
- * consumos. Las reglas, con el máximo de días por mes, son de cada familia y
- * se fijan en Tratamientos (T-025).
+ * La medicación del mes (CU-08), **por familia** (RN-12, T-026): dos marcas de
+ * triptán son triptanes. Días y consumos; si la familia tiene la regla de días
+ * por mes (T-025), los días se muestran contra ella: `3/8`.
  *
- * **Sin color ni aviso al llegar al máximo** (RN-05): `10/10` se muestra igual
- * que `3/10`. La app cuenta; qué significa lo dice el médico.
+ * **Sin color ni aviso al llegar al máximo** (RN-05): `8/8` se muestra igual
+ * que `3/8`. La app cuenta; qué significa lo dice el médico.
  */
-function tarjetaDeMedicacion({ rescate, cronicos }, { mensaje }) {
+function tarjetaDeMedicacion({ rescate, cronicos }) {
   // "No hay tomas anotadas", no "no tomaste nada": un mes sin tomas anotadas
   // puede ser un mes en que no se anotaron (la misma idea que RN-02).
   const lista = rescate.length === 0
     ? '<p>No hay tomas de rescate anotadas este mes.</p>'
-    : `<ul class="medicamentos-mes">${rescate.map(medicamentoDelMes).join('')}
+    : `<ul class="medicamentos-mes">${rescate.map(familiaDelMes).join('')}
       </ul>`;
+  const sinFamilia = rescate.some((g) => g.familia === null)
+    ? '<p class="suave">Un medicamento sin familia se cuenta solo. Su familia se elige en Tratamientos.</p>'
+    : '';
   const listaCronicos = cronicos.length === 0
     ? '<p class="suave">Ningún tratamiento crónico cargado para este mes.</p>'
     : `<ul class="cronicos-mes">${cronicos.map((t) => `
@@ -142,20 +143,21 @@ function tarjetaDeMedicacion({ rescate, cronicos }, { mensaje }) {
   return `
     <section class="tarjeta medicacion" id="medicacion">
       <h2>Medicación</h2>
-      ${dibujarMensaje(mensaje?.lugar === 'medicacion' ? mensaje : null)}
       ${lista}
+      ${sinFamilia}
       <h3>Tratamientos crónicos</h3>
       ${listaCronicos}
     </section>`;
 }
 
-function medicamentoDelMes(m) {
+function familiaDelMes(g) {
+  const dias = g.maximo === null ? `${g.dias}` : `${g.dias}/${g.maximo}`;
   return `
         <li>
-          <h3>${escapar(m.nombre)}</h3>
+          <h3>${escapar(g.nombre)}${g.familia === null ? ' <span class="suave">(sin familia)</span>' : ''}</h3>
           <ul class="cuentas">
-            <li><span>Días con medicación</span><strong>${m.dias}</strong></li>
-            <li><span>Consumos</span><strong>${m.consumos}</strong></li>
+            <li><span>Días con medicación</span><strong>${dias}</strong></li>
+            <li><span>Consumos</span><strong>${g.consumos}</strong></li>
           </ul>
         </li>`;
 }

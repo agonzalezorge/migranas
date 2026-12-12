@@ -11,7 +11,8 @@
 //
 // No toca el navegador (regla 2).
 
-import { resumenDelMes, mesDe, moverMes } from './mes.js';
+import { resumenDelMes, mesDe, moverMes, fechasDelMes } from './mes.js';
+import { consumoPorFamilia } from './medicacion.js';
 
 /** Los meses, en orden, del primero con un día anotado hasta el de `hoy`. */
 export function mesesConRegistro(estado, hoy) {
@@ -26,8 +27,15 @@ export function mesesConRegistro(estado, hoy) {
 
 /**
  * Un punto por mes: `{ mes, promedio, grupos, anotados, sinAnotar, completo,
- * enCurso, convertidos }`. `grupos` es `{ debajo, tres, encima }` (D-032).
- * `promedio` y `grupos` son `null` en un mes sin días anotados.
+ * enCurso, convertidos, diasConRescate, rescate }`. `grupos` es `{ debajo,
+ * tres, encima }` (D-032). `promedio` y `grupos` son `null` en un mes sin días
+ * anotados.
+ *
+ * `diasConRescate` son las fechas con alguna toma de rescate, de cualquier
+ * familia (T-026): un indicio del dolor, por eso va en un gráfico al lado del
+ * otro. **Es `null` en un mes sin días anotados**, como el promedio: si nada se
+ * anotó, un 0 diría "no tomó nada", y no se sabe. `rescate` es el consumo por
+ * familia del mes (`consumoPorFamilia`), siempre, porque son tomas que sí están.
  *
  * Los días de cada grupo de un mes incompleto **son los que se anotaron**: pueden
  * ser más. Por eso cada punto lleva `completo`, y la pantalla lo marca.
@@ -36,6 +44,10 @@ export function evolucion(estado, hoy) {
   return mesesConRegistro(estado, hoy).map((mes) => {
     const r = resumenDelMes(estado, mes, hoy);
     const vacio = r.anotados === 0;
+    const fechas = fechasDelMes(mes);
+    const desde = fechas[0];
+    const hasta = fechas[fechas.length - 1];
+    const conRescate = new Set(estado.tomas.filter((t) => t.fecha >= desde && t.fecha <= hasta).map((t) => t.fecha));
     return {
       mes,
       promedio: r.promedio,
@@ -45,6 +57,8 @@ export function evolucion(estado, hoy) {
       completo: r.completo,
       enCurso: r.enCurso,
       convertidos: r.convertidos,
+      diasConRescate: vacio ? null : conRescate.size,
+      rescate: consumoPorFamilia(estado, desde, hasta),
     };
   });
 }

@@ -14,6 +14,7 @@ import { formatearFechaLarga, formatearFechaCorta, sumarDias, diasEntre } from '
 import { escapar } from '../../core/html.js';
 import { duracionEnMinutos, cruzaLaMedianoche } from '../../core/modelo.js';
 import { reglasDelDia } from '../../core/reglas.js';
+import { consumoPorFamilia } from '../../core/medicacion.js';
 import { SIN_DOLOR, NIVEL_MAXIMO } from '../../core/escala.js';
 import { diasSinAnotar, tomasDelDia, medicamentosDeRescate, describirToma } from '../../core/anotar.js';
 import { normalizar } from '../../core/texto.js';
@@ -63,7 +64,7 @@ export function dibujarInicio({
     ${guarda ? '' : avisoSinGuardar()}
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
     ${pantalla === 'mes' || pantalla === 'evolucion' ? navegacionDelResumen(pantalla) : ''}
-    ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado, mensaje }) : ''}
+    ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado }) : ''}
     ${pantalla === 'evolucion' ? dibujarEvolucion({ hoy, estado, mesEvolucion }) + dibujarRejilla({ hoy, estado }) + dibujarSemana({ hoy, estado }) + dibujarEtiquetas({ hoy, estado }) : ''}
     ${pantalla === 'tratamientos' ? dibujarTratamientos({ hoy, estado, editable, mensaje, formulario }) : ''}
     ${pantalla !== 'datos' ? '' : `
@@ -315,9 +316,7 @@ function tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje
           <button type="button" class="secundario chico" data-accion="quitar-toma" data-id="${t.id}"
             aria-label="Quitar la toma ${escapar(describirToma(t))}"${apagado}>Quitar</button></li>`).join('')}
       </ul>`;
-  const consumos = tomas.reduce((suma, t) => suma + t.cantidad, 0);
-  const resumen = tomas.length === 0 ? ''
-    : `<p class="suave">${consumos === 1 ? '1 consumo' : `${consumos} consumos`} este día.</p>`;
+  const resumen = tomas.length === 0 ? '' : `<p class="suave">${escapar(consumosDelDia(estado, fecha))}</p>`;
 
   const botones = medicamentosDeRescate(estado).map((nombre) => `
           <button type="submit" class="ficha ficha-accion" name="medicamento" value="${escapar(nombre)}"${apagado}>${escapar(nombre)}</button>`).join('');
@@ -346,6 +345,20 @@ function tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje
         </form>
       </fieldset>
     </section>`;
+}
+
+const consumosEnPalabras = (n) => (n === 1 ? '1 consumo' : `${n} consumos`);
+
+/**
+ * Los consumos del día, por familia (T-026): "3 consumos este día: Triptanes
+ * 2 · Antiinflamatorios 1." Con una sola familia, cuál es. Un medicamento sin
+ * familia va con su nombre, porque no suma con nada.
+ */
+function consumosDelDia(estado, fecha) {
+  const grupos = consumoPorFamilia(estado, fecha, fecha);
+  const total = grupos.reduce((suma, g) => suma + g.consumos, 0);
+  if (grupos.length === 1) return `${consumosEnPalabras(total)} este día, de ${grupos[0].nombre}.`;
+  return `${consumosEnPalabras(total)} este día: ${grupos.map((g) => `${g.nombre} ${g.consumos}`).join(' · ')}.`;
 }
 
 /**

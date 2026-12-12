@@ -35,6 +35,7 @@ test('cada mes trae lo mismo que el resumen del mes, y un mes vacío no tiene ce
   const [, , oct, nov, dic] = evolucion({ ...e, dias: { ...e.dias, '2026-08-05': { nivel: 1 } } }, HOY);
   assert.deepEqual(oct, {
     mes: '2026-10', promedio: 2, grupos: { debajo: 31, tres: 0, encima: 0 }, anotados: 31, sinAnotar: 0, completo: true, enCurso: false, convertidos: 0,
+    diasConRescate: 0, rescate: [],
   });
   assert.equal(nov.promedio, 2);
   assert.deepEqual(nov.grupos, { debajo: 1, tres: 0, encima: 1 }, 'el 0 cuenta, en menos de 3');
@@ -224,7 +225,7 @@ test('la lectura: mes completo, en curso, un día que falta, y los convertidos',
 
 test('la escala de los días con más de 3 sale del mes con más', () => {
   const html = dibujarEvolucion({ hoy: HOY, estado: conDias({ ...mesEntero('2026-10', 4), '2026-11-01': 1 }) });
-  const masDeTres = html.slice(html.indexOf('grafico mas-de-tres'));
+  const masDeTres = html.slice(html.indexOf('grafico mas-de-tres'), html.indexOf('grafico rescate'));
   assert.match(masDeTres, />40<\/text>/);
   assert.doesNotMatch(masDeTres, />5<\/text>/);
 });
@@ -243,4 +244,76 @@ test('la pestaña Evolución muestra la pantalla y lleva el mes elegido', () => 
     lectura: { incidencias: [], puedeGuardar: true }, respaldo: { ultimoRespaldo: null, persistencia: null, carga: null, copias: [] },
   });
   assert.doesNotMatch(dia, /id="evolucion"/);
+});
+
+// ── La medicación de rescate (T-026) ──
+
+const conTomas = (e, ...lista) => ({
+  ...e,
+  tomas: lista.map(([fecha, medicamento, cantidad = 1], i) => ({ id: i + 1, fecha, hora: null, medicamento, cantidad })),
+  medicamentos: [
+    { nombre: 'Marca X', tipo: 'rescate', familia: 'triptanes' },
+    { nombre: 'Marca Y', tipo: 'rescate', familia: 'triptanes' },
+    { nombre: 'Remedio A', tipo: 'rescate', familia: 'antiinflamatorios' },
+    { nombre: 'Suelto', tipo: 'rescate', familia: null },
+  ],
+});
+
+test('cada mes trae los días con rescate y el consumo por familia; un mes sin anotar no tiene cero de días', () => {
+  const e = conTomas(conDias({ '2026-10-01': 2, '2026-11-01': 3 }),
+    ['2026-10-01', 'Marca X'], ['2026-10-01', 'Marca Y', 2], ['2026-10-31', 'Remedio A'],
+    ['2026-11-30', 'Suelto'], ['2026-12-02', 'Marca X']);
+  const [oct, nov, dic] = evolucion(e, HOY);
+  assert.equal(oct.diasConRescate, 2, 'el 1 de octubre es un día aunque haya dos marcas');
+  assert.deepEqual(oct.rescate.map((g) => [g.nombre, g.dias, g.consumos]), [['Antiinflamatorios', 1, 1], ['Triptanes', 1, 3]]);
+  assert.equal(nov.diasConRescate, 1);
+  assert.equal(dic.diasConRescate, null, 'diciembre no tiene días anotados: no es un cero');
+  assert.deepEqual(dic.rescate.map((g) => g.consumos), [1], 'pero sus tomas están');
+  assert.equal(evolucion(conDias({ '2026-12-01': 1 }), HOY)[0].diasConRescate, 0, 'con días anotados y sin tomas, sí es 0');
+});
+
+test('el tercer gráfico: días con rescate, con un hueco en el mes sin anotar', () => {
+  const e = conTomas(conDias({ '2026-10-01': 2, '2026-12-01': 3 }), ['2026-10-01', 'Marca X'], ['2026-10-02', 'Marca X']);
+  const html = dibujarEvolucion({ hoy: HOY, estado: e });
+  assert.match(html, /<h3>Días con medicación de rescate<\/h3>\s*<svg class="grafico rescate"/);
+  const rescate = html.slice(html.indexOf('grafico rescate'), html.indexOf('</svg>', html.indexOf('grafico rescate')));
+  assert.equal((rescate.match(/<circle/g) ?? []).length, 2, 'octubre y diciembre; noviembre es un hueco');
+  assert.match(rescate, />5<\/text>/);
+  const muchosDias = dibujarEvolucion({ hoy: HOY, estado: conTomas(conDias(mesEntero('2026-10', 4)), ['2026-10-01', 'Marca X']) });
+  const suya = muchosDias.slice(muchosDias.indexOf('grafico rescate'));
+  assert.match(suya, />5<\/text>/, 'su propia escala, no la de los días con más de 3');
+  assert.doesNotMatch(suya, />40<\/text>/);
+});
+
+const soloLectura = (html) => html.slice(html.indexOf('class="lectura"'), html.indexOf('class="tabla-evolucion"'));
+
+test('la lectura del mes: días con rescate y cada familia; los sin familia, dichos', () => {
+  const e = conTomas(conDias({ '2026-11-01': 2 }), ['2026-11-01', 'Marca X', 2], ['2026-11-03', 'Suelto']);
+  const html = dibujarEvolucion({ hoy: HOY, estado: e, mesEvolucion: '2026-11' });
+  const lectura = soloLectura(html);
+  assert.match(lectura, /<h4>Medicación de rescate<\/h4>/);
+  assert.match(lectura, /Días con medicación<\/span><strong>2<\/strong>/);
+  assert.match(lectura, /<span>Triptanes<\/span><strong>1 día · 2 consumos<\/strong>/);
+  assert.match(lectura, /<span>Suelto \(sin familia\)<\/span><strong>1 día · 1 consumo<\/strong>/);
+  const sinTomas = dibujarEvolucion({ hoy: HOY, estado: conDias({ '2026-11-01': 2 }), mesEvolucion: '2026-11' });
+  assert.match(sinTomas, /Ninguna toma de rescate anotada este mes\./);
+  const vacio = dibujarEvolucion({ hoy: HOY, estado: conTomas(conDias({ '2026-10-01': 2 }), ['2026-11-03', 'Marca X']), mesEvolucion: '2026-11' });
+  const lecturaVacia = soloLectura(vacio);
+  assert.doesNotMatch(lecturaVacia, /Ninguna toma|Días con medicación/, 'sin días anotados no se dice cuántos días con rescate');
+  assert.match(lecturaVacia, /<span>Triptanes<\/span><strong>1 día · 1 consumo<\/strong>/, 'las tomas que hay, sí');
+  const sinNada = dibujarEvolucion({ hoy: HOY, estado: conDias({ '2026-10-01': 2 }), mesEvolucion: '2026-11' });
+  assert.doesNotMatch(soloLectura(sinNada), /rescate/i);
+});
+
+test('la tabla: días con rescate y una columna por familia con tomas en el período', () => {
+  const e = conTomas(conDias({ '2026-10-01': 2, '2026-12-01': 3 }), ['2026-10-01', 'Marca X', 2], ['2026-12-01', 'Suelto']);
+  const tabla = dibujarEvolucion({ hoy: HOY, estado: e }).match(/<table>[\s\S]*<\/table>/)[0];
+  assert.match(tabla, /<abbr title="Días con medicación de rescate">Rescate<\/abbr>/);
+  assert.match(tabla, /<abbr title="Consumos de Triptanes">Tript\.<\/abbr>/);
+  assert.doesNotMatch(tabla, /Antiinf\.|Analg\.|Suelto/, 'sin tomas, o sin familia, no hay columna');
+  const filas = tabla.match(/<tr>\s*<th scope="row">[\s\S]*?<\/tr>/g);
+  const celdas = (fila) => [...fila.matchAll(/<td>([^<]*)<\/td>/g)].map((m) => m[1]);
+  assert.deepEqual(celdas(filas[0]).slice(-2), ['1', '2'], 'octubre');
+  assert.deepEqual(celdas(filas[1]).slice(-2), ['—', '0'], 'noviembre, sin anotar');
+  assert.deepEqual(celdas(filas[2]).slice(-2), ['1', '0'], 'diciembre: la toma sin familia cuenta en los días, no en la columna');
 });
