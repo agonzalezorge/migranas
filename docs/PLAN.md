@@ -216,6 +216,12 @@ etiquetas cuenta solo desde el primer día con alguna etiqueta; los días de
 antes (los del Excel) no entran en ningún grupo (D-044). 621 tests, ronda de
 mutaciones limpia, recorrido a 390 y 320 px.
 
+**2026-12-12 · v0.31.0** — T-032 hecha, pedida por el usuario: en el mes, cada
+familia de rescate con tomas tiene su calendario, con los días pintados en una
+escala de azules según los consumos (D-045). 627 tests, ronda de mutaciones
+(quedan dos mutaciones equivalentes, explicadas en D-045), recorrido a 390 y
+320 px, claro y oscuro.
+
 ## El orden, y su motivo
 
 Primero lo que hace que los datos existan y no se pierdan (T-001 a T-005).
@@ -256,6 +262,7 @@ se pierden al recargar no sirve de nada.
 | T-029 | Reglas de días (en 7 y por mes), y los días disponibles arriba del Día | **Hecha** (v0.29.0) | T-028 |
 | T-030 | Editar una marca de rescate en Tratamientos: nombre y quitarla | **Hecha** (v0.30.0) | T-027 |
 | T-031 | Las etiquetas se cruzan desde el primer día con alguna | **Hecha** (v0.30.1) | T-028 |
+| T-032 | En el mes, el calendario de consumos de cada familia, en azules | **Hecha** (v0.31.0) | T-026 |
 
 ## La segunda tanda (2026-12-12)
 

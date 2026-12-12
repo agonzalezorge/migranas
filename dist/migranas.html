@@ -132,6 +132,13 @@ body {
   --nivel-5: #d32f2f;
   --tinta-clara: #ffffff;
   --tinta-oscura: #0b1a2e;
+  /* Los consumos de rescate de un día (T-032): azules, de claro a oscuro.
+     Otra escala que la del dolor a propósito: son otro dato, y un azul no se
+     lee como alarma (RN-05). */
+  --consumos-1: #b5d5f9;
+  --consumos-2: #6aabf1;
+  --consumos-3: #2370cd;
+  --consumos-4: #0e3d7e;
 }
 
 .fechas {
@@ -203,6 +210,10 @@ body {
 .nivel-3 { background: var(--nivel-3); color: var(--tinta-oscura); }
 .nivel-4 { background: var(--nivel-4); color: var(--tinta-oscura); }
 .nivel-5 { background: var(--nivel-5); color: var(--tinta-clara); }
+.consumos-1 { background: var(--consumos-1); color: var(--tinta-oscura); }
+.consumos-2 { background: var(--consumos-2); color: var(--tinta-oscura); }
+.consumos-3 { background: var(--consumos-3); color: var(--tinta-clara); }
+.consumos-4 { background: var(--consumos-4); color: var(--tinta-clara); }
 
 /* El elegido: un anillo del color del texto, separado del botón. No un cambio
    de color, que confundiría el elegido con otro nivel de la rampa. */
@@ -579,7 +590,15 @@ input[type="number"] {
   opacity: 0.85;
 }
 
-.celda.sin-anotar .fecha-celda, .celda.futuro .fecha-celda {
+/* El calendario de consumos de una familia (T-032): un día sin tomas va sin
+   relleno, con borde lleno (no punteado: no es "sin anotar", es sin tomas). */
+.calendario.consumos { gap: 0.25rem; margin: 0.5rem 0 0.25rem; }
+.celda.sin-tomas { background: none; border: 1px solid var(--borde); color: var(--texto-suave); cursor: default; }
+/* Las celdas son más chicas que las del calendario del dolor (van dentro de una
+   tarjeta): el número baja un poco para no pisar la fecha a 320 px. */
+.calendario.consumos .nivel-celda { font-size: 1rem; margin-top: 0.5rem; }
+
+.celda.sin-anotar .fecha-celda, .celda.futuro .fecha-celda, .celda.sin-tomas .fecha-celda {
   position: static;
   font-size: 0.8125rem;
 }
@@ -999,7 +1018,7 @@ html { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0)); }
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.30.1";
+globalThis.__MIGRANAS_VERSION__ = "0.31.0";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.
@@ -3423,8 +3442,12 @@ function antesYDurante(estado, periodo, hoy) {
  * **Un medicamento sin familia no se suma con otros**: no hay con qué. Va
  * solo, con su nombre y `familia: null`, al final y por nombre, para que se
  * vea qué falta elegir. Se reconoce por el nombre normalizado (regla 5).
+ *
+ * Con `{ porDia: true }`, cada grupo trae además `porDia`: los consumos de
+ * cada fecha con alguna toma, `{ '2026-12-03': 2 }` (T-032, el calendario de
+ * cada familia en el mes). Una fecha sin tomas no aparece: no es un cero.
  */
-function consumoPorFamilia(estado, desde, hasta) {
+function consumoPorFamilia(estado, desde, hasta, { porDia = false } = {}) {
   const grupos = new Map();
   for (const toma of estado.tomas) {
     if (toma.fecha < desde || toma.fecha > hasta) continue;
@@ -3435,20 +3458,19 @@ function consumoPorFamilia(estado, desde, hasta) {
       grupos.set(clave, {
         familia,
         nombre: familia ? nombreDeFamilia(familia) : (medicamento?.nombre ?? toma.medicamento),
-        fechas: new Set(),
-        consumos: 0,
+        fechas: {},
       });
     }
     const grupo = grupos.get(clave);
-    grupo.fechas.add(toma.fecha);
-    grupo.consumos += toma.cantidad;
+    grupo.fechas[toma.fecha] = (grupo.fechas[toma.fecha] ?? 0) + toma.cantidad;
   }
   const resultado = (g) => ({
     familia: g.familia,
     nombre: g.nombre,
-    dias: g.fechas.size,
-    consumos: g.consumos,
+    dias: Object.keys(g.fechas).length,
+    consumos: Object.values(g.fechas).reduce((suma, n) => suma + n, 0),
     maximo: g.familia ? (estado.reglas[g.familia]?.diasPorMes ?? null) : null,
+    ...(porDia ? { porDia: g.fechas } : {}),
   });
   const conFamilia = FAMILIAS.filter((f) => grupos.has(f.clave)).map((f) => resultado(grupos.get(f.clave)));
   const sinFamilia = [...grupos.values()].filter((g) => g.familia === null).map(resultado)
@@ -3464,7 +3486,7 @@ function consumoPorFamilia(estado, desde, hasta) {
 function medicacionDelMes(estado, mes) {
   const fechas = fechasDelMes(mes);
   const elMes = { inicio: fechas[0], fin: fechas[fechas.length - 1] };
-  const rescate = consumoPorFamilia(estado, elMes.inicio, elMes.fin);
+  const rescate = consumoPorFamilia(estado, elMes.inicio, elMes.fin, { porDia: true });
   const cronicos = estado.tratamientos
     .filter((t) => sePisan(t, elMes))
     .sort((a, b) => a.medicamento.localeCompare(b.medicamento, 'es') || (a.inicio < b.inicio ? -1 : 1));
@@ -5008,7 +5030,7 @@ function dibujarMes({ hoy, mes, estado }) {
       </p>
     </section>
     ${tarjetaDeResumen(resumen)}
-    ${tarjetaDeMedicacion({ ...medicacionDelMes(estado, mes), estado, hoy, esElActual })}`;
+    ${tarjetaDeMedicacion({ ...medicacionDelMes(estado, mes), estado, hoy, mes, esElActual })}`;
 }
 
 function calendario(resumen, hoy) {
@@ -5096,7 +5118,7 @@ function tarjetaDeResumen(r) {
  * **Sin color ni aviso al llegar al máximo** (RN-05): `8/8` se muestra igual
  * que `3/8`. La app cuenta; qué significa lo dice el médico.
  */
-function tarjetaDeMedicacion({ rescate, cronicos, estado, hoy, esElActual }) {
+function tarjetaDeMedicacion({ rescate, cronicos, estado, hoy, mes, esElActual }) {
   const usadas = new Set(rescate.map((g) => g.familia));
   const sinTomas = esElActual
     ? FAMILIAS.filter((f) => estado.reglas[f.clave] && !usadas.has(f.clave))
@@ -5109,8 +5131,15 @@ function tarjetaDeMedicacion({ rescate, cronicos, estado, hoy, esElActual }) {
   // puede ser un mes en que no se anotaron (la misma idea que RN-02).
   const ninguna = rescate.length === 0 ? '<p>No hay tomas de rescate anotadas este mes.</p>' : '';
   const lista = grupos.length === 0 ? ''
-    : `<ul class="medicamentos-mes">${grupos.map((g) => familiaDelMes(g, { estado, hoy, esElActual })).join('')}
+    : `<ul class="medicamentos-mes">${grupos.map((g) => familiaDelMes(g, { estado, hoy, mes, esElActual })).join('')}
       </ul>`;
+  const leyenda = rescate.length === 0 ? '' : `
+      <p class="leyenda suave" aria-hidden="true">Consumos en el día:
+        <span class="item"><span class="muestra consumos-1"></span> 1</span>
+        <span class="item"><span class="muestra consumos-2"></span> 2</span>
+        <span class="item"><span class="muestra consumos-3"></span> 3</span>
+        <span class="item"><span class="muestra consumos-4"></span> 4 o más</span>
+      </p>`;
   const sinFamilia = rescate.some((g) => g.familia === null)
     ? '<p class="suave">Un medicamento sin familia se cuenta solo. Su familia se elige en Tratamientos.</p>'
     : '';
@@ -5123,7 +5152,7 @@ function tarjetaDeMedicacion({ rescate, cronicos, estado, hoy, esElActual }) {
     <section class="tarjeta medicacion" id="medicacion">
       <h2>Medicación</h2>
       ${ninguna}
-      ${lista}
+      ${lista}${leyenda}
       ${sinFamilia}
       <h3>Tratamientos crónicos</h3>
       ${listaCronicos}
@@ -5136,7 +5165,7 @@ function contraElTope(usado, tope, esElActual) {
   return esElActual ? `${usado}/${tope} · quedan ${Math.max(0, tope - usado)}` : `${usado}/${tope}`;
 }
 
-function familiaDelMes(g, { estado, hoy, esElActual }) {
+function familiaDelMes(g, { estado, hoy, mes, esElActual }) {
   const reglas = g.familia === null ? null : estado.reglas[g.familia];
   const semana = esElActual && reglas?.diasPorSemana
     ? `
@@ -5148,8 +5177,38 @@ function familiaDelMes(g, { estado, hoy, esElActual }) {
           <ul class="cuentas">
             <li><span>Días con medicación</span><strong>${contraElTope(g.dias, g.maximo, esElActual)}</strong></li>${semana}
             <li><span>Consumos</span><strong>${g.consumos}</strong></li>
-          </ul>
+          </ul>${g.porDia ? calendarioDeConsumos(g, { hoy, mes }) : ''}
         </li>`;
+}
+
+/**
+ * El mes entero de una familia (T-032): cada día con tomas, pintado de azul
+ * según sus consumos, con el número grande. **Cuatro pasos fijos** (1, 2, 3 y
+ * 4 o más), no relativos al máximo del mes: el mismo azul quiere decir lo
+ * mismo en cualquier mes y en cualquier familia.
+ *
+ * Un día sin tomas queda sin color y sin número: no es "0 consumos", es que no
+ * hay ninguna anotada (la misma idea que la regla 3). Tocar un día con tomas
+ * lleva a ese día.
+ */
+function calendarioDeConsumos(g, { hoy, mes }) {
+  const vacios = '<span class="celda vacia" aria-hidden="true"></span>'.repeat(diaDeLaSemana(`${mes}-01`));
+  const celdas = fechasDelMes(mes).map((fecha) => {
+    const numero = Number(fecha.slice(8));
+    const consumos = g.porDia[fecha];
+    if (consumos === undefined) {
+      const clase = fecha > hoy ? 'futuro' : 'sin-tomas';
+      return `<span class="celda ${clase}${fecha === hoy ? ' hoy' : ''}" aria-hidden="true"><span class="fecha-celda">${numero}</span></span>`;
+    }
+    const etiqueta = `${formatearFechaLarga(fecha)}: ${consumos === 1 ? '1 consumo' : `${consumos} consumos`}`;
+    return `<button type="button" class="celda consumos-${Math.min(consumos, 4)}${fecha === hoy ? ' hoy' : ''}" data-accion="ir-a-fecha"
+            data-fecha="${fecha}" aria-label="${escapar(etiqueta)}"><span class="fecha-celda">${numero}</span><span class="nivel-celda">${consumos}</span></button>`;
+  }).join('');
+  return `
+          <div class="calendario consumos" role="group" aria-label="${escapar(`Consumos de ${g.nombre} por día`)}">
+            ${DIAS_CORTOS.map((d) => `<span class="dia-semana" aria-hidden="true">${d}</span>`).join('')}
+            ${vacios}${celdas}
+          </div>`;
 }
 
 const capitalizar = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
@@ -6280,6 +6339,10 @@ function dibujarInstrucciones() {
         marcas juntas, contra sus reglas: <strong>3/8</strong>. En el mes en
         curso, además, cuántos días quedan del mes y de los últimos 7. La app no
         te avisa ni te frena. Un medicamento sin familia se cuenta solo.</p>
+        <p>Debajo de cada familia, su calendario del mes: los días en que
+        tomaste algo de ella van en azul, más oscuro cuantos más consumos (1, 2,
+        3, 4 o más), con el número escrito. Un día sin color no es cero: es que
+        no hay tomas anotadas. Tocá un día pintado para ir a ese día.</p>
       `)}
 
       ${seccion('7 · Resumen: la evolución, todo junto', `

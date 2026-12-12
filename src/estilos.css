@@ -117,6 +117,13 @@ body {
   --nivel-5: #d32f2f;
   --tinta-clara: #ffffff;
   --tinta-oscura: #0b1a2e;
+  /* Los consumos de rescate de un día (T-032): azules, de claro a oscuro.
+     Otra escala que la del dolor a propósito: son otro dato, y un azul no se
+     lee como alarma (RN-05). */
+  --consumos-1: #b5d5f9;
+  --consumos-2: #6aabf1;
+  --consumos-3: #2370cd;
+  --consumos-4: #0e3d7e;
 }
 
 .fechas {
@@ -188,6 +195,10 @@ body {
 .nivel-3 { background: var(--nivel-3); color: var(--tinta-oscura); }
 .nivel-4 { background: var(--nivel-4); color: var(--tinta-oscura); }
 .nivel-5 { background: var(--nivel-5); color: var(--tinta-clara); }
+.consumos-1 { background: var(--consumos-1); color: var(--tinta-oscura); }
+.consumos-2 { background: var(--consumos-2); color: var(--tinta-oscura); }
+.consumos-3 { background: var(--consumos-3); color: var(--tinta-clara); }
+.consumos-4 { background: var(--consumos-4); color: var(--tinta-clara); }
 
 /* El elegido: un anillo del color del texto, separado del botón. No un cambio
    de color, que confundiría el elegido con otro nivel de la rampa. */
@@ -564,7 +575,15 @@ input[type="number"] {
   opacity: 0.85;
 }
 
-.celda.sin-anotar .fecha-celda, .celda.futuro .fecha-celda {
+/* El calendario de consumos de una familia (T-032): un día sin tomas va sin
+   relleno, con borde lleno (no punteado: no es "sin anotar", es sin tomas). */
+.calendario.consumos { gap: 0.25rem; margin: 0.5rem 0 0.25rem; }
+.celda.sin-tomas { background: none; border: 1px solid var(--borde); color: var(--texto-suave); cursor: default; }
+/* Las celdas son más chicas que las del calendario del dolor (van dentro de una
+   tarjeta): el número baja un poco para no pisar la fecha a 320 px. */
+.calendario.consumos .nivel-celda { font-size: 1rem; margin-top: 0.5rem; }
+
+.celda.sin-anotar .fecha-celda, .celda.futuro .fecha-celda, .celda.sin-tomas .fecha-celda {
   position: static;
   font-size: 0.8125rem;
 }

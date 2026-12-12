@@ -4,6 +4,14 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.31.0 — 2026-12-12
+
+### Nuevo
+- En **Resumen → Mes**, cada familia de rescate con tomas tiene su calendario
+  del mes entero: los días en que tomaste algo de esa familia van pintados de
+  azul, más oscuro cuantos más consumos hubo ese día (1, 2, 3, 4 o más), con
+  el número en grande. Tocar un día pintado lleva a ese día.
+
 ## 0.30.1 — 2026-12-12
 
 ### Cambios

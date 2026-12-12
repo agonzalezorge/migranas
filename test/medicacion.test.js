@@ -27,10 +27,16 @@ test('días son fechas distintas; consumos, la suma de las cantidades; marcas de
   );
   e = familias(e, { 'Marca X': 'triptanes', 'Marca Y': 'triptanes', 'Remedio A': 'antiinflamatorios' });
   assert.deepEqual(medicacionDelMes(e, '2026-11').rescate, [
-    { familia: 'antiinflamatorios', nombre: 'Antiinflamatorios', dias: 1, consumos: 3, maximo: null },
-    { familia: 'triptanes', nombre: 'Triptanes', dias: 2, consumos: 4, maximo: null },
-    { familia: 'analgesicos', nombre: 'Analgésicos u otros', dias: 1, consumos: 1, maximo: null },
-  ], 'en el orden de las familias; el 3 de noviembre es un día aunque haya dos marcas');
+    { familia: 'antiinflamatorios', nombre: 'Antiinflamatorios', dias: 1, consumos: 3, maximo: null, porDia: { '2026-11-10': 3 } },
+    { familia: 'triptanes', nombre: 'Triptanes', dias: 2, consumos: 4, maximo: null, porDia: { '2026-11-03': 3, '2026-11-10': 1 } },
+    { familia: 'analgesicos', nombre: 'Analgésicos u otros', dias: 1, consumos: 1, maximo: null, porDia: { '2026-11-12': 1 } },
+  ], 'en el orden de las familias; el 3 de noviembre es un día aunque haya dos marcas, y sus consumos suman');
+});
+
+test('sin pedirlo, el consumo por familia no trae el detalle por día', () => {
+  const e = tomas(['2026-11-03', 'Remedio A', 2]);
+  assert.deepEqual(consumoPorFamilia(e, '2026-11-01', '2026-11-30'),
+    [{ familia: null, nombre: 'Remedio A', dias: 1, consumos: 2, maximo: null }]);
 });
 
 test('el máximo es la regla de días por mes de la familia', () => {
@@ -44,10 +50,10 @@ test('los sin familia van al final, cada uno solo y por nombre', () => {
   const e = familias(tomas(['2026-11-03', 'zeta'], ['2026-11-03', 'Árbol', 2], ['2026-11-04', 'Marca X'], ['2026-11-05', 'Beta']),
     { 'Marca X': 'triptanes' });
   assert.deepEqual(medicacionDelMes(e, '2026-11').rescate, [
-    { familia: 'triptanes', nombre: 'Triptanes', dias: 1, consumos: 1, maximo: null },
-    { familia: null, nombre: 'Árbol', dias: 1, consumos: 2, maximo: null },
-    { familia: null, nombre: 'Beta', dias: 1, consumos: 1, maximo: null },
-    { familia: null, nombre: 'zeta', dias: 1, consumos: 1, maximo: null },
+    { familia: 'triptanes', nombre: 'Triptanes', dias: 1, consumos: 1, maximo: null, porDia: { '2026-11-04': 1 } },
+    { familia: null, nombre: 'Árbol', dias: 1, consumos: 2, maximo: null, porDia: { '2026-11-03': 2 } },
+    { familia: null, nombre: 'Beta', dias: 1, consumos: 1, maximo: null, porDia: { '2026-11-05': 1 } },
+    { familia: null, nombre: 'zeta', dias: 1, consumos: 1, maximo: null, porDia: { '2026-11-03': 1 } },
   ]);
 });
 
@@ -64,14 +70,14 @@ test('el mismo medicamento escrito distinto es uno solo, con el nombre del catá
   // Va primera a propósito: el nombre que se muestra es el del catálogo, no el
   // de la primera toma que aparece.
   const editado = { ...e, tomas: [{ ...e.tomas[0], id: 99, fecha: '2026-11-05', medicamento: 'REMEDIO A' }, ...e.tomas] };
-  assert.deepEqual(medicacionDelMes(editado, '2026-11').rescate, [{ familia: null, nombre: 'Remedio A', dias: 3, consumos: 3, maximo: null }]);
+  assert.deepEqual(medicacionDelMes(editado, '2026-11').rescate, [{ familia: null, nombre: 'Remedio A', dias: 3, consumos: 3, maximo: null, porDia: { '2026-11-03': 1, '2026-11-04': 1, '2026-11-05': 1 } }]);
   const conFamilia = familias(editado, { 'Remedio A': 'analgesicos' });
   assert.deepEqual(medicacionDelMes(conFamilia, '2026-11').rescate.map((g) => [g.familia, g.dias]), [['analgesicos', 3]]);
 });
 
 test('una toma de un medicamento que no está en el catálogo se cuenta igual, sin familia', () => {
   const e = { ...estadoVacio(), tomas: [{ id: 1, fecha: '2026-11-02', hora: null, medicamento: 'Suelto', cantidad: 2 }] };
-  assert.deepEqual(medicacionDelMes(e, '2026-11').rescate, [{ familia: null, nombre: 'Suelto', dias: 1, consumos: 2, maximo: null }]);
+  assert.deepEqual(medicacionDelMes(e, '2026-11').rescate, [{ familia: null, nombre: 'Suelto', dias: 1, consumos: 2, maximo: null, porDia: { '2026-11-02': 2 } }]);
 });
 
 test('los crónicos activos ese mes: los que lo tocan aunque sea un día, por nombre y fecha', () => {
@@ -279,4 +285,62 @@ test('una toma escrita distinto (de un respaldo editado) también cambia de nomb
   const soloLaEditada = { ...editado, tomas: [editado.tomas[1]] };
   assert.equal(quitarMarca(soloLaEditada, 'Marca X').ok, false, 'tiene una toma, aunque esté escrita distinto');
   assert.equal(escribirNombre(e, 'Marca X', 'Marca X').aviso, undefined, 'sin cambio no hay aviso');
+});
+
+// ── El calendario de consumos de cada familia (T-032) ──
+
+/** El calendario de una familia: desde su título hasta el cierre de su grilla. */
+const calendarioDe = (html, titulo) => {
+  const desde = html.indexOf(`<h3>${titulo}`);
+  assert.ok(desde >= 0, `falta ${titulo}`);
+  const resto = html.slice(desde);
+  return resto.slice(0, resto.indexOf('</div>'));
+};
+/** Las celdas de un calendario: `[clase, número grande o null]` por día, sin las vacías. */
+const dias = (calendario) => [...calendario.matchAll(/class="celda ([^"]*)"[^>]*>(?:<span class="fecha-celda">(\d+)<\/span>(?:<span class="nivel-celda">(\d+)<\/span>)?)?/g)]
+  .filter((m) => m[1] !== 'vacia').map((m) => [Number(m[2]), m[1], m[3] === undefined ? null : Number(m[3])]);
+
+test('cada familia con tomas tiene el mes entero, con cada día pintado según sus consumos', () => {
+  let e = tomas(
+    ['2026-12-01', 'Marca X'], ['2026-12-03', 'Marca X', 2], ['2026-12-03', 'Marca Y'],
+    ['2026-12-05', 'Marca X', 5], ['2026-12-07', 'Marca Y', 2], ['2026-12-03', 'Remedio A'],
+  );
+  e = familias(e, { 'Marca X': 'triptanes', 'Marca Y': 'triptanes', 'Remedio A': 'antiinflamatorios' });
+  const html = dibujarMes({ hoy: HOY, mes: '2026-12', estado: e });
+
+  const triptanes = calendarioDe(html, 'Triptanes</h3>');
+  assert.match(triptanes, /<div class="calendario consumos" role="group" aria-label="Consumos de Triptanes por día">/);
+  assert.equal(triptanes.match(/celda vacia/g).length, 1, 'el 1 de diciembre de 2026 es martes');
+  const celdas = dias(triptanes);
+  assert.deepEqual(celdas.map(([n]) => n), Array.from({ length: 31 }, (_, i) => i + 1), 'el mes entero, en orden');
+  const delDia = (n) => celdas.find(([d]) => d === n).slice(1);
+  assert.deepEqual(delDia(1), ['consumos-1', 1]);
+  assert.deepEqual(delDia(3), ['consumos-3', 3], 'dos marcas el mismo día suman');
+  assert.deepEqual(delDia(7), ['consumos-2', 2]);
+  assert.deepEqual(delDia(5), ['consumos-4', 5], 'de 4 para arriba, el azul más oscuro, con el número de verdad');
+  assert.deepEqual(delDia(2), ['sin-tomas', null], 'un día sin tomas no tiene número: no es un cero');
+  assert.deepEqual(delDia(11), ['sin-tomas hoy', null]);
+  assert.deepEqual(delDia(12), ['futuro', null]);
+  assert.match(triptanes, /data-accion="ir-a-fecha"\s+data-fecha="2026-12-03" aria-label="jueves 3 de diciembre de 2026: 3 consumos"/);
+  assert.match(triptanes, /data-fecha="2026-12-01" aria-label="martes 1 de diciembre de 2026: 1 consumo"/);
+
+  const antiinflamatorios = dias(calendarioDe(html, 'Antiinflamatorios</h3>'));
+  assert.deepEqual(antiinflamatorios.filter(([, clase]) => clase.startsWith('consumos')), [[3, 'consumos-1', 1]], 'cada familia, sus días');
+  assert.match(html, /Consumos en el día:[^]*consumos-1[^]*consumos-4"><\/span> 4 o más/);
+});
+
+test('hoy lleva su contorno también en el calendario de consumos, tenga tomas o no', () => {
+  const html = dibujarMes({ hoy: HOY, mes: '2026-12', estado: tomas([HOY, 'Remedio A', 2]) });
+  assert.deepEqual(dias(calendarioDe(html, 'Remedio A')).find(([d]) => d === 11), [11, 'consumos-2 hoy', 2]);
+});
+
+test('un medicamento sin familia tiene su calendario; una familia sin tomas y un mes sin tomas, no', () => {
+  let e = tomas(['2026-11-04', 'Suelto', 2]);
+  const noviembre = dibujarMes({ hoy: HOY, mes: '2026-11', estado: e });
+  assert.deepEqual(dias(calendarioDe(noviembre, 'Suelto')).filter(([, c]) => c !== 'sin-tomas'), [[4, 'consumos-2', 2]],
+    'un mes que ya pasó: ningún día apagado');
+  e = fijarReglas(e, 'triptanes', { diasPorMes: 4 }).estado;
+  const diciembre = dibujarMes({ hoy: HOY, mes: '2026-12', estado: e });
+  assert.match(diciembre, /<h3>Triptanes<\/h3>/);
+  assert.doesNotMatch(diciembre, /calendario consumos|Consumos en el día/, 'sin tomas, nada que pintar');
 });

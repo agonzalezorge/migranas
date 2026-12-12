@@ -181,7 +181,7 @@ importación no pueda conocer.
 | CU-05 | Ver el mes: calendario y resumen | **Hecho** (v0.10.0; el bloque de medicación, v0.13.0) |
 | CU-06 | Ver la evolución mes a mes | **Hecho** (v0.14.0; medicación de rescate, v0.26.0) |
 | CU-07 | Ver el promedio por día de la semana | **Hecho** (v0.15.0) |
-| CU-08 | Ver la medicación del mes, por familia | **Hecho** (v0.13.0; por familia, v0.26.0) |
+| CU-08 | Ver la medicación del mes, por familia | **Hecho** (v0.13.0; por familia, v0.26.0; calendario de consumos, v0.31.0) |
 | CU-09 | Ver si un tratamiento cambió algo | **Hecho** (v0.17.0) |
 | CU-10 | Cruzar etiquetas con el dolor | **Hecho** (v0.16.0; el día siguiente, v0.28.0; desde el primer día con etiqueta, v0.30.1) |
 | CU-11 | Bajar un respaldo y volver a cargarlo | **Hecho** (v0.7.0) |
@@ -358,6 +358,14 @@ de días por mes; vacío, no hay máximo. Llegar al máximo se ve igual que no
 llegar (RN-05). Un mes sin tomas dice "No hay tomas de rescate anotadas", no
 "no tomaste nada". Debajo, los períodos crónicos que tocan el mes, aunque sea un
 día.
+
+**El calendario de cada familia** (v0.31.0, T-032, D-045, pedido por el
+usuario): debajo de los números de cada familia con tomas ese mes (y de cada
+medicamento sin familia), el mes entero en una grilla. Cada día con tomas va
+pintado de azul según sus consumos, con el número en grande: cuatro pasos fijos
+(1, 2, 3, 4 o más), del más claro al más oscuro. Un día sin tomas va sin color
+y sin número: no es "0 consumos", es que no hay ninguna anotada. Azul, no la
+rampa del dolor: es otro dato, y no se lee como alarma (RN-05).
 
 ### CU-14 — Entender la app sin que nadie la explique
 

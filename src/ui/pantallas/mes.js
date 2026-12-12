@@ -9,8 +9,8 @@
 // Devuelve texto: no toca el navegador, así que se prueba con `node --test`.
 
 import { escapar } from '../../core/html.js';
-import { formatearMes, formatearFechaLarga, formatearFechaCorta } from '../../core/fechas.js';
-import { resumenDelMes, moverMes, mesDe, formatearDecimal } from '../../core/mes.js';
+import { formatearMes, formatearFechaLarga, formatearFechaCorta, diaDeLaSemana } from '../../core/fechas.js';
+import { resumenDelMes, moverMes, mesDe, formatearDecimal, fechasDelMes } from '../../core/mes.js';
 import { medicacionDelMes } from '../../core/medicacion.js';
 import { usoDeLaFamilia } from '../../core/reglas.js';
 import { FAMILIAS } from '../../core/modelo.js';
@@ -43,7 +43,7 @@ export function dibujarMes({ hoy, mes, estado }) {
       </p>
     </section>
     ${tarjetaDeResumen(resumen)}
-    ${tarjetaDeMedicacion({ ...medicacionDelMes(estado, mes), estado, hoy, esElActual })}`;
+    ${tarjetaDeMedicacion({ ...medicacionDelMes(estado, mes), estado, hoy, mes, esElActual })}`;
 }
 
 function calendario(resumen, hoy) {
@@ -131,7 +131,7 @@ function tarjetaDeResumen(r) {
  * **Sin color ni aviso al llegar al máximo** (RN-05): `8/8` se muestra igual
  * que `3/8`. La app cuenta; qué significa lo dice el médico.
  */
-function tarjetaDeMedicacion({ rescate, cronicos, estado, hoy, esElActual }) {
+function tarjetaDeMedicacion({ rescate, cronicos, estado, hoy, mes, esElActual }) {
   const usadas = new Set(rescate.map((g) => g.familia));
   const sinTomas = esElActual
     ? FAMILIAS.filter((f) => estado.reglas[f.clave] && !usadas.has(f.clave))
@@ -144,8 +144,15 @@ function tarjetaDeMedicacion({ rescate, cronicos, estado, hoy, esElActual }) {
   // puede ser un mes en que no se anotaron (la misma idea que RN-02).
   const ninguna = rescate.length === 0 ? '<p>No hay tomas de rescate anotadas este mes.</p>' : '';
   const lista = grupos.length === 0 ? ''
-    : `<ul class="medicamentos-mes">${grupos.map((g) => familiaDelMes(g, { estado, hoy, esElActual })).join('')}
+    : `<ul class="medicamentos-mes">${grupos.map((g) => familiaDelMes(g, { estado, hoy, mes, esElActual })).join('')}
       </ul>`;
+  const leyenda = rescate.length === 0 ? '' : `
+      <p class="leyenda suave" aria-hidden="true">Consumos en el día:
+        <span class="item"><span class="muestra consumos-1"></span> 1</span>
+        <span class="item"><span class="muestra consumos-2"></span> 2</span>
+        <span class="item"><span class="muestra consumos-3"></span> 3</span>
+        <span class="item"><span class="muestra consumos-4"></span> 4 o más</span>
+      </p>`;
   const sinFamilia = rescate.some((g) => g.familia === null)
     ? '<p class="suave">Un medicamento sin familia se cuenta solo. Su familia se elige en Tratamientos.</p>'
     : '';
@@ -158,7 +165,7 @@ function tarjetaDeMedicacion({ rescate, cronicos, estado, hoy, esElActual }) {
     <section class="tarjeta medicacion" id="medicacion">
       <h2>Medicación</h2>
       ${ninguna}
-      ${lista}
+      ${lista}${leyenda}
       ${sinFamilia}
       <h3>Tratamientos crónicos</h3>
       ${listaCronicos}
@@ -171,7 +178,7 @@ function contraElTope(usado, tope, esElActual) {
   return esElActual ? `${usado}/${tope} · quedan ${Math.max(0, tope - usado)}` : `${usado}/${tope}`;
 }
 
-function familiaDelMes(g, { estado, hoy, esElActual }) {
+function familiaDelMes(g, { estado, hoy, mes, esElActual }) {
   const reglas = g.familia === null ? null : estado.reglas[g.familia];
   const semana = esElActual && reglas?.diasPorSemana
     ? `
@@ -183,8 +190,38 @@ function familiaDelMes(g, { estado, hoy, esElActual }) {
           <ul class="cuentas">
             <li><span>Días con medicación</span><strong>${contraElTope(g.dias, g.maximo, esElActual)}</strong></li>${semana}
             <li><span>Consumos</span><strong>${g.consumos}</strong></li>
-          </ul>
+          </ul>${g.porDia ? calendarioDeConsumos(g, { hoy, mes }) : ''}
         </li>`;
+}
+
+/**
+ * El mes entero de una familia (T-032): cada día con tomas, pintado de azul
+ * según sus consumos, con el número grande. **Cuatro pasos fijos** (1, 2, 3 y
+ * 4 o más), no relativos al máximo del mes: el mismo azul quiere decir lo
+ * mismo en cualquier mes y en cualquier familia.
+ *
+ * Un día sin tomas queda sin color y sin número: no es "0 consumos", es que no
+ * hay ninguna anotada (la misma idea que la regla 3). Tocar un día con tomas
+ * lleva a ese día.
+ */
+function calendarioDeConsumos(g, { hoy, mes }) {
+  const vacios = '<span class="celda vacia" aria-hidden="true"></span>'.repeat(diaDeLaSemana(`${mes}-01`));
+  const celdas = fechasDelMes(mes).map((fecha) => {
+    const numero = Number(fecha.slice(8));
+    const consumos = g.porDia[fecha];
+    if (consumos === undefined) {
+      const clase = fecha > hoy ? 'futuro' : 'sin-tomas';
+      return `<span class="celda ${clase}${fecha === hoy ? ' hoy' : ''}" aria-hidden="true"><span class="fecha-celda">${numero}</span></span>`;
+    }
+    const etiqueta = `${formatearFechaLarga(fecha)}: ${consumos === 1 ? '1 consumo' : `${consumos} consumos`}`;
+    return `<button type="button" class="celda consumos-${Math.min(consumos, 4)}${fecha === hoy ? ' hoy' : ''}" data-accion="ir-a-fecha"
+            data-fecha="${fecha}" aria-label="${escapar(etiqueta)}"><span class="fecha-celda">${numero}</span><span class="nivel-celda">${consumos}</span></button>`;
+  }).join('');
+  return `
+          <div class="calendario consumos" role="group" aria-label="${escapar(`Consumos de ${g.nombre} por día`)}">
+            ${DIAS_CORTOS.map((d) => `<span class="dia-semana" aria-hidden="true">${d}</span>`).join('')}
+            ${vacios}${celdas}
+          </div>`;
 }
 
 export const capitalizar = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);

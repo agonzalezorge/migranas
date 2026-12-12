@@ -39,3 +39,20 @@ test('los seis colores son distintos entre sí', () => {
   const colores = [0, 1, 2, 3, 4, 5].map((n) => variable(`nivel-${n}`).toLowerCase());
   assert.equal(new Set(colores).size, 6);
 });
+
+// La escala de los consumos (T-032): azules, uno por paso.
+test('cada paso de consumos tiene su azul y su tinta, y el número se lee con 4,5:1 o más', () => {
+  for (let paso = 1; paso <= 4; paso += 1) {
+    const fondo = variable(`consumos-${paso}`);
+    assert.ok(fondo, `falta --consumos-${paso}`);
+    const regla = css.match(new RegExp(`\\.consumos-${paso} \\{ background: var\\(--consumos-${paso}\\); color: var\\(--(tinta-clara|tinta-oscura)\\); \\}`));
+    assert.ok(regla, `.consumos-${paso} tiene que fijar su fondo y su tinta`);
+    const tinta = variable(regla[1]);
+    assert.ok(contraste(fondo, tinta) >= 4.5, `consumos ${paso}: ${contraste(fondo, tinta).toFixed(2)}:1 sobre ${fondo}`);
+  }
+});
+
+test('más consumos es más oscuro: cada paso es más oscuro que el anterior', () => {
+  const luz = [1, 2, 3, 4].map((n) => luminancia(variable(`consumos-${n}`)));
+  for (let i = 1; i < luz.length; i += 1) assert.ok(luz[i] < luz[i - 1], `el paso ${i + 1} no es más oscuro que el ${i}`);
+});

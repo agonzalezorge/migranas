@@ -903,3 +903,33 @@ contarlos en "los demás días" mezcla días en que nadie se fijó.
 - La tarjeta dice desde qué fecha cuenta, para que se pueda revisar.
 - Si el primer día de uso no tuvo ninguna etiqueta, el inicio es el primero que
   sí; son días de diferencia, y el usuario lo ve en la tarjeta.
+
+## D-045 · El calendario de consumos de cada familia (agente, 2026-12-12)
+
+El usuario pidió, en el mes, un calendario por cada familia de rescate con los
+días pintados en azules según cuántos consumos hubo. Lo que decidió el agente:
+
+- **Cuatro pasos fijos: 1, 2, 3, y 4 o más.** No relativos al día con más
+  consumos del mes: así el mismo azul dice lo mismo en cualquier mes y en
+  cualquier familia, y se pueden comparar a ojo. El número de verdad va
+  escrito en la celda, así que un 6 se lee como 6 aunque tenga el azul del 4.
+- **Azul, no la rampa del dolor.** Es otro dato, y un azul oscuro no se lee
+  como alarma (RN-05). Del más claro al más oscuro; un test controla que cada
+  paso sea más oscuro que el anterior y que el número se lea con 4,5:1.
+- **Un día sin tomas va sin color y sin número**, con borde lleno: no es "0
+  consumos" (la misma idea que la regla 3), y no es "sin anotar" (que tiene
+  borde punteado en el calendario del dolor).
+- **Solo las familias con tomas ese mes** tienen calendario: el de una familia
+  sin tomas estaría vacío. También cada medicamento sin familia, que se cuenta
+  solo.
+- **Tocar un día pintado lleva a ese día**, como en el calendario del dolor;
+  los días sin tomas no son botones.
+- **Los consumos por día salen del mismo cálculo** que los días y los consumos
+  del mes (`consumoPorFamilia` con `{ porDia: true }`), para que el calendario
+  y los números de arriba no puedan contar distinto. Sin la opción, la salida
+  es la de antes.
+- En la ronda de mutaciones sobreviven dos **equivalentes**: preguntar
+  `consumos === undefined` o `!consumos` (un día que aparece siempre tiene al
+  menos un consumo), y dibujar el calendario si hay `porDia` o si hay consumos
+  (una familia sin tomas no trae ninguno de los dos). No falta un test: las dos
+  formas dicen lo mismo.

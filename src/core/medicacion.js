@@ -30,8 +30,12 @@ import { fechasDelMes } from './mes.js';
  * **Un medicamento sin familia no se suma con otros**: no hay con qué. Va
  * solo, con su nombre y `familia: null`, al final y por nombre, para que se
  * vea qué falta elegir. Se reconoce por el nombre normalizado (regla 5).
+ *
+ * Con `{ porDia: true }`, cada grupo trae además `porDia`: los consumos de
+ * cada fecha con alguna toma, `{ '2026-12-03': 2 }` (T-032, el calendario de
+ * cada familia en el mes). Una fecha sin tomas no aparece: no es un cero.
  */
-export function consumoPorFamilia(estado, desde, hasta) {
+export function consumoPorFamilia(estado, desde, hasta, { porDia = false } = {}) {
   const grupos = new Map();
   for (const toma of estado.tomas) {
     if (toma.fecha < desde || toma.fecha > hasta) continue;
@@ -42,20 +46,19 @@ export function consumoPorFamilia(estado, desde, hasta) {
       grupos.set(clave, {
         familia,
         nombre: familia ? nombreDeFamilia(familia) : (medicamento?.nombre ?? toma.medicamento),
-        fechas: new Set(),
-        consumos: 0,
+        fechas: {},
       });
     }
     const grupo = grupos.get(clave);
-    grupo.fechas.add(toma.fecha);
-    grupo.consumos += toma.cantidad;
+    grupo.fechas[toma.fecha] = (grupo.fechas[toma.fecha] ?? 0) + toma.cantidad;
   }
   const resultado = (g) => ({
     familia: g.familia,
     nombre: g.nombre,
-    dias: g.fechas.size,
-    consumos: g.consumos,
+    dias: Object.keys(g.fechas).length,
+    consumos: Object.values(g.fechas).reduce((suma, n) => suma + n, 0),
     maximo: g.familia ? (estado.reglas[g.familia]?.diasPorMes ?? null) : null,
+    ...(porDia ? { porDia: g.fechas } : {}),
   });
   const conFamilia = FAMILIAS.filter((f) => grupos.has(f.clave)).map((f) => resultado(grupos.get(f.clave)));
   const sinFamilia = [...grupos.values()].filter((g) => g.familia === null).map(resultado)
@@ -71,7 +74,7 @@ export function consumoPorFamilia(estado, desde, hasta) {
 export function medicacionDelMes(estado, mes) {
   const fechas = fechasDelMes(mes);
   const elMes = { inicio: fechas[0], fin: fechas[fechas.length - 1] };
-  const rescate = consumoPorFamilia(estado, elMes.inicio, elMes.fin);
+  const rescate = consumoPorFamilia(estado, elMes.inicio, elMes.fin, { porDia: true });
   const cronicos = estado.tratamientos
     .filter((t) => sePisan(t, elMes))
     .sort((a, b) => a.medicamento.localeCompare(b.medicamento, 'es') || (a.inicio < b.inicio ? -1 : 1));

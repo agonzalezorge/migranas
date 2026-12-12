@@ -475,3 +475,12 @@ el día con el mismo ayudante de siempre, que pasa por `anotarDia`, y
 `anotarDia` saca las listas vacías: el caso nunca llegaba a la función. La
 mutación lo mostró. **Los casos raros —los de un respaldo editado a mano— se
 arman a mano**, sin pasar por las funciones que los limpian.
+
+## L-043 · Lo que entra en una celda grande se pisa en una chica, y solo la captura lo ve
+
+El calendario de consumos reusa las celdas del calendario del dolor: fecha
+chica en la esquina, número grande al medio. Dentro de una tarjeta, a 320 px,
+la celda mide 32 px en vez de 42, y el "10" de la fecha quedó pegado al número.
+Los tests pasaban y el ancho de la página daba bien: **ninguna medida lo
+detecta, solo mirar la captura**. Al reusar un componente en un lugar más
+chico, mirar la captura en el ancho más angosto, no solo los números.

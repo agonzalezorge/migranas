@@ -145,6 +145,10 @@ export function dibujarInstrucciones() {
         marcas juntas, contra sus reglas: <strong>3/8</strong>. En el mes en
         curso, además, cuántos días quedan del mes y de los últimos 7. La app no
         te avisa ni te frena. Un medicamento sin familia se cuenta solo.</p>
+        <p>Debajo de cada familia, su calendario del mes: los días en que
+        tomaste algo de ella van en azul, más oscuro cuantos más consumos (1, 2,
+        3, 4 o más), con el número escrito. Un día sin color no es cero: es que
+        no hay tomas anotadas. Tocá un día pintado para ir a ese día.</p>
       `)}
 
       ${seccion('7 · Resumen: la evolución, todo junto', `
