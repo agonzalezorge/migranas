@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 import { dibujarTratamientos } from '../src/ui/pantallas/tratamientos.js';
 import { dibujarInicio } from '../src/ui/pantallas/inicio.js';
-import { estadoVacio, agregarTratamiento, anotarDia, agregarToma, fijarFamilia } from '../src/core/modelo.js';
+import { estadoVacio, agregarTratamiento, anotarDia, agregarToma, fijarFamilia, fijarReglas } from '../src/core/modelo.js';
 
 const HOY = '2026-12-11';
 const dibujar = (cambios = {}) => dibujarTratamientos({ hoy: HOY, estado: estadoVacio(), editable: true, ...cambios });
@@ -125,11 +125,57 @@ test('la pestaña Tratamientos muestra esta pantalla y no las otras', () => {
 const conTomas = (...nombres) => nombres.reduce((e, medicamento) => agregarToma(e, { fecha: HOY, medicamento }).estado, estadoVacio());
 const rescate = (html) => html.match(/<section class="tarjeta rescate"[\s\S]*?<\/section>/)[0];
 
-test('la tarjeta de rescate va primero, y sin medicamentos dice cuándo aparecen', () => {
+test('la tarjeta de rescate va primero, con las tres familias aunque no tengan marcas', () => {
   const html = dibujar();
   assert.ok(html.indexOf('tarjeta rescate') < html.indexOf('tarjeta tratamientos'));
-  assert.match(rescate(html), /Aparecen acá la primera vez que anotás una toma en el Día/);
-  assert.doesNotMatch(rescate(html), /<select|no tiene familia/);
+  const tarjeta = plano(rescate(html));
+  assert.match(tarjeta, /<h3>Antiinflamatorios<\/h3>[^]*<h3>Triptanes<\/h3>[^]*<h3>Analgésicos u otros<\/h3>/);
+  assert.equal((tarjeta.match(/Ninguna marca todavía/g) ?? []).length, 3);
+  assert.doesNotMatch(tarjeta, /<select|no tiene familia|Sin familia<\/h3>/);
+});
+
+// ── Las reglas de cada familia (T-025) ──
+
+const grupoDe = (html, familia) => plano(html.match(new RegExp(`<div class="grupo" id="familia-${familia}">[\\s\\S]*?</details>`))[0]);
+
+test('una familia sin reglas lo dice, con su formulario plegado y vacío', () => {
+  const grupo = grupoDe(dibujar(), 'triptanes');
+  assert.match(grupo, /<p class="reglas">Sin reglas\.<\/p>/);
+  assert.match(grupo, /<details class="accion-periodo"> <summary>Fijar las reglas<\/summary>/);
+  assert.match(grupo, /data-formulario="reglas" data-familia="triptanes"/);
+  for (const campo of ['porDia', 'porSemana', 'horasEntreTomas', 'diasPorMes']) {
+    assert.match(grupo, new RegExp(`name="${campo}" value="" autocomplete="off">`), campo);
+  }
+  assert.match(grupo, /data-enviar="reglas-triptanes">Guardar/);
+});
+
+test('una familia con reglas las dice en palabras, y el formulario las trae puestas', () => {
+  const estado = fijarReglas(estadoVacio(), 'triptanes', { porDia: 2, diasPorMes: 8 }).estado;
+  const grupo = grupoDe(dibujar({ estado }), 'triptanes');
+  assert.match(grupo, /Reglas: 2 por día · 8 días por mes\./);
+  assert.match(grupo, /<summary>Cambiar las reglas<\/summary>/);
+  assert.match(grupo, /name="porDia" value="2"/);
+  assert.match(grupo, /name="porSemana" value=""/);
+  assert.match(grupo, /name="diasPorMes" value="8"/);
+  assert.match(grupoDe(dibujar({ estado }), 'analgesicos'), /Sin reglas/);
+});
+
+test('un formulario de reglas con error vuelve abierto y con lo escrito; el mensaje va en su familia', () => {
+  const formulario = { cual: 'reglas-triptanes', valores: { porDia: 'dos', porSemana: '', horasEntreTomas: '4', diasPorMes: '' } };
+  const mensaje = { tipo: 'error', texto: 'Algo mal.', lugar: 'reglas-triptanes' };
+  const html = dibujar({ formulario, mensaje });
+  const grupo = grupoDe(html, 'triptanes');
+  assert.match(grupo, /<details class="accion-periodo" open>/);
+  assert.match(grupo, /name="porDia" value="dos"/);
+  assert.match(grupo, /name="horasEntreTomas" value="4"/);
+  assert.match(grupo, /Algo mal\./);
+  assert.doesNotMatch(grupoDe(html, 'analgesicos'), / open>|Algo mal/);
+});
+
+test('sin poder guardar, el formulario de reglas va apagado', () => {
+  const grupo = grupoDe(dibujar({ editable: false }), 'triptanes');
+  assert.match(grupo, /name="porDia" value="" autocomplete="off" disabled>/);
+  assert.match(grupo, /data-enviar="reglas-triptanes" disabled>/);
 });
 
 test('cada marca en su familia, con un selector que la marca elegida', () => {
@@ -137,7 +183,7 @@ test('cada marca en su familia, con un selector que la marca elegida', () => {
   e = fijarFamilia(e, 'Remedio A', 'triptanes').estado;
   const html = plano(rescate(dibujar({ estado: e })));
   assert.match(html, /<h3>Sin familia<\/h3> <ul class="marcas"> <li> <span class="nombre">Remedio &lt;C&gt;<\/span>/);
-  assert.match(html, /<h3>Triptanes<\/h3> <ul class="marcas"> <li> <span class="nombre">Remedio A<\/span>[^]*?<option value="triptanes" selected>Triptanes<\/option>[^]*?<span class="nombre">Triptanes<\/span>/);
+  assert.match(html, /<h3>Triptanes<\/h3>[^]*?<ul class="marcas"> <li> <span class="nombre">Remedio A<\/span>[^]*?<option value="triptanes" selected>Triptanes<\/option>[^]*?<span class="nombre">Triptanes<\/span>/);
   assert.match(html, /data-cambio="familia" data-nombre="Remedio &lt;C&gt;" aria-label="Familia de Remedio &lt;C&gt;"><option value="" selected>Sin familia<\/option>/);
   assert.equal((html.match(/<option value="analgesicos"/g) ?? []).length, 3, 'las tres familias en cada selector');
   assert.equal((html.match(/ selected>/g) ?? []).length, 3, 'una elegida por selector');

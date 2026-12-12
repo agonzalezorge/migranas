@@ -22,7 +22,8 @@ src/
     mes.js         las cuentas de un mes: cada día y el resumen (D-022)
     importar.js    del Excel viejo a días y tomas: filas, contraste, plan y escritura (D-023)
     tratamientos.js  qué cambia con cada toque de la pantalla de tratamientos, y cómo se listan (D-024)
-    medicacion.js  la medicación de un mes: días y consumos por medicamento, crónicos activos, el máximo (D-025)
+    medicacion.js  la medicación de un mes: días y consumos por medicamento, crónicos activos (D-025)
+    reglas.js      lo usado de cada familia contra sus reglas: día, 7 días, mes, horas (D-038)
     evolucion.js   un punto por mes, del primero anotado al de hoy, con las cuentas del mes (D-026)
     semana.js      el promedio de cada día de la semana, con sobre cuántos días (D-027)
     etiquetas.js   cada etiqueta cruzada con el dolor: los días con ella y los demás (D-028)
@@ -123,8 +124,9 @@ queda la versión anterior— y sirve `public/` con las cabeceras de
   },
   tomas:        [{ id, fecha, hora: 'HH:MM' | null, medicamento, cantidad }],
   tratamientos: [{ id, medicamento, dosis, inicio, fin: fecha | null }],
-  medicamentos: [{ nombre, tipo: 'rescate' | 'crónico', maximoMensual: n | null,
+  medicamentos: [{ nombre, tipo: 'rescate' | 'crónico',
                   familia: 'antiinflamatorios' | 'triptanes' | 'analgesicos' | null }],
+  reglas:       { triptanes: { porDia, porSemana, horasEntreTomas, diasPorMes } }, // todas opcionales
   sintomas:     ['…'],                 // el catálogo de botones (D-016)
   siguienteId:  n,
 }
@@ -141,6 +143,13 @@ por el que entra cualquier dato guardado.
 guardado antes no la trae y se lee como sin familia, salvo que su nombre sea el
 de una familia. La versión sube aunque la conversión sea agregar un campo: una
 app de la forma 2 no lo conoce, y al guardar lo borraría (D-037).
+
+**La forma 4 (T-025)**: aparece `reglas`, por familia, y los medicamentos
+pierden `maximoMensual`. Si lo guardado no trae `reglas`, la lectura arma la
+`diasPorMes` de cada familia con los máximos viejos de sus medicamentos de
+rescate, solo cuando hay uno solo distinto; si hay dos distintos, o el
+medicamento no tiene familia, no inventa nada y lo dice en una incidencia
+(D-038).
 
 
 Las operaciones (`anotarDia`, `agregarToma`, `cambiarDosis`, …) reciben un

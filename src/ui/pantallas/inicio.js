@@ -13,6 +13,7 @@
 import { formatearFechaLarga, formatearFechaCorta, sumarDias, diasEntre } from '../../core/fechas.js';
 import { escapar } from '../../core/html.js';
 import { duracionEnMinutos, cruzaLaMedianoche } from '../../core/modelo.js';
+import { reglasDelDia } from '../../core/reglas.js';
 import { SIN_DOLOR, NIVEL_MAXIMO } from '../../core/escala.js';
 import { diasSinAnotar, tomasDelDia, medicamentosDeRescate, describirToma } from '../../core/anotar.js';
 import { normalizar } from '../../core/texto.js';
@@ -62,7 +63,7 @@ export function dibujarInicio({
     ${guarda ? '' : avisoSinGuardar()}
     ${lectura.incidencias.length > 0 ? avisoDeLectura(lectura) : ''}
     ${pantalla === 'mes' || pantalla === 'evolucion' ? navegacionDelResumen(pantalla) : ''}
-    ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado, editable, mensaje, formulario }) : ''}
+    ${pantalla === 'mes' ? dibujarMes({ hoy, mes, estado, mensaje }) : ''}
     ${pantalla === 'evolucion' ? dibujarEvolucion({ hoy, estado, mesEvolucion }) + dibujarRejilla({ hoy, estado }) + dibujarSemana({ hoy, estado }) + dibujarEtiquetas({ hoy, estado }) : ''}
     ${pantalla === 'tratamientos' ? dibujarTratamientos({ hoy, estado, editable, mensaje, formulario }) : ''}
     ${pantalla !== 'datos' ? '' : `
@@ -327,6 +328,7 @@ function tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje
       ${dibujarMensaje(mensaje)}
       ${lista}
       ${resumen}
+      ${loQueQueda({ estado, fecha, hoy, ahora })}
       <fieldset class="nueva-toma">
         <legend>Anotar una toma</legend>
         <div class="campos">
@@ -344,6 +346,66 @@ function tarjetaDeTomas({ hoy, ahora, fecha, estado, editable, borrador, mensaje
         </form>
       </fieldset>
     </section>`;
+}
+
+/**
+ * Las reglas de cada familia en el día (T-025): cuánto queda hoy, en los
+ * últimos 7 días y en días del mes, y cuándo se cumplen las horas desde la
+ * última toma. Solo las familias con alguna regla, y solo las reglas que hay.
+ *
+ * **Es una cuenta, no un consejo** (regla 6): "quedan 0 de 2" se escribe igual
+ * que "quedan 2 de 2", sin color ni alarma. Si se anotó más que la regla, se
+ * dice cuánto, sin un número negativo que nadie entiende.
+ *
+ * Un día que no es hoy muestra lo usado ("1 de 2"), no lo que queda: "queda"
+ * es de ahora. Y sin la hora de ahora no hay cuenta de horas.
+ */
+function loQueQueda({ estado, fecha, hoy, ahora }) {
+  const esHoy = fecha === hoy;
+  const familias = reglasDelDia(estado, fecha, esHoy ? ahora : null);
+  if (familias.length === 0) {
+    return estado.medicamentos.some((m) => m.tipo === 'rescate')
+      ? '<p class="suave">Si fijás las reglas de cada familia en Tratamientos, acá vas a ver cuánto queda.</p>'
+      : '';
+  }
+  const cuenta = (usado, maximo) => {
+    if (!esHoy) return `${usado} de ${maximo}`;
+    if (usado > maximo) return `quedan 0 de ${maximo} · anotadas ${usado}`;
+    return `quedan ${maximo - usado} de ${maximo}`;
+  };
+  const fila = (etiqueta, valor) => `
+          <li><span>${etiqueta}</span><strong>${escapar(valor)}</strong></li>`;
+  const bloques = familias.map(({ nombre, reglas, uso }) => {
+    const filas = [];
+    if (reglas.porDia) filas.push(fila(esHoy ? 'Hoy' : 'Ese día', cuenta(uso.dia, reglas.porDia)));
+    if (reglas.porSemana) filas.push(fila(esHoy ? 'Últimos 7 días' : 'Los 7 días hasta ese', cuenta(uso.semana, reglas.porSemana)));
+    if (reglas.diasPorMes) filas.push(fila(esHoy ? 'Días este mes' : 'Días ese mes', cuenta(uso.diasDelMes, reglas.diasPorMes)));
+    if (uso.horas) filas.push(fila(`${reglas.horasEntreTomas} h entre tomas`, horasEnPalabras(uso.horas)));
+    // Otro día, con solo la regla de horas, no tiene nada que mostrar.
+    if (filas.length === 0) return '';
+    const sinHora = uso.horas?.sinHora
+      ? '<p class="suave">Una toma de hoy no tiene hora, y no entra en la cuenta de las horas.</p>'
+      : '';
+    return `
+      <div class="reglas-del-dia">
+        <h3>${escapar(nombre)}</h3>
+        <ul class="cuentas">${filas.join('')}
+        </ul>
+        ${sinHora}
+      </div>`;
+  }).join('');
+  if (bloques === '') return '';
+  return `
+      <p class="suave">Según las reglas que fijaste en Tratamientos:</p>${bloques}`;
+}
+
+/** Cuándo se cumplen las horas desde la última toma, en palabras. */
+function horasEnPalabras({ ultima, cumplidas, cuando }) {
+  if (ultima === null) return 'ninguna toma con hora';
+  if (cumplidas) return 'ya pasaron';
+  if (cuando.enDias === 0) return `se cumplen a las ${cuando.hora}`;
+  if (cuando.enDias === 1) return `se cumplen mañana a las ${cuando.hora}`;
+  return `se cumplen en ${cuando.enDias} días, a las ${cuando.hora}`;
 }
 
 /**

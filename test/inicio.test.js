@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { dibujarInicio } from '../src/ui/pantallas/inicio.js';
-import { estadoVacio, anotarDia, agregarSintoma } from '../src/core/modelo.js';
+import { estadoVacio, anotarDia, agregarSintoma, agregarToma, fijarReglas } from '../src/core/modelo.js';
 
 const HOY = '2026-12-11';
 const lecturaBuena = { estado: estadoVacio(), incidencias: [], puedeGuardar: true };
@@ -233,3 +233,71 @@ test('la barra de abajo: cuatro pantallas, siempre, después del contenido', asy
     assert.ok(html.trimEnd().endsWith('</nav>'), `${pantalla}: la barra va al final`);
   }
 });
+
+// ── Lo que queda según las reglas (T-025) ──
+
+/** La tarjeta de tomas, en un renglón. */
+const tomasDe = (html) => html.match(/<section class="tarjeta" id="tomas">[\s\S]*?<\/section>/)[0].replace(/\s+/g, ' ');
+function conReglas(reglas, tomas = []) {
+  let e = estadoVacio();
+  for (const [fecha, hora, cantidad = 1] of tomas) e = agregarToma(e, { fecha, hora, medicamento: 'Triptanes', cantidad }).estado;
+  return fijarReglas(e, 'triptanes', reglas).estado;
+}
+
+test('sin reglas no hay cuentas; con medicamentos de rescate, se dice dónde fijarlas', () => {
+  assert.doesNotMatch(tomasDe(dibujar()), /reglas/);
+  const e = agregarToma(estadoVacio(), { fecha: HOY, hora: '09:00', medicamento: 'Triptanes' }).estado;
+  assert.match(tomasDe(dibujar({ estado: e })), /Si fijás las reglas de cada familia en Tratamientos, acá vas a ver cuánto queda\./);
+});
+
+test('hoy: cuánto queda de cada regla, y cuándo se cumplen las horas', () => {
+  const e = conReglas({ porDia: 2, porSemana: 4, horasEntreTomas: 4, diasPorMes: 8 },
+    [[HOY, '11:30'], ['2026-12-08', null, 2], ['2026-12-01', null]]);
+  const html = tomasDe(dibujar({ estado: e }));
+  assert.match(html, /Según las reglas que fijaste en Tratamientos:/);
+  assert.match(html, /<h3>Triptanes<\/h3>/);
+  assert.match(html, /<li><span>Hoy<\/span><strong>quedan 1 de 2<\/strong><\/li>/);
+  assert.match(html, /<li><span>Últimos 7 días<\/span><strong>quedan 1 de 4<\/strong><\/li>/);
+  assert.match(html, /<li><span>Días este mes<\/span><strong>quedan 5 de 8<\/strong><\/li>/);
+  assert.match(html, /<li><span>4 h entre tomas<\/span><strong>se cumplen a las 15:30<\/strong><\/li>/);
+});
+
+test('solo las reglas que hay; pasarse se dice sin números negativos ni alarma (regla 6)', () => {
+  const e = conReglas({ porDia: 2 }, [[HOY, '08:00', 3]]);
+  const html = tomasDe(dibujar({ estado: e }));
+  assert.match(html, /<li><span>Hoy<\/span><strong>quedan 0 de 2 · anotadas 3<\/strong><\/li>/);
+  assert.doesNotMatch(html, /Últimos 7 días|entre tomas|Días este mes|-1/);
+  assert.match(tomasDe(dibujar({ estado: conReglas({ porDia: 2 }, [[HOY, '08:00', 2]]) })), /quedan 0 de 2<\/strong>/);
+});
+
+test('las horas en palabras: ya pasaron, mañana, en varios días, sin tomas con hora', () => {
+  const horas = (h, tomas, ahora = '14:20') => tomasDe(dibujar({ estado: conReglas({ horasEntreTomas: h }, tomas), ahora }))
+    .match(/entre tomas<\/span><strong>([^<]*)</)[1];
+  assert.equal(horas(4, [[HOY, '08:00']]), 'ya pasaron');
+  assert.equal(horas(12, [[HOY, '13:00']]), 'se cumplen mañana a las 01:00');
+  assert.equal(horas(72, [[HOY, '13:00']]), 'se cumplen en 3 días, a las 13:00');
+  assert.equal(horas(4, []), 'ninguna toma con hora');
+  assert.match(tomasDe(dibujar({ estado: conReglas({ horasEntreTomas: 4 }, [[HOY, null]]) })),
+    /Una toma de hoy no tiene hora, y no entra en la cuenta de las horas\./);
+});
+
+test('otro día: lo usado ese día, sin "quedan" y sin cuenta de horas', () => {
+  const e = conReglas({ porDia: 2, porSemana: 4, horasEntreTomas: 4, diasPorMes: 8 }, [['2026-12-05', '09:00']]);
+  const html = tomasDe(dibujar({ estado: e, fecha: '2026-12-05' }));
+  assert.match(html, /<li><span>Ese día<\/span><strong>1 de 2<\/strong><\/li>/);
+  assert.match(html, /<li><span>Los 7 días hasta ese<\/span><strong>1 de 4<\/strong><\/li>/);
+  assert.match(html, /<li><span>Días ese mes<\/span><strong>1 de 8<\/strong><\/li>/);
+  assert.doesNotMatch(html, /quedan|entre tomas/);
+});
+
+test('otro día con solo la regla de horas no muestra nada: no hay cuenta que hacer', () => {
+  const e = conReglas({ horasEntreTomas: 4 }, [['2026-12-05', '09:00']]);
+  const html = tomasDe(dibujar({ estado: e, fecha: '2026-12-05' }));
+  assert.doesNotMatch(html, /Según las reglas|<h3>Triptanes/);
+  // Con otra familia que sí tiene algo, la de horas sola tampoco aparece.
+  const dos = fijarReglas(e, 'analgesicos', { porDia: 3 }).estado;
+  const conOtra = tomasDe(dibujar({ estado: dos, fecha: '2026-12-05' }));
+  assert.match(conOtra, /Según las reglas[^]*<h3>Analgésicos u otros<\/h3>/);
+  assert.doesNotMatch(conOtra, /<h3>Triptanes/);
+});
+

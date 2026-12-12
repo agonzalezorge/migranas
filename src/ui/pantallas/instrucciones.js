@@ -100,6 +100,12 @@ export function dibujarInstrucciones() {
         aparte, y las de una misma familia suman juntas. Se eligen en la pestaña
         Tratamientos; uno nuevo queda sin familia hasta que elijas una, y la
         app te lo recuerda.</p>
+        <p><strong>Las reglas</strong>: en Tratamientos, cada familia tiene
+        <strong>Fijar las reglas</strong>: cuántos consumos por día, cuántos en
+        los últimos 7 días, cuántas horas entre tomas y en cuántos días del mes.
+        Ponés las que te indicó tu médico; una vacía no cuenta. Con reglas, el
+        Día de hoy muestra cuánto queda de cada una y a qué hora se cumplen las
+        horas desde la última toma. La app cuenta: no te avisa ni te frena.</p>
       `)}
 
       ${seccion('5 · Los tratamientos crónicos', `
@@ -125,10 +131,7 @@ export function dibujarInstrucciones() {
         <p>Debajo, el <strong>Resumen</strong>: el promedio, cuántos días con
         menos de 3, con 3 y con más de 3, y cuántos sin anotar.</p>
         <p>Y la <strong>Medicación</strong> del mes: por cada medicamento de
-        rescate, en cuántos días lo tomaste y cuántas unidades en total. Si tu
-        médico te dio un máximo de días por mes, fijalo ahí y se ve como
-        <strong>3/10</strong>. El número lo ponés vos; la app no te avisa ni te
-        frena.</p>
+        rescate, en cuántos días lo tomaste y cuántas unidades en total.</p>
       `)}
 
       ${seccion('7 · Resumen: la evolución, todo junto', `

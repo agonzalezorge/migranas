@@ -42,6 +42,7 @@ export const MODULOS = [
   'src/core/tratamientos.js',
   'src/core/comparar.js',
   'src/core/medicacion.js',
+  'src/core/reglas.js',
   'src/core/evolucion.js',
   'src/core/semana.js',
   'src/core/etiquetas.js',

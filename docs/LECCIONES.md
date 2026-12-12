@@ -404,3 +404,14 @@ a los otros** y sumarlo ahí. Y de paso: los recorridos viejos (T-009) se
 rompieron con la barra de abajo de T-020 porque buscaban la sección de
 importar en la pantalla de inicio; se adaptaron para tocar antes la pestaña.
 
+
+## L-036 · Un test que dependía de la hora que el ayudante dice que es "ahora"
+
+En T-025 un test anotó una toma a las 13:30 y esperaba "se cumplen a las
+17:30", sin mirar que el ayudante de los tests fija "ahora" a las 14:20: el
+test pasaba por la razón equivocada en un caso y fallaba en otro. Con las horas
+de un reloj, **el test tiene que decir explícitamente qué hora es**, o leerla
+del mismo lugar que el código. Y la ronda de mutaciones encontró algo que los
+tests no: un día pasado con una familia que solo tenía regla de horas dibujaba
+un título sin nada debajo. Un bloque que puede quedar vacío necesita su test
+del caso vacío.

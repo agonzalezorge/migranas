@@ -13,7 +13,6 @@ import { formatearMes, formatearFechaLarga, formatearFechaCorta } from '../../co
 import { resumenDelMes, moverMes, mesDe, formatearDecimal } from '../../core/mes.js';
 import { medicacionDelMes } from '../../core/medicacion.js';
 import { describirRango } from '../../core/tratamientos.js';
-import { normalizar } from '../../core/texto.js';
 import { dibujarMensaje } from './mensaje.js';
 
 const DIAS_CORTOS = ['lu', 'ma', 'mi', 'ju', 'vi', 'sá', 'do'];
@@ -23,11 +22,9 @@ const DIAS_CORTOS = ['lu', 'ma', 'mi', 'ju', 'vi', 'sá', 'do'];
  * @param {string} datos.hoy
  * @param {string} datos.mes         AAAA-MM
  * @param {object} datos.estado
- * @param {boolean} datos.editable
  * @param {object|null} datos.mensaje     va en la tarjeta de medicación si `lugar` es 'medicacion'
- * @param {object|null} datos.formulario  `{ cual, valores }` de un máximo que dio error
  */
-export function dibujarMes({ hoy, mes, estado, editable = true, mensaje = null, formulario = null }) {
+export function dibujarMes({ hoy, mes, estado, mensaje = null }) {
   const resumen = resumenDelMes(estado, mes, hoy);
   const esElActual = mes === mesDe(hoy);
   return `
@@ -46,7 +43,7 @@ export function dibujarMes({ hoy, mes, estado, editable = true, mensaje = null, 
       </p>
     </section>
     ${tarjetaDeResumen(resumen)}
-    ${tarjetaDeMedicacion(medicacionDelMes(estado, mes), { editable, mensaje, formulario })}`;
+    ${tarjetaDeMedicacion(medicacionDelMes(estado, mes), { mensaje })}`;
 }
 
 function calendario(resumen, hoy) {
@@ -124,18 +121,18 @@ function tarjetaDeResumen(r) {
 
 /**
  * La medicación del mes (CU-08). Por cada medicamento de rescate, días y
- * consumos; los días, con su máximo si el usuario fijó uno (RN-07).
+ * consumos. Las reglas, con el máximo de días por mes, son de cada familia y
+ * se fijan en Tratamientos (T-025).
  *
  * **Sin color ni aviso al llegar al máximo** (RN-05): `10/10` se muestra igual
  * que `3/10`. La app cuenta; qué significa lo dice el médico.
  */
-function tarjetaDeMedicacion({ rescate, cronicos }, { editable, mensaje, formulario }) {
-  const apagado = editable ? '' : ' disabled';
+function tarjetaDeMedicacion({ rescate, cronicos }, { mensaje }) {
   // "No hay tomas anotadas", no "no tomaste nada": un mes sin tomas anotadas
   // puede ser un mes en que no se anotaron (la misma idea que RN-02).
   const lista = rescate.length === 0
     ? '<p>No hay tomas de rescate anotadas este mes.</p>'
-    : `<ul class="medicamentos-mes">${rescate.map((m) => medicamentoDelMes(m, { formulario, apagado })).join('')}
+    : `<ul class="medicamentos-mes">${rescate.map(medicamentoDelMes).join('')}
       </ul>`;
   const listaCronicos = cronicos.length === 0
     ? '<p class="suave">Ningún tratamiento crónico cargado para este mes.</p>'
@@ -152,28 +149,14 @@ function tarjetaDeMedicacion({ rescate, cronicos }, { editable, mensaje, formula
     </section>`;
 }
 
-function medicamentoDelMes(m, { formulario, apagado }) {
-  const dias = m.maximoMensual === null ? String(m.dias) : `${m.dias}/${m.maximoMensual}`;
-  const cual = `maximo-${normalizar(m.nombre)}`;
-  const escrito = formulario?.cual === cual ? formulario.valores.maximo : null;
-  const valor = escrito ?? (m.maximoMensual === null ? '' : String(m.maximoMensual));
-  const resumen = m.maximoMensual === null ? 'Fijar un máximo de días por mes' : 'Cambiar el máximo de días por mes';
+function medicamentoDelMes(m) {
   return `
         <li>
           <h3>${escapar(m.nombre)}</h3>
           <ul class="cuentas">
-            <li><span>Días con medicación</span><strong>${dias}</strong></li>
+            <li><span>Días con medicación</span><strong>${m.dias}</strong></li>
             <li><span>Consumos</span><strong>${m.consumos}</strong></li>
           </ul>
-          <details class="accion-periodo"${escrito !== null ? ' open' : ''}>
-            <summary>${resumen}</summary>
-            <form data-formulario="maximo" data-nombre="${escapar(m.nombre)}">
-              <label>Máximo, en días por mes <input type="text" inputmode="numeric" name="maximo"
-                value="${escapar(valor)}" autocomplete="off"${apagado}></label>
-              <p class="suave">El que te indicó tu médico. Vacío, no hay máximo.</p>
-              <button type="submit" class="secundario" data-enviar="${escapar(cual)}"${apagado}>Guardar</button>
-            </form>
-          </details>
         </li>`;
 }
 

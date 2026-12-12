@@ -69,7 +69,7 @@ test('un JSON que no es de esta app se rechaza: sin días o sin versión', () =>
 });
 
 test('un respaldo de una versión más nueva no se carga', () => {
-  assert.match(leerRespaldo('{"version":4,"dias":{}}').error, /versión más nueva.*formato 4; esta entiende hasta el 3/);
+  assert.match(leerRespaldo('{"version":5,"dias":{}}').error, /versión más nueva.*formato 5; esta entiende hasta el 4/);
   assert.equal(leerRespaldo('{"version":1,"dias":{}}').error, undefined);
 });
 

@@ -689,6 +689,11 @@ input[type="number"] {
   .marcas li { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
 }
 
+/* Las reglas de cada familia (T-025): en Tratamientos, en palabras; en el Día,
+   lo que queda, con el mismo renglón de cuentas que el resumen del mes. */
+.rescate .reglas { margin: 0 0 0.25rem; }
+.reglas-del-dia h3 { margin: 0.75rem 0 0.25rem; font-size: 1rem; }
+
 /* ── Tratamientos crónicos (CU-03) ─────────────────────────────────────────── */
 
 .grupo + .grupo { margin-top: 1rem; }

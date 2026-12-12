@@ -70,6 +70,16 @@ triptanes. La familia la elige el usuario; la app solo la pone sola cuando el
 nombre del medicamento **es** el de una familia (el de cada columna del Excel),
 nunca adivinando por una marca. Los crónicos no tienen familia.
 
+**RN-13 · Las reglas de cada familia las fija el usuario, y la app solo cuenta.**
+Decidido por el usuario el 2026-12-12 (D-032): cada familia puede tener hasta
+cuatro reglas, todas opcionales — **consumos por día**, **consumos en los
+últimos 7 días** (el día y los seis anteriores), **horas entre tomas** y **días
+por mes** con alguna toma (RN-07). Ninguna viene de fábrica. El Día de **hoy**
+muestra cuánto queda de cada una ("quedan 1 de 2") y a qué hora se cumplen las
+horas desde la última toma con hora; un día pasado muestra lo usado ("1 de 2"),
+sin "quedan". Pasarse no pinta nada de rojo ni frena nada (RN-05): dice
+"quedan 0 de 2 · anotadas 3". Ver D-038.
+
 **RN-02 · Un día sin anotar no se cuenta como cero, nunca.** Dicho por el usuario
 el 2026-12-11: *"quiero que se distinga un 0 de un NA al calcular promedios; los
 días sin dato no deben incluirse en los denominadores"*.
@@ -121,7 +131,9 @@ tiene **dos defensas**: la guardia de construcción mira el código, y la polít
 de seguridad de `vercel.json` le prohíbe al navegador conectarse aunque el
 código lo pidiera.
 
-**RN-07 · El máximo mensual de cada medicamento lo fija el usuario.** La app no
+**RN-07 · El máximo mensual de cada familia lo fija el usuario.** Desde v0.25.0
+es de la familia (RN-12) y no de cada medicamento, y es una de sus reglas
+(RN-13). La app no
 trae ninguno de fábrica, porque el número depende del fármaco y de lo que le dijo
 su neurólogo. Se muestra como `9/10 días`: el número y su máximo, sin mensaje
 interpretándolo. Ver RN-05 — colorear el nivel de dolor es mostrar el dato;
@@ -156,7 +168,7 @@ importación no pueda conocer.
 | # | Caso | Estado |
 |---|---|---|
 | CU-01 | Anotar el nivel de dolor del día | **Hecho** (v0.6.0; comentario y etiquetas, v0.16.0; varios horarios, v0.23.0) |
-| CU-02 | Anotar una toma de medicación de rescate | **Hecho** (v0.8.0; familias, v0.24.0) |
+| CU-02 | Anotar una toma de medicación de rescate | **Hecho** (v0.8.0; familias, v0.24.0; reglas y lo disponible, v0.25.0) |
 | CU-03 | Marcar un tratamiento crónico por período | **Hecho** (v0.12.0) |
 | CU-04 | Escribir el comentario del día | **Hecho** (v0.16.0) |
 | CU-05 | Ver el mes: calendario y resumen | **Hecho** (v0.10.0; el bloque de medicación, v0.13.0) |
@@ -232,6 +244,10 @@ elige en Tratamientos. Uno escrito por primera vez queda sin familia, y se avisa
 en ese momento; en Tratamientos aparece primero, con la cuenta de cuántos no
 tienen familia.
 
+**Las reglas** (RN-13, v0.25.0): en Tratamientos, cada familia tiene sus reglas
+y "Fijar las reglas". En el Día, la tarjeta de medicación de rescate muestra lo
+disponible según esas reglas, familia por familia.
+
 ### CU-03 — Marcar un tratamiento crónico por período
 
 Nombre, dosis, fecha de inicio y fecha de fin — o abierto, si lo sigue tomando.
@@ -299,8 +315,9 @@ semana sin nada anotado dice "sin días anotados", sin barra ni cero.
 
 Por **cada** medicamento de rescate usado ese mes, dos números:
 
-- **Días con medicación `#/X`**, donde X es el máximo mensual que fijó el usuario
-  para ese medicamento (RN-07). Si no fijó ninguno, se muestra solo el número.
+- **Días con medicación**. Hasta v0.24.0 se mostraba `#/X` con el máximo de
+  cada medicamento; desde v0.25.0 el máximo es de la familia (RN-07, RN-13) y
+  el `#/X` vuelve por familia con T-026.
 - **Consumos**: cuántas unidades en total, que no es lo mismo que días — tres
   pastillas en un día son 1 día y 3 consumos, y la diferencia es información.
   **Es la suma de las cantidades** (decidido por el usuario el 2026-12-11): dos

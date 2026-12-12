@@ -6,8 +6,10 @@
 //                  comentario y etiquetas
 //   tomas          cada vez que se tomó un medicamento de rescate
 //   tratamientos   un medicamento crónico en una dosis, durante un período
-//   medicamentos   el catálogo: nombre, si es de rescate o crónico, su máximo
-//                  y, los de rescate, su familia
+//   medicamentos   el catálogo: nombre, si es de rescate o crónico y, los de
+//                  rescate, su familia
+//   reglas         las de cada familia de rescate: consumos por día, en 7
+//                  días, horas entre tomas y días por mes
 //   síntomas       el catálogo de los botones de síntomas
 //
 // ── Cómo se escribe ──────────────────────────────────────────────────────────
@@ -28,13 +30,16 @@ import { normalizar } from './texto.js';
  * La versión de la forma de los datos. Sube cuando la forma cambia, y la lectura
  * (T-003) usa este número para saber qué migración aplicar a un estado viejo.
  */
-export const VERSION_DEL_MODELO = 3;
+export const VERSION_DEL_MODELO = 4;
 // 1 → 2 (T-023): las dos horas sueltas del día (`horaInicio`, `horaFin`) pasan a
 // ser una lista de horarios, `horarios: [{ inicio, fin }]`, para poder anotar
 // dos dolores separados en un mismo día. La lectura convierte lo viejo.
 // 2 → 3 (T-024): cada medicamento tiene `familia`. Lo de antes no la trae y se
 // lee como sin familia; la versión sube para que una app de antes, que no la
 // conoce, no la borre al guardar encima (D-037).
+// 3 → 4 (T-025): las reglas pasan a ser de cada familia (`reglas`), y el
+// máximo de días por mes de cada medicamento (`maximoMensual`) se va. La
+// lectura lo pasa a su familia cuando no hay duda (D-038).
 
 /** Los dos tipos de medicamento. Separados porque se cuentan distinto (CU-03). */
 export const TIPOS_DE_MEDICAMENTO = ['rescate', 'crónico'];
@@ -96,6 +101,8 @@ export function estadoVacio() {
     sintomas: [],
     // Como los síntomas: una etiqueta escrita una vez queda como botón (D-028).
     etiquetas: [],
+    // Solo las familias con alguna regla: `{ triptanes: { porDia: 2 } }`.
+    reglas: {},
     siguienteId: 1,
     // La fecha en que se convirtieron los días de la escala vieja (RN-08), o
     // `null` si nunca. Que quede escrito es lo que permite decir, al lado de un
@@ -400,26 +407,63 @@ function asegurarMedicamento(estado, nombre, tipo) {
     return exito(estado, { medicamento: existente });
   }
   const familia = tipo === 'rescate' ? familiaPorNombre(nombre) : null;
-  const medicamento = { nombre: nombre.trim(), tipo, maximoMensual: null, familia };
+  const medicamento = { nombre: nombre.trim(), tipo, familia };
   return exito({ ...estado, medicamentos: [...estado.medicamentos, medicamento] }, { medicamento });
 }
 
+// ── Reglas de cada familia (T-025) ───────────────────────────────────────────
+
 /**
- * Fija el máximo de días por mes de un medicamento, o lo saca con `null`.
+ * Las cuatro reglas que puede tener una familia de rescate, con el rango de
+ * cada una. **La app no trae ninguna de fábrica** (RN-07): las fija el usuario
+ * con lo que le dijo su médico, y una que no fijó no existe.
  *
- * Lo fija el usuario con lo que le dijo su médico (RN-07): la app no trae
- * ninguno de fábrica.
+ * - `porDia`: consumos en un mismo día.
+ * - `porSemana`: consumos en los **últimos 7 días**, contando el del día (una
+ *   ventana que se corre, no la semana del calendario; D-032).
+ * - `horasEntreTomas`: cuántas horas desde la última toma.
+ * - `diasPorMes`: días con alguna toma en el mes del calendario (RN-07).
+ *
+ * Los topes de arriba no son un límite de filas (regla 4): son lo que el
+ * número puede querer decir. Un mes no tiene 32 días.
  */
-export function fijarMaximoMensual(estado, nombre, maximo) {
-  const medicamento = buscarMedicamento(estado, nombre);
-  if (!medicamento) return fallo([`"${nombre}" no está en el catálogo.`]);
-  if (maximo !== null && !(Number.isInteger(maximo) && maximo >= 1 && maximo <= 31)) {
-    return fallo([`El máximo tiene que ser un número de días entre 1 y 31, y es "${maximo}".`]);
+export const REGLAS = [
+  { campo: 'porDia', nombre: 'consumos por día', hasta: 50 },
+  { campo: 'porSemana', nombre: 'consumos en 7 días', hasta: 350 },
+  { campo: 'horasEntreTomas', nombre: 'horas entre tomas', hasta: 168 },
+  { campo: 'diasPorMes', nombre: 'días por mes', hasta: 31 },
+];
+
+/** Revisa las reglas de una familia. Devuelve la lista de problemas. */
+export function validarReglas(reglas) {
+  if (reglas === null || typeof reglas !== 'object' || Array.isArray(reglas)) return ['Las reglas no tienen forma de reglas.'];
+  const errores = [];
+  for (const campo of Object.keys(reglas)) {
+    if (!REGLAS.some((r) => r.campo === campo)) errores.push(`Hay una regla desconocida: "${campo}".`);
   }
-  return exito({
-    ...estado,
-    medicamentos: estado.medicamentos.map((m) => (m === medicamento ? { ...m, maximoMensual: maximo } : m)),
-  });
+  for (const { campo, nombre, hasta } of REGLAS) {
+    if (!(campo in reglas)) continue;
+    const valor = reglas[campo];
+    if (!(Number.isInteger(valor) && valor >= 1 && valor <= hasta)) {
+      errores.push(`La regla de ${nombre} tiene que ser un número entero de 1 a ${hasta}, y es "${valor}".`);
+    }
+  }
+  return errores;
+}
+
+/**
+ * Fija las reglas de una familia, todas juntas: `{ porDia: 2, porSemana: null }`.
+ * `null` saca esa regla; una familia sin ninguna no queda guardada.
+ */
+export function fijarReglas(estado, familia, reglas) {
+  if (nombreDeFamilia(familia) === null) return fallo([`"${familia}" no es una familia.`]);
+  const fijas = Object.fromEntries(Object.entries(reglas).filter(([, valor]) => valor !== null));
+  const errores = validarReglas(fijas);
+  if (errores.length > 0) return fallo(errores);
+  const todas = { ...estado.reglas };
+  if (Object.keys(fijas).length === 0) delete todas[familia];
+  else todas[familia] = fijas;
+  return exito({ ...estado, reglas: todas });
 }
 
 /**

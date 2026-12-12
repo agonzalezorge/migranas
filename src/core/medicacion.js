@@ -3,8 +3,7 @@
 //
 // Dos números por medicamento, que no son lo mismo (D-016):
 //
-//   · **días**: en cuántas fechas distintas hubo alguna toma. Es lo que se
-//     compara con el máximo mensual (RN-07).
+//   · **días**: en cuántas fechas distintas hubo alguna toma.
 //   · **consumos**: la suma de las cantidades. Tres pastillas en un día son
 //     1 día y 3 consumos, y la diferencia es información.
 //
@@ -14,14 +13,14 @@
 // No toca el navegador (regla 2).
 
 import {
-  fijarMaximoMensual, buscarMedicamento, sePisan, fijarFamilia, FAMILIAS, nombreDeFamilia,
+  buscarMedicamento, sePisan, fijarFamilia, FAMILIAS, nombreDeFamilia,
 } from './modelo.js';
 import { normalizar } from './texto.js';
 import { mesDe, fechasDelMes } from './mes.js';
 
 /**
  * Los medicamentos de rescate usados en el mes, ordenados por nombre, cada uno
- * con `{ nombre, dias, consumos, maximoMensual }`; y los períodos crónicos que
+ * con `{ nombre, dias, consumos }`; y los períodos crónicos que
  * tocan el mes, ordenados por medicamento y por fecha.
  *
  * Se agrupa por el nombre normalizado (regla 5): si una toma vieja quedó
@@ -44,7 +43,6 @@ export function medicacionDelMes(estado, mes) {
       nombre: delCatalogo?.nombre ?? g.nombre,
       dias: g.fechas.size,
       consumos: g.consumos,
-      maximoMensual: delCatalogo?.maximoMensual ?? null,
     };
   }).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 
@@ -57,38 +55,17 @@ export function medicacionDelMes(estado, mes) {
   return { rescate, cronicos };
 }
 
-/**
- * Fija el máximo de días por mes desde lo escrito en un campo. Vacío lo saca.
- *
- * Sacarlo lleva "Deshacer" (D-021): es sacar algo que el usuario había
- * escrito con lo que le dijo su médico.
- */
-export function fijarElMaximo(estado, nombre, texto) {
-  const escrito = String(texto ?? '').trim();
-  if (escrito === '') {
-    const resultado = fijarMaximoMensual(estado, nombre, null);
-    if (!resultado.ok) return resultado;
-    return { ok: true, estado: resultado.estado, aviso: `${nombre} ya no tiene máximo por mes.`, deshacer: true };
-  }
-  const maximo = /^\d+$/.test(escrito) ? Number(escrito) : NaN;
-  if (!(maximo >= 1 && maximo <= 31)) {
-    return { ok: false, errores: ['El máximo es un número de días, entre 1 y 31. Para sacarlo, dejá el campo vacío.'] };
-  }
-  const resultado = fijarMaximoMensual(estado, nombre, maximo);
-  if (!resultado.ok) return resultado;
-  return { ok: true, estado: resultado.estado, aviso: `Máximo de ${nombre}: ${maximo} ${maximo === 1 ? 'día' : 'días'} por mes.` };
-}
-
 // ── Familias (T-024) ─────────────────────────────────────────────────────────
 
 /**
  * Los medicamentos de rescate agrupados por familia, para la pantalla de
  * tratamientos: `[{ familia, nombre, medicamentos: [nombre] }]`.
  *
- * **Los que no tienen familia van primero**, con `familia: null`: son los que
- * piden algo, y al final de la lista no se verían. Después las familias en su
- * orden; dentro de cada una, por nombre. Una familia sin medicamentos no
- * aparece.
+ * **Los que no tienen familia van primero**, con `familia: null`, y solo si
+ * hay alguno: son los que piden algo, y al final de la lista no se verían.
+ * Después las tres familias en su orden, **siempre**, aunque no tengan
+ * medicamentos: sus reglas se pueden fijar antes de anotar la primera toma.
+ * Dentro de cada una, por nombre.
  */
 export function rescatePorFamilia(estado) {
   const rescate = estado.medicamentos.filter((m) => m.tipo === 'rescate');
@@ -101,7 +78,7 @@ export function rescatePorFamilia(estado) {
         .map((m) => m.nombre)
         .sort((a, b) => normalizar(a).localeCompare(normalizar(b))),
     }))
-    .filter((g) => g.medicamentos.length > 0);
+    .filter((g) => g.familia !== null || g.medicamentos.length > 0);
 }
 
 /**

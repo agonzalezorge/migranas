@@ -172,6 +172,14 @@ toma la familia cuando el nombre es el de una (D-037). La forma de los datos
 sube a la 3. 570 tests, ronda de mutaciones limpia, recorrido a 390 y 320 px.
 **Lo próximo es T-025** (las reglas de cada familia).
 
+**2026-12-12 · v0.25.0** — T-025 hecha: cada familia tiene sus reglas (por día,
+en 7 días, horas entre tomas, días por mes; RN-13), que se fijan en
+Tratamientos, y el Día de hoy muestra cuánto queda de cada una. El máximo de
+días por mes deja de ser de cada medicamento: la forma de los datos sube a la 4
+y el máximo viejo pasa a la familia cuando no hay dudas (D-038). 590 tests,
+ronda de mutaciones limpia, recorrido a 390 y 320 px con datos de la forma 3.
+**Lo próximo es T-026** (el consumo por familia en Día, Mes y Evolución).
+
 ## El orden, y su motivo
 
 Primero lo que hace que los datos existan y no se pierdan (T-001 a T-005).
@@ -205,7 +213,7 @@ se pierden al recargar no sirve de nada.
 | T-022 | Fuera "sin dolor" de las cuentas; menos de 3, 3 y más de 3 | **Hecha** (v0.22.0) | T-020 |
 | T-023 | Varios horarios de dolor en un mismo día | **Hecha** (v0.23.0) | — |
 | T-024 | Familias de rescate, y marcas dentro de una familia | **Hecha** (v0.24.0) | — |
-| T-025 | Las reglas de cada familia, y lo disponible ahora en el Día | Pendiente | T-020, T-024 |
+| T-025 | Las reglas de cada familia, y lo disponible ahora en el Día | **Hecha** (v0.25.0) | T-020, T-024 |
 | T-026 | El consumo de rescate en el Día, el Mes y la Evolución | Pendiente | T-024, T-025 |
 
 ## La segunda tanda (2026-12-12)

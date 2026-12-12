@@ -17,7 +17,7 @@
 
 import {
   estadoVacio, validarDia, validarToma, validarTratamiento, sePisan, TIPOS_DE_MEDICAMENTO,
-  nombreDeFamilia, familiaPorNombre,
+  nombreDeFamilia, familiaPorNombre, validarReglas, FAMILIAS,
 } from './modelo.js';
 import { normalizar } from './texto.js';
 import { esFecha } from './fechas.js';
@@ -80,6 +80,7 @@ export function leerGuardado(guardado) {
   // Las tomas y los tratamientos nombran un medicamento del catálogo. Si el
   // catálogo se leyera después, no habría contra qué comparar.
   const malosMedicamentos = [];
+  const maximosViejos = [];
   for (const [i, m] of comoLista(guardado.medicamentos, 'medicamentos', incidencias).entries()) {
     const problema = problemaDeMedicamento(m);
     if (problema) { malosMedicamentos.push(`#${i + 1}: ${problema}`); continue; }
@@ -87,9 +88,30 @@ export function leerGuardado(guardado) {
       malosMedicamentos.push(`#${i + 1}: "${m.nombre}" está repetido`);
       continue;
     }
-    estado.medicamentos.push({ nombre: m.nombre, tipo: m.tipo, maximoMensual: m.maximoMensual, familia: familiaLeida(m) });
+    estado.medicamentos.push({ nombre: m.nombre, tipo: m.tipo, familia: familiaLeida(m) });
+    // Un crónico no tiene reglas de rescate: su máximo no pasa a ninguna parte.
+    if (m.tipo === 'rescate') maximosViejos.push({ nombre: m.nombre, maximo: m.maximoMensual ?? null, familia: familiaLeida(m) });
   }
   descartar(malosMedicamentos.length, 'medicamentos', malosMedicamentos);
+
+  // ── Las reglas de cada familia ──
+  //
+  // Lo guardado antes de T-025 no las trae: tenía un máximo de días por mes
+  // en cada medicamento, y pasa a su familia.
+  if (guardado.reglas === undefined) {
+    estado.reglas = reglasDeLosMaximos(maximosViejos, incidencias);
+  } else if (guardado.reglas === null || typeof guardado.reglas !== 'object' || Array.isArray(guardado.reglas)) {
+    descartar(1, 'reglas', ['no tienen forma de reglas']);
+  } else {
+    const malas = [];
+    for (const [familia, reglas] of Object.entries(guardado.reglas)) {
+      if (nombreDeFamilia(familia) === null) { malas.push(`"${familia}" no es una familia`); continue; }
+      const errores = validarReglas(reglas);
+      if (errores.length > 0) { malas.push(`${nombreDeFamilia(familia)}: ${errores.join(' ')}`); continue; }
+      if (Object.keys(reglas).length > 0) estado.reglas[familia] = { ...reglas };
+    }
+    descartar(malas.length, 'reglas', malas);
+  }
 
   // ── Los catálogos de síntomas y de etiquetas ──
   //
@@ -202,7 +224,10 @@ function problemaDeMedicamento(m) {
   if (noEsObjeto(m)) return noEsObjeto(m);
   if (typeof m.nombre !== 'string' || normalizar(m.nombre) === '') return 'no tiene nombre';
   if (!TIPOS_DE_MEDICAMENTO.includes(m.tipo)) return `el tipo "${m.tipo}" no es rescate ni crónico`;
-  if (m.maximoMensual !== null && !(Number.isInteger(m.maximoMensual) && m.maximoMensual >= 1 && m.maximoMensual <= 31)) {
+  // El máximo por medicamento es de la forma 3 o anterior: se revisa igual,
+  // porque se pasa a la familia.
+  if (m.maximoMensual !== undefined && m.maximoMensual !== null
+    && !(Number.isInteger(m.maximoMensual) && m.maximoMensual >= 1 && m.maximoMensual <= 31)) {
     return `el máximo mensual "${m.maximoMensual}" no es un número de días`;
   }
   if (m.familia !== undefined && m.familia !== null) {
@@ -210,6 +235,35 @@ function problemaDeMedicamento(m) {
     if (m.tipo !== 'rescate') return 'es crónico y tiene familia: solo los de rescate la tienen';
   }
   return null;
+}
+
+/**
+ * Las reglas de las familias a partir de los máximos por medicamento de la
+ * forma 3 o anterior (D-038). **Solo cuando no hay duda**: si todos los
+ * medicamentos de una familia que tenían máximo decían el mismo número, ese es
+ * el de la familia. Si decían números distintos, o el medicamento no tiene
+ * familia, no se elige uno: se dice, para que lo fije el usuario. Elegir el
+ * menor o el mayor sería decidir algo que le dijo su médico.
+ */
+function reglasDeLosMaximos(maximos, incidencias) {
+  const reglas = {};
+  for (const { clave, nombre } of FAMILIAS) {
+    const valores = [...new Set(maximos.filter((m) => m.familia === clave && m.maximo !== null).map((m) => m.maximo))];
+    if (valores.length === 1) reglas[clave] = { diasPorMes: valores[0] };
+    if (valores.length > 1) {
+      incidencias.push(
+        `El máximo de días por mes ahora es de cada familia, y en ${nombre} había máximos distintos ` +
+        `(${valores.sort((a, b) => a - b).join(' y ')} días). Fijalo en Tratamientos.`,
+      );
+    }
+  }
+  for (const m of maximos.filter((x) => x.familia === null && x.maximo !== null)) {
+    incidencias.push(
+      `"${m.nombre}" tenía un máximo de ${m.maximo} días por mes. Ahora el máximo es de cada familia: ` +
+      'elegí su familia y fijalo en Tratamientos.',
+    );
+  }
+  return reglas;
 }
 
 /**
@@ -236,7 +290,7 @@ function enElCatalogo(estado, nombre, tipo) {
   const existente = estado.medicamentos.find((m) => normalizar(m.nombre) === normalizar(nombre));
   if (!existente) {
     const limpio = nombre.trim();
-    estado.medicamentos.push({ nombre: limpio, tipo, maximoMensual: null, familia: tipo === 'rescate' ? familiaPorNombre(limpio) : null });
+    estado.medicamentos.push({ nombre: limpio, tipo, familia: tipo === 'rescate' ? familiaPorNombre(limpio) : null });
     return { nombre: limpio };
   }
   if (existente.tipo !== tipo) return { problema: `"${nombre}" está en el catálogo como ${existente.tipo}, no ${tipo}` };

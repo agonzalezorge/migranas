@@ -22,7 +22,7 @@ test('una toma se anota con lo que vino del formulario, como texto', () => {
   assert.equal(anotarToma(estadoVacio(), HOY, { hora: '', cantidad: '1', medicamento: 'Triptanes' }).aviso,
     '"Triptanes" es nuevo en tu lista, en la familia Triptanes.');
   assert.deepEqual(r.estado.tomas, [{ id: 1, fecha: HOY, hora: '09:30', medicamento: 'Remedio A', cantidad: 2 }]);
-  assert.deepEqual(r.estado.medicamentos, [{ nombre: 'Remedio A', tipo: 'rescate', maximoMensual: null, familia: null }]);
+  assert.deepEqual(r.estado.medicamentos, [{ nombre: 'Remedio A', tipo: 'rescate', familia: null }]);
 });
 
 test('la hora vacía es sin hora, no medianoche (RN-10)', () => {

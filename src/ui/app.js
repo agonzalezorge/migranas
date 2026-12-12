@@ -13,8 +13,9 @@ import {
 } from '../core/anotar.js';
 import { mesDe, esMes } from '../core/mes.js';
 import { interpretarLibro, aplicarImportacion } from '../core/importar.js';
-import { fijarElMaximo, elegirFamilia } from '../core/medicacion.js';
-import { normalizar } from '../core/texto.js';
+import { elegirFamilia } from '../core/medicacion.js';
+import { escribirReglas } from '../core/reglas.js';
+import { REGLAS } from '../core/modelo.js';
 import { anotarTratamiento, cambiarLaDosis, terminarTratamiento, quitarTratamiento } from '../core/tratamientos.js';
 import { nombreDelRespaldo, contenidoDelRespaldo, leerRespaldo, previsualizar } from '../core/respaldo.js';
 import { prepararLaWeb } from '../datos/instalacion.js';
@@ -418,12 +419,13 @@ function arrancar() {
     if (['tratamiento', 'cambiar-dosis', 'fin-tratamiento'].includes(formulario)) {
       return enviarTratamiento(formulario, evento.target);
     }
-    if (formulario === 'maximo') {
-      const nombre = evento.target.dataset.nombre;
-      const valores = { maximo: evento.target.elements.maximo.value };
-      const resultado = fijarElMaximo(vista.estado, nombre, valores.maximo);
-      vista.formulario = resultado.ok ? null : { cual: `maximo-${normalizar(nombre)}`, valores };
-      return aplicar(resultado, 'medicacion');
+    if (formulario === 'reglas') {
+      const { familia } = evento.target.dataset;
+      const campos = evento.target.elements;
+      const valores = Object.fromEntries(REGLAS.map(({ campo }) => [campo, campos[campo].value]));
+      const resultado = escribirReglas(vista.estado, familia, valores);
+      vista.formulario = resultado.ok ? null : { cual: `reglas-${familia}`, valores };
+      return aplicar(resultado, `reglas-${familia}`);
     }
     if (formulario === 'sintoma') {
       aplicar(escribirSintoma(vista.estado, vista.fecha, evento.target.elements.sintoma.value), 'detalle');

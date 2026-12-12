@@ -4,6 +4,24 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.25.0 — 2026-12-12
+
+### Nuevo
+- **Las reglas de cada familia**: en **Tratamientos**, cada familia puede tener
+  consumos por día, consumos en los últimos 7 días, horas entre tomas y días
+  por mes. Las ponés vos, con lo que te indicó tu médico; una vacía no cuenta.
+- En el **Día** de hoy, debajo de las tomas: cuánto queda de cada regla y a
+  qué hora se cumplen las horas desde la última toma. En un día pasado, lo
+  usado.
+
+### Cambios
+- El máximo de días por mes deja de ser de cada medicamento y pasa a ser de la
+  familia. Si las marcas de una familia tenían el mismo máximo, pasa solo; si
+  no, la app lo avisa al abrir y se fija en Tratamientos.
+- El Mes deja de mostrar el máximo por medicamento; vuelve por familia en la
+  próxima versión.
+- Los datos guardados cambian de forma (versión 4) y se convierten solos.
+
 ## 0.24.0 — 2026-12-12
 
 ### Nuevo

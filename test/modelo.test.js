@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 import {
   estadoVacio, anotarDia, borrarDia, estadoDelDia, validarDia,
-  agregarToma, validarToma, buscarMedicamento, fijarMaximoMensual,
+  agregarToma, validarToma, buscarMedicamento, fijarReglas, validarReglas, REGLAS,
   agregarTratamiento, cambiarDosis, VERSION_DEL_MODELO,
   agregarSintoma, duracionEnMinutos, cruzaLaMedianoche, describirHorario,
   FAMILIAS, nombreDeFamilia, familiaPorNombre, fijarFamilia,
@@ -111,9 +111,10 @@ test('borrar un día que no estaba anotado lo dice, en vez de no hacer nada', ()
 
 test('el estado lleva la versión del modelo', () => {
   assert.equal(estadoVacio().version, VERSION_DEL_MODELO);
-  // 2 desde T-023 (los horarios), 3 desde T-024 (las familias). Subirla sin
-  // una conversión en la lectura dejaría afuera los datos de la forma anterior.
-  assert.equal(VERSION_DEL_MODELO, 3);
+  // 2 desde T-023 (los horarios), 3 desde T-024 (las familias), 4 desde T-025
+  // (las reglas). Subirla sin una conversión en la lectura dejaría afuera los
+  // datos de la forma anterior.
+  assert.equal(VERSION_DEL_MODELO, 4);
 });
 
 test('cada nivel de 0 a 5 se acepta', () => {
@@ -212,7 +213,7 @@ test('una toma lleva id, hora y cantidad, y el medicamento entra al catálogo', 
   const estado = bien(resultado);
   assert.deepEqual(estado.tomas, [{ id: 1, fecha: '2026-12-11', hora: '08:30', medicamento: 'Remedio A', cantidad: 2 }]);
   assert.equal(resultado.id, 1);
-  assert.deepEqual(estado.medicamentos, [{ nombre: 'Remedio A', tipo: 'rescate', maximoMensual: null, familia: null }]);
+  assert.deepEqual(estado.medicamentos, [{ nombre: 'Remedio A', tipo: 'rescate', familia: null }]);
   assert.equal(estado.siguienteId, 2);
 });
 
@@ -261,25 +262,31 @@ test('un medicamento crónico no se puede anotar como toma de rescate', () => {
 
 // ── Catálogo ─────────────────────────────────────────────────────────────────
 
-test('el máximo mensual lo fija el usuario, y empieza sin ninguno (RN-07)', () => {
-  let estado = bien(agregarToma(estadoVacio(), { fecha: '2026-12-11', medicamento: 'Remedio A' }));
-  assert.equal(buscarMedicamento(estado, 'remedio a').maximoMensual, null);
-
-  estado = bien(fijarMaximoMensual(estado, 'REMEDIO A', 10));
-  assert.equal(buscarMedicamento(estado, 'Remedio A').maximoMensual, 10);
-
-  estado = bien(fijarMaximoMensual(estado, 'Remedio A', null));
-  assert.equal(buscarMedicamento(estado, 'Remedio A').maximoMensual, null);
+test('las reglas de una familia las fija el usuario, y se empieza sin ninguna (RN-07)', () => {
+  let estado = estadoVacio();
+  assert.deepEqual(estado.reglas, {});
+  estado = bien(fijarReglas(estado, 'triptanes', { porDia: 2, porSemana: 4, horasEntreTomas: null, diasPorMes: 8 }));
+  assert.deepEqual(estado.reglas, { triptanes: { porDia: 2, porSemana: 4, diasPorMes: 8 } }, 'la regla en null no se guarda');
+  estado = bien(fijarReglas(estado, 'antiinflamatorios', { horasEntreTomas: 6 }));
+  assert.deepEqual(Object.keys(estado.reglas), ['triptanes', 'antiinflamatorios']);
+  // Todas en null: la familia queda sin reglas, y no se guarda vacía.
+  estado = bien(fijarReglas(estado, 'triptanes', { porDia: null, porSemana: null, horasEntreTomas: null, diasPorMes: null }));
+  assert.deepEqual(estado.reglas, { antiinflamatorios: { horasEntreTomas: 6 } });
 });
 
-test('un máximo raro o de un medicamento que no existe se rechaza', () => {
-  const estado = bien(agregarToma(estadoVacio(), { fecha: '2026-12-11', medicamento: 'Remedio A' }));
-  for (const maximo of [0, 32, 2.5, '10', undefined]) {
-    assert.match(mal(fijarMaximoMensual(estado, 'Remedio A', maximo)), /entre 1 y 31/, String(maximo));
+test('una regla fuera de rango, desconocida o de una familia que no existe se rechaza', () => {
+  assert.deepEqual(REGLAS.map((r) => [r.campo, r.hasta]), [['porDia', 50], ['porSemana', 350], ['horasEntreTomas', 168], ['diasPorMes', 31]]);
+  for (const [campo, malo] of [['porDia', 0], ['porDia', 51], ['porSemana', 351], ['horasEntreTomas', 169], ['diasPorMes', 32], ['diasPorMes', 2.5], ['porDia', '2']]) {
+    assert.match(mal(fijarReglas(estadoVacio(), 'triptanes', { [campo]: malo })), /tiene que ser un número entero de 1 a/, `${campo} ${malo}`);
   }
-  bien(fijarMaximoMensual(estado, 'Remedio A', 31));
-  bien(fijarMaximoMensual(estado, 'Remedio A', 1));
-  assert.match(mal(fijarMaximoMensual(estado, 'Otro', 5)), /no está en el catálogo/);
+  for (const [campo, bueno] of [['porDia', 1], ['porDia', 50], ['porSemana', 350], ['horasEntreTomas', 168], ['diasPorMes', 31]]) {
+    bien(fijarReglas(estadoVacio(), 'triptanes', { [campo]: bueno }));
+  }
+  assert.match(mal(fijarReglas(estadoVacio(), 'triptanes', { otra: 3 })), /regla desconocida: "otra"/);
+  assert.match(mal(fijarReglas(estadoVacio(), 'opioides', { porDia: 2 })), /"opioides" no es una familia/);
+  assert.deepEqual(validarReglas(null), ['Las reglas no tienen forma de reglas.']);
+  assert.deepEqual(validarReglas([1]), ['Las reglas no tienen forma de reglas.']);
+  assert.deepEqual(validarReglas({}), []);
 });
 
 test('buscar un medicamento que no está devuelve null', () => {
@@ -293,7 +300,7 @@ test('un tratamiento es un período; abierto si no tiene fin', () => {
   const estado = bien(resultado);
   assert.deepEqual(estado.tratamientos, [{ id: 1, medicamento: 'Crónico B', dosis: '10 mg', inicio: '2026-11-01', fin: null }]);
   assert.equal(resultado.id, 1);
-  assert.deepEqual(estado.medicamentos, [{ nombre: 'Crónico B', tipo: 'crónico', maximoMensual: null, familia: null }]);
+  assert.deepEqual(estado.medicamentos, [{ nombre: 'Crónico B', tipo: 'crónico', familia: null }]);
   assert.deepEqual(estado.tomas, [], 'un tratamiento no genera tomas (CU-03)');
 });
 

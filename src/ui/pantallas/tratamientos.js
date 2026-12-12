@@ -17,7 +17,8 @@ import {
 import { antesYDurante } from '../../core/comparar.js';
 import { formatearDecimal } from '../../core/mes.js';
 import { rescatePorFamilia } from '../../core/medicacion.js';
-import { FAMILIAS } from '../../core/modelo.js';
+import { FAMILIAS, REGLAS } from '../../core/modelo.js';
+import { describirReglas } from '../../core/reglas.js';
 import { dibujarMensaje } from './mensaje.js';
 
 /**
@@ -26,7 +27,7 @@ import { dibujarMensaje } from './mensaje.js';
  * @param {object} datos.estado
  * @param {boolean} datos.editable
  * @param {object|null} datos.mensaje     `{ tipo, texto, lugar, deshacer }`; `lugar` es
- *   'familias', 'tratamientos', 'nuevo-tratamiento' o `periodo-<id>`
+ *   'familias', `reglas-<familia>`, 'tratamientos', 'nuevo-tratamiento' o `periodo-<id>`
  * @param {object|null} datos.formulario  `{ cual, valores }`: lo escrito en un formulario
  *   que dio error, para volver a mostrarlo abierto y lleno
  */
@@ -39,7 +40,7 @@ export function dibujarTratamientos({ hoy, estado, editable, mensaje = null, for
     : grupos.map((g) => dibujarGrupo(g, { enLugar, formulario, apagado, estado, hoy })).join('');
 
   return `
-    ${tarjetaDeRescate({ estado, apagado, mensaje: enLugar('familias') })}
+    ${tarjetaDeRescate({ estado, apagado, enLugar, formulario })}
     <section class="tarjeta tratamientos" id="tratamientos">
       <h2>Tratamientos crónicos</h2>
       <p class="suave">Lo que tomás todos los días, aunque no duela. Cada dosis es un período:
@@ -55,32 +56,68 @@ export function dibujarTratamientos({ hoy, estado, editable, mensaje = null, for
 }
 
 /**
- * La medicación de rescate por familia (T-024). Cada marca es un medicamento
- * aparte, y se elige en qué familia va: las de una misma familia suman juntas.
- * Los que todavía no tienen familia van primero y se dice cuántos son.
+ * La medicación de rescate por familia (T-024, T-025). Cada familia con sus
+ * reglas y sus marcas; cada marca con un selector para elegir su familia. Los
+ * que todavía no tienen familia van primero y se dice cuántos son.
  */
-function tarjetaDeRescate({ estado, apagado, mensaje }) {
+function tarjetaDeRescate({ estado, apagado, enLugar, formulario }) {
   const grupos = rescatePorFamilia(estado);
   const sinFamilia = grupos.find((g) => g.familia === null)?.medicamentos.length ?? 0;
   const pendientes = sinFamilia === 0 ? '' : `
       <p class="pendiente">${sinFamilia === 1 ? 'Uno no tiene familia' : `${sinFamilia} no tienen familia`}:
       elegí una, así suma${sinFamilia === 1 ? '' : 'n'} con las otras marcas.</p>`;
-  const lista = grupos.length === 0
-    ? '<p>Todavía no hay ninguno. Aparecen acá la primera vez que anotás una toma en el Día.</p>'
-    : grupos.map((g) => `
-      <div class="grupo">
+  const lista = grupos.map((g) => `
+      <div class="grupo" id="familia-${g.familia ?? 'ninguna'}">
         <h3>${escapar(g.nombre)}</h3>
-        <ul class="marcas">${g.medicamentos.map((nombre) => marca(nombre, g.familia, apagado)).join('')}
-        </ul>
+        ${g.familia === null ? '' : reglasDeLaFamilia(g.familia, estado.reglas[g.familia], { apagado, formulario, mensaje: enLugar(`reglas-${g.familia}`) })}
+        ${g.medicamentos.length === 0
+    ? '<p class="suave">Ninguna marca todavía. Aparecen acá la primera vez que anotás una toma en el Día.</p>'
+    : `<ul class="marcas">${g.medicamentos.map((nombre) => marca(nombre, g.familia, apagado)).join('')}
+        </ul>`}
       </div>`).join('');
   return `
     <section class="tarjeta rescate" id="rescate">
       <h2>Medicación de rescate</h2>
       <p class="suave">Cada marca va en su familia, y las de una misma familia suman juntas:
-      dos triptanes distintos son dos triptanes.</p>${pendientes}
-      ${dibujarMensaje(mensaje)}
+      dos triptanes distintos son dos triptanes. Las reglas son de la familia, y las fijás
+      con lo que te indicó tu médico; en el Día vas a ver cuánto queda.</p>${pendientes}
+      ${dibujarMensaje(enLugar('familias'))}
       ${lista}
     </section>`;
+}
+
+/** Las etiquetas de cada regla en el formulario. */
+const ETIQUETAS_DE_REGLAS = {
+  porDia: 'Consumos por día',
+  porSemana: 'Consumos en los últimos 7 días',
+  horasEntreTomas: 'Horas entre tomas',
+  diasPorMes: 'Días por mes con alguna toma',
+};
+
+/**
+ * Las reglas de una familia (T-025): en palabras, y un formulario plegado para
+ * fijarlas. Una regla vacía no existe. Si el formulario dio error, vuelve
+ * abierto y con lo escrito.
+ */
+function reglasDeLaFamilia(familia, reglas, { apagado, formulario, mensaje }) {
+  const cual = `reglas-${familia}`;
+  const escrito = formulario?.cual === cual ? formulario.valores : null;
+  const campos = REGLAS.map(({ campo }) => {
+    const valor = escrito ? escrito[campo] : (reglas?.[campo] ?? '');
+    return `
+            <label>${ETIQUETAS_DE_REGLAS[campo]} <input type="text" inputmode="numeric" name="${campo}"
+              value="${escapar(String(valor))}" autocomplete="off"${apagado}></label>`;
+  }).join('');
+  return `
+        <p class="reglas">${reglas ? `Reglas: ${escapar(describirReglas(reglas))}.` : 'Sin reglas.'}</p>
+        ${dibujarMensaje(mensaje)}
+        <details class="accion-periodo"${escrito ? ' open' : ''}>
+          <summary>${reglas ? 'Cambiar las reglas' : 'Fijar las reglas'}</summary>
+          <form class="formulario-reglas" data-formulario="reglas" data-familia="${familia}">${campos}
+            <p class="suave">Las que te indicó tu médico. Una vacía, no cuenta.</p>
+            <button type="submit" class="secundario" data-enviar="${cual}"${apagado}>Guardar</button>
+          </form>
+        </details>`;
 }
 
 function marca(nombre, familia, apagado) {

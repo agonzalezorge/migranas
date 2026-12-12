@@ -729,3 +729,36 @@ T-024 hace la primera parte; las reglas son T-025. Cómo quedó:
   con botones: son pocas veces en la vida de cada marca, y un selector ocupa
   un renglón. Al elegir, el renglón cambia de grupo; el aviso dice adónde fue.
 
+
+## D-038 · Las reglas de cada familia (agente, 2026-12-12)
+
+El usuario pidió reglas por familia —máximo por día, por 7 días, horas entre
+tomas— y que el máximo de días por mes pase a la familia (D-032). Cómo quedó:
+
+- **Cuatro reglas, todas opcionales**, en `estado.reglas[familia]`. Un número
+  entero; vacío quiere decir "sin esa regla". Los topes (50 por día, 350 en 7
+  días, 168 horas, 31 días) solo atajan un error de tipeo, no juzgan.
+- **"7 días" es el día y los seis anteriores**, una ventana que corre, no la
+  semana del calendario: es como se cuenta "no más de N en una semana".
+- **El máximo de cada medicamento se mueve a la familia una sola vez**, al
+  leer datos de la forma 3, y solo si no hay dudas: si todas las marcas de una
+  familia tenían el mismo máximo (o una sola lo tenía), ese es el de la
+  familia. Si había dos distintos, o la marca no tenía familia, la app no
+  elige: deja la incidencia que lo dice y el usuario lo fija en Tratamientos.
+  Elegir el menor o el mayor sería decidir algo médico.
+- **"Quedan" solo hoy.** Un día pasado muestra lo usado contra la regla
+  ("1 de 2"), porque "queda" algo solo para el día que todavía se puede
+  tomar. Las horas entre tomas, también solo hoy: es "¿puedo tomar ahora?".
+- **Las horas cuentan desde la última toma con hora, hasta ahora.** Una toma
+  sin hora (las del Excel, o una cargada después) no sirve para medir horas,
+  y si es de hoy se dice debajo. Una toma con una hora que todavía no pasó
+  (anotada a futuro por error) no cuenta como la última.
+- **Pasarse no se colorea** (RN-05): "quedan 0 de 2 · anotadas 3".
+- **El Mes pierde el `#/X` hasta T-026**, que lo trae por familia. Es una
+  versión con un hueco chico, a cambio de que el modelo no tenga dos máximos
+  conviviendo.
+- **La forma de los datos sube a la 4**: una app de la forma 3 no conoce
+  `reglas` y la borraría al guardar (como en D-037).
+- La mutación que da vuelta `>` por `>=` al buscar la última toma antes de
+  ahora sobrevive y es equivalente: una toma a la hora exacta de ahora da 0
+  minutos cumplidos con cualquiera de las dos.

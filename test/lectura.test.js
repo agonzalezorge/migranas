@@ -149,7 +149,7 @@ test('una toma cuyo medicamento falta en el catálogo entra, y el medicamento ta
   guardado.tomas = [{ id: 1, fecha: '2026-12-11', hora: null, medicamento: ' Remedio A', cantidad: 1 }];
   const { estado, descartados } = leerGuardado(guardado);
   assert.equal(descartados, 0);
-  assert.deepEqual(estado.medicamentos, [{ nombre: 'Remedio A', tipo: 'rescate', maximoMensual: null, familia: null }]);
+  assert.deepEqual(estado.medicamentos, [{ nombre: 'Remedio A', tipo: 'rescate', familia: null }]);
   assert.equal(estado.tomas[0].medicamento, 'Remedio A');
 });
 
@@ -273,7 +273,7 @@ test('un día de la forma 1 con sus dos horas se lee como un horario, sin perder
   });
   assert.deepEqual(incidencias, [], 'la conversión no pierde nada: no hay nada que avisar');
   assert.equal(descartados, 0);
-  assert.equal(estado.version, 3, 'lo leído queda en la forma de ahora, y así se guarda');
+  assert.equal(estado.version, 4, 'lo leído queda en la forma de ahora, y así se guarda');
 });
 
 test('un fin sin inicio de la forma 1 sigue sin leerse, con el motivo', () => {
@@ -307,27 +307,32 @@ test('un medicamento de antes de las familias se lee sin familia, salvo que se l
     { nombre: 'Crónico B', tipo: 'crónico', maximoMensual: null },
     { nombre: 'Triptán', tipo: 'crónico', maximoMensual: null },
   ] };
+  delete guardado.reglas;
   const { estado, incidencias } = leerGuardado(guardado);
-  assert.deepEqual(estado.medicamentos.map((m) => [m.nombre, m.familia, m.maximoMensual]), [
-    ['Remedio A', null, null], ['Triptanes', 'triptanes', 4], ['Analgésicos u otro', 'analgesicos', null], ['Crónico B', null, null],
-    ['Triptán', null, null],
-  ], 'un crónico no tiene familia, aunque se llame como una');
+  assert.deepEqual(estado.medicamentos, [
+    { nombre: 'Remedio A', tipo: 'rescate', familia: null },
+    { nombre: 'Triptanes', tipo: 'rescate', familia: 'triptanes' },
+    { nombre: 'Analgésicos u otro', tipo: 'rescate', familia: 'analgesicos' },
+    { nombre: 'Crónico B', tipo: 'crónico', familia: null },
+    { nombre: 'Triptán', tipo: 'crónico', familia: null },
+  ], 'un crónico no tiene familia, aunque se llame como una; el máximo ya no es del medicamento');
+  assert.deepEqual(estado.reglas, { triptanes: { diasPorMes: 4 } }, 'el máximo pasó a su familia');
   assert.deepEqual(incidencias, []);
 });
 
 test('una familia guardada se respeta, también la falta de una elegida a propósito', () => {
   const guardado = { ...ida(estadoVacio()), medicamentos: [
-    { nombre: 'Triptanes', tipo: 'rescate', maximoMensual: null, familia: null },
-    { nombre: 'Remedio A', tipo: 'rescate', maximoMensual: null, familia: 'antiinflamatorios' },
+    { nombre: 'Triptanes', tipo: 'rescate', familia: null },
+    { nombre: 'Remedio A', tipo: 'rescate', familia: 'antiinflamatorios' },
   ] };
   assert.deepEqual(leerGuardado(guardado).estado.medicamentos.map((m) => m.familia), [null, 'antiinflamatorios']);
 });
 
 test('una familia que no existe, o en un crónico, deja afuera el medicamento con su motivo', () => {
   const guardado = { ...ida(estadoVacio()), medicamentos: [
-    { nombre: 'Remedio A', tipo: 'rescate', maximoMensual: null, familia: 'opioides' },
-    { nombre: 'Crónico B', tipo: 'crónico', maximoMensual: null, familia: 'triptanes' },
-    { nombre: 'Remedio C', tipo: 'rescate', maximoMensual: null, familia: 'triptanes' },
+    { nombre: 'Remedio A', tipo: 'rescate', familia: 'opioides' },
+    { nombre: 'Crónico B', tipo: 'crónico', familia: 'triptanes' },
+    { nombre: 'Remedio C', tipo: 'rescate', familia: 'triptanes' },
   ] };
   const { estado, incidencias, descartados } = leerGuardado(guardado);
   assert.deepEqual(estado.medicamentos.map((m) => m.nombre), ['Remedio C']);
@@ -340,5 +345,71 @@ test('una toma de un medicamento que falta en el catálogo lo agrega con la fami
   const guardado = ida(estadoVacio());
   guardado.tomas = [{ id: 1, fecha: '2026-12-11', hora: null, medicamento: 'Triptanes', cantidad: 1 }];
   assert.equal(leerGuardado(guardado).estado.medicamentos[0].familia, 'triptanes');
+});
+
+// ── Reglas (T-025) ──
+
+/** Lo guardado con la forma 3: máximos por medicamento, sin reglas. */
+function deLaForma3(medicamentos) {
+  const guardado = { ...ida(estadoVacio()), version: 3, medicamentos };
+  delete guardado.reglas;
+  return guardado;
+}
+
+test('los máximos de la forma 3 pasan a su familia cuando dicen lo mismo', () => {
+  const { estado, incidencias } = leerGuardado(deLaForma3([
+    { nombre: 'Remedio A', tipo: 'rescate', maximoMensual: 8, familia: 'triptanes' },
+    { nombre: 'Remedio B', tipo: 'rescate', maximoMensual: 8, familia: 'triptanes' },
+    { nombre: 'Remedio C', tipo: 'rescate', maximoMensual: null, familia: 'triptanes' },
+    { nombre: 'Remedio D', tipo: 'rescate', maximoMensual: 10, familia: 'antiinflamatorios' },
+    { nombre: 'Crónico B', tipo: 'crónico', maximoMensual: 5, familia: null },
+  ]));
+  assert.deepEqual(estado.reglas, { antiinflamatorios: { diasPorMes: 10 }, triptanes: { diasPorMes: 8 } });
+  assert.deepEqual(incidencias, [], 'el de un crónico no pasa a ninguna parte, y no hay nada que decir');
+});
+
+test('máximos distintos en una familia, o en un medicamento sin familia, no se eligen: se dicen', () => {
+  const { estado, incidencias, descartados } = leerGuardado(deLaForma3([
+    { nombre: 'Remedio A', tipo: 'rescate', maximoMensual: 10, familia: 'triptanes' },
+    { nombre: 'Remedio B', tipo: 'rescate', maximoMensual: 6, familia: 'triptanes' },
+    { nombre: 'Remedio C', tipo: 'rescate', maximoMensual: 4, familia: null },
+  ]));
+  assert.deepEqual(estado.reglas, {});
+  assert.equal(descartados, 0, 'nada quedó afuera: no hace falta apartar una copia');
+  assert.deepEqual(incidencias, [
+    'El máximo de días por mes ahora es de cada familia, y en Triptanes había máximos distintos (6 y 10 días). Fijalo en Tratamientos.',
+    '"Remedio C" tenía un máximo de 4 días por mes. Ahora el máximo es de cada familia: elegí su familia y fijalo en Tratamientos.',
+  ]);
+});
+
+test('las reglas guardadas se leen; las rotas quedan afuera con su motivo', () => {
+  const guardado = { ...ida(estadoVacio()), reglas: {
+    triptanes: { porDia: 2, horasEntreTomas: 4 },
+    analgesicos: { porDia: 0 },
+    opioides: { porDia: 1 },
+    antiinflamatorios: {},
+  } };
+  const { estado, incidencias, descartados } = leerGuardado(guardado);
+  assert.deepEqual(estado.reglas, { triptanes: { porDia: 2, horasEntreTomas: 4 } }, 'una familia sin reglas no se guarda vacía');
+  assert.equal(descartados, 2);
+  assert.match(incidencias[0], /2 registros de reglas/);
+  assert.match(incidencias[0], /Analgésicos u otros: La regla de consumos por día tiene que ser/);
+  assert.match(incidencias[0], /"opioides" no es una familia/);
+});
+
+test('unas reglas que no tienen forma de reglas se dicen, y no rompen el resto', () => {
+  for (const malas of [null, [1], 'x']) {
+    const { estado, descartados, incidencias } = leerGuardado({ ...ida(estadoVacio()), reglas: malas });
+    assert.deepEqual(estado.reglas, {});
+    assert.equal(descartados, 1);
+    assert.match(incidencias[0], /no tienen forma de reglas/);
+  }
+});
+
+test('las reglas leídas son una copia', () => {
+  const guardado = { ...ida(estadoVacio()), reglas: { triptanes: { porDia: 2 } } };
+  const { estado } = leerGuardado(guardado);
+  estado.reglas.triptanes.porDia = 9;
+  assert.equal(guardado.reglas.triptanes.porDia, 2);
 });
 
