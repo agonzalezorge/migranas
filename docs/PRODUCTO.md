@@ -61,6 +61,15 @@ promedios, dentro de "menos de 3". El umbral vive en un solo lugar
 (`UMBRAL` en `core/escala.js`). En las pantallas no queda ninguna mención a
 "sin dolor" o "con dolor".
 
+**RN-12 · La medicación de rescate se cuenta por familia.** Decidido por el
+usuario el 2026-12-12 (D-032): hay tres familias, **antiinflamatorios**,
+**triptanes** y **analgésicos u otros**, las tres columnas del Excel. Cada marca
+es un medicamento aparte, con su nombre, y las de una misma familia **suman
+juntas** en las reglas y en los totales: dos marcas de triptán son dos
+triptanes. La familia la elige el usuario; la app solo la pone sola cuando el
+nombre del medicamento **es** el de una familia (el de cada columna del Excel),
+nunca adivinando por una marca. Los crónicos no tienen familia.
+
 **RN-02 · Un día sin anotar no se cuenta como cero, nunca.** Dicho por el usuario
 el 2026-12-11: *"quiero que se distinga un 0 de un NA al calcular promedios; los
 días sin dato no deben incluirse en los denominadores"*.
@@ -147,7 +156,7 @@ importación no pueda conocer.
 | # | Caso | Estado |
 |---|---|---|
 | CU-01 | Anotar el nivel de dolor del día | **Hecho** (v0.6.0; comentario y etiquetas, v0.16.0; varios horarios, v0.23.0) |
-| CU-02 | Anotar una toma de medicación de rescate | **Hecho** (v0.8.0) |
+| CU-02 | Anotar una toma de medicación de rescate | **Hecho** (v0.8.0; familias, v0.24.0) |
 | CU-03 | Marcar un tratamiento crónico por período | **Hecho** (v0.12.0) |
 | CU-04 | Escribir el comentario del día | **Hecho** (v0.16.0) |
 | CU-05 | Ver el mes: calendario y resumen | **Hecho** (v0.10.0; el bloque de medicación, v0.13.0) |
@@ -217,6 +226,11 @@ a cuatro horas de distancia no son lo mismo que dos tomas juntas.
 Las tomas que vienen del Excel **no tienen hora** (RN-10): el modelo de datos
 tiene que aceptar una toma sin hora, y toda pantalla que ordene o agrupe por hora
 tiene que saber qué hacer con ellas.
+
+**Las familias** (RN-12): cada medicamento de rescate va en una familia, que se
+elige en Tratamientos. Uno escrito por primera vez queda sin familia, y se avisa
+en ese momento; en Tratamientos aparece primero, con la cuenta de cuántos no
+tienen familia.
 
 ### CU-03 — Marcar un tratamiento crónico por período
 

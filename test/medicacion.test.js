@@ -4,8 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { estadoVacio, agregarToma, agregarTratamiento, fijarMaximoMensual } from '../src/core/modelo.js';
-import { medicacionDelMes, fijarElMaximo } from '../src/core/medicacion.js';
+import { estadoVacio, agregarToma, agregarTratamiento, fijarMaximoMensual, fijarFamilia } from '../src/core/modelo.js';
+import { medicacionDelMes, fijarElMaximo, rescatePorFamilia, elegirFamilia } from '../src/core/medicacion.js';
 import { dibujarMes } from '../src/ui/pantallas/mes.js';
 import { dibujarInicio } from '../src/ui/pantallas/inicio.js';
 
@@ -182,3 +182,33 @@ test('la pantalla del mes recibe el mensaje, el formulario y si se puede editar'
   assert.match(html, /value="77"/);
   assert.match(html, /data-enviar="maximo-remedio a" disabled>/);
 });
+
+// ── Familias (T-024) ──
+
+test('el rescate por familia: primero los sin familia, después las familias en su orden, por nombre', () => {
+  let e = tomas(['2026-12-01', 'Remedio Z'], ['2026-12-01', 'Triptanes'], ['2026-12-01', 'remedio b'], ['2026-12-01', 'Remedio A']);
+  e = agregarTratamiento(e, { medicamento: 'Crónico B', dosis: '1', inicio: '2026-12-01' }).estado;
+  e = fijarFamilia(e, 'Remedio Z', 'antiinflamatorios').estado;
+  e = fijarFamilia(e, 'Remedio A', 'triptanes').estado;
+  assert.deepEqual(rescatePorFamilia(e), [
+    { familia: null, nombre: 'Sin familia', medicamentos: ['remedio b'] },
+    { familia: 'antiinflamatorios', nombre: 'Antiinflamatorios', medicamentos: ['Remedio Z'] },
+    { familia: 'triptanes', nombre: 'Triptanes', medicamentos: ['Remedio A', 'Triptanes'] },
+  ], 'sin grupos vacíos, y sin el crónico');
+  assert.deepEqual(rescatePorFamilia(estadoVacio()), []);
+  // Por nombre como se lee, sin que las mayúsculas o las tildes manden.
+  const orden = tomas(['2026-12-01', 'Ñandú'], ['2026-12-01', 'beta'], ['2026-12-01', 'Ácido'], ['2026-12-01', 'Cero']);
+  assert.deepEqual(rescatePorFamilia(orden)[0].medicamentos, ['Ácido', 'beta', 'Cero', 'Ñandú']);
+});
+
+test('elegir la familia dice adónde fue; vacío es sin familia', () => {
+  const e = tomas(['2026-12-01', 'Remedio A']);
+  const r = elegirFamilia(e, 'remedio a', 'triptanes');
+  assert.equal(r.aviso, '"Remedio A" pasó a Triptanes.');
+  assert.equal(r.estado.medicamentos[0].familia, 'triptanes');
+  const sin = elegirFamilia(r.estado, 'Remedio A', '');
+  assert.equal(sin.aviso, '"Remedio A" quedó sin familia.');
+  assert.equal(sin.estado.medicamentos[0].familia, null);
+  assert.equal(elegirFamilia(e, 'Remedio A', 'opioides').ok, false);
+});
+

@@ -13,7 +13,9 @@
 // una toma, perder las horas. Junto a su aviso, la pantalla ofrece deshacerlo
 // (CU-13, D-021). Los demás se corrigen con otro toque.
 
-import { anotarDia, borrarDia, agregarToma, borrarToma, describirHorario } from './modelo.js';
+import {
+  anotarDia, borrarDia, agregarToma, borrarToma, describirHorario, buscarMedicamento, nombreDeFamilia,
+} from './modelo.js';
 import { SIN_DOLOR } from './escala.js';
 import { sumarDias } from './fechas.js';
 import { normalizar } from './texto.js';
@@ -223,6 +225,16 @@ export function anotarToma(estado, fecha, { hora, cantidad, medicamento }) {
   }
   const resultado = agregarToma(estado, { fecha, hora: hora || null, medicamento, cantidad: unidades });
   if (!resultado.ok) return resultado;
+  // Un medicamento escrito por primera vez entra al catálogo. Si su nombre no
+  // es el de una familia, queda sin familia, y eso se dice ahora: sin familia
+  // no suma con las otras marcas en las reglas ni en los totales (T-024).
+  if (buscarMedicamento(estado, medicamento) === null) {
+    const nuevo = buscarMedicamento(resultado.estado, medicamento);
+    const aviso = nuevo.familia === null
+      ? `"${nuevo.nombre}" es nuevo en tu lista. Elegí su familia en Tratamientos, así suma con las otras marcas.`
+      : `"${nuevo.nombre}" es nuevo en tu lista, en la familia ${nombreDeFamilia(nuevo.familia)}.`;
+    return { ok: true, estado: resultado.estado, aviso };
+  }
   return { ok: true, estado: resultado.estado, aviso: null };
 }
 

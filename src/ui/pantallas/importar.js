@@ -10,6 +10,7 @@
 import { escapar } from '../../core/html.js';
 import { formatearFechaCorta, formatearFechaLarga } from '../../core/fechas.js';
 import { planDeImportacion, cuantos } from '../../core/importar.js';
+import { nombreDeFamilia } from '../../core/modelo.js';
 import { dibujarMensaje } from './mensaje.js';
 
 /**
@@ -78,9 +79,14 @@ function dibujarPrevia(estado, { nombre, error, interpretado }) {
   if (plan.recodificacion.some((t) => t.porValor.some((n) => n > 0))) partes.push(tablaDeRecodificacion(plan));
   if (plan.escalaNueva.some((n) => n > 0)) partes.push(escalaNueva(plan.escalaNueva));
   if (plan.porMedicamento.length > 0) {
+    // La familia que toma cada columna, si todavía no tenía una (T-024).
+    const familia = (nombre) => {
+      const clave = plan.familias.find((f) => f.medicamento === nombre)?.familia;
+      return clave ? `, en la familia ${escapar(nombreDeFamilia(clave))}` : '';
+    };
     partes.push(`<p>Las tomas entran una por cada unidad anotada, con el nombre de su columna:</p>
         <ul class="cuentas">${plan.porMedicamento.map((m) => `<li>${escapar(m.medicamento)}: ${escapar(cuantos(m.tomas, 'toma', 'tomas'))}
-          en ${escapar(cuantos(m.dias, 'día', 'días'))}</li>`).join('')}</ul>`);
+          en ${escapar(cuantos(m.dias, 'día', 'días'))}${familia(m.medicamento)}</li>`).join('')}</ul>`);
   }
   if (plan.comentarios > 0) {
     partes.push(`<p>${escapar(cuantos(plan.comentarios, 'comentario entra', 'comentarios entran'))} tal cual, como comentario de su día.</p>`);

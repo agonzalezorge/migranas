@@ -391,3 +391,16 @@ La regla: **una función que limpia no arregla la forma**. Lo que no tiene la
 forma esperada se deja pasar sin tocar, para que la validación lo diga con su
 nombre. Mirar si es objeto no alcanza: una lista también es un objeto.
 
+## L-035 · El primer `select` de la app llegó sin los estilos de todos
+
+La app no tenía ningún `<select>` hasta T-024. Las reglas de base (la letra que
+se hereda, el alto mínimo de 44 px, el borde) nombraban uno por uno los
+controles que existían —`input`, `button`, `textarea`— y el selector salió con
+la letra del sistema, más chica que todo lo demás. Ningún test lo podía ver; lo
+mostró la captura del recorrido.
+
+La regla: **al agregar un tipo de control nuevo, buscar las reglas que nombran
+a los otros** y sumarlo ahí. Y de paso: los recorridos viejos (T-009) se
+rompieron con la barra de abajo de T-020 porque buscaban la sección de
+importar en la pantalla de inicio; se adaptaron para tocar antes la pestaña.
+

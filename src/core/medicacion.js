@@ -13,7 +13,9 @@
 //
 // No toca el navegador (regla 2).
 
-import { fijarMaximoMensual, buscarMedicamento, sePisan } from './modelo.js';
+import {
+  fijarMaximoMensual, buscarMedicamento, sePisan, fijarFamilia, FAMILIAS, nombreDeFamilia,
+} from './modelo.js';
 import { normalizar } from './texto.js';
 import { mesDe, fechasDelMes } from './mes.js';
 
@@ -76,3 +78,45 @@ export function fijarElMaximo(estado, nombre, texto) {
   if (!resultado.ok) return resultado;
   return { ok: true, estado: resultado.estado, aviso: `Máximo de ${nombre}: ${maximo} ${maximo === 1 ? 'día' : 'días'} por mes.` };
 }
+
+// ── Familias (T-024) ─────────────────────────────────────────────────────────
+
+/**
+ * Los medicamentos de rescate agrupados por familia, para la pantalla de
+ * tratamientos: `[{ familia, nombre, medicamentos: [nombre] }]`.
+ *
+ * **Los que no tienen familia van primero**, con `familia: null`: son los que
+ * piden algo, y al final de la lista no se verían. Después las familias en su
+ * orden; dentro de cada una, por nombre. Una familia sin medicamentos no
+ * aparece.
+ */
+export function rescatePorFamilia(estado) {
+  const rescate = estado.medicamentos.filter((m) => m.tipo === 'rescate');
+  const grupos = [{ familia: null, nombre: 'Sin familia' }, ...FAMILIAS.map((f) => ({ familia: f.clave, nombre: f.nombre }))];
+  return grupos
+    .map((g) => ({
+      ...g,
+      medicamentos: rescate
+        .filter((m) => m.familia === g.familia)
+        .map((m) => m.nombre)
+        .sort((a, b) => normalizar(a).localeCompare(normalizar(b))),
+    }))
+    .filter((g) => g.medicamentos.length > 0);
+}
+
+/**
+ * Lo que pasa al elegir la familia en la pantalla. `valor` es lo que vino del
+ * selector: vacío es "sin familia". Avisa adónde fue, porque el renglón cambia
+ * de grupo y deja de estar donde se lo tocó.
+ */
+export function elegirFamilia(estado, nombre, valor) {
+  const familia = valor === '' ? null : valor;
+  const resultado = fijarFamilia(estado, nombre, familia);
+  if (!resultado.ok) return resultado;
+  const medicamento = buscarMedicamento(resultado.estado, nombre);
+  const aviso = familia === null
+    ? `"${medicamento.nombre}" quedó sin familia.`
+    : `"${medicamento.nombre}" pasó a ${nombreDeFamilia(familia)}.`;
+  return { ok: true, estado: resultado.estado, aviso };
+}
+

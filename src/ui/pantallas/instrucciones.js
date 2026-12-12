@@ -95,6 +95,11 @@ export function dibujarInstrucciones() {
         mismo que dos juntas. Si anotás un día pasado y no te acordás la hora,
         dejala vacía.</p>
         <p>Para sacar una toma, <strong>Quitar</strong>.</p>
+        <p><strong>Las familias</strong>: cada medicamento va en una de tres,
+        antiinflamatorios, triptanes o analgésicos u otros. Cada marca se anota
+        aparte, y las de una misma familia suman juntas. Se eligen en la pestaña
+        Tratamientos; uno nuevo queda sin familia hasta que elijas una, y la
+        app te lo recuerda.</p>
       `)}
 
       ${seccion('5 · Los tratamientos crónicos', `

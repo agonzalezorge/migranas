@@ -112,7 +112,7 @@ queda la versión anterior— y sirve `public/` con las cabeceras de
 
 ```js
 {
-  version: 2,
+  version: 3,
   dias: {
     '2026-12-10': { nivel: 0 },                               // nivel 0
     '2026-12-11': { nivel: 3,
@@ -123,7 +123,8 @@ queda la versión anterior— y sirve `public/` con las cabeceras de
   },
   tomas:        [{ id, fecha, hora: 'HH:MM' | null, medicamento, cantidad }],
   tratamientos: [{ id, medicamento, dosis, inicio, fin: fecha | null }],
-  medicamentos: [{ nombre, tipo: 'rescate' | 'crónico', maximoMensual: n | null }],
+  medicamentos: [{ nombre, tipo: 'rescate' | 'crónico', maximoMensual: n | null,
+                  familia: 'antiinflamatorios' | 'triptanes' | 'analgesicos' | null }],
   sintomas:     ['…'],                 // el catálogo de botones (D-016)
   siguienteId:  n,
 }
@@ -134,6 +135,12 @@ queda la versión anterior— y sirve `public/` con las cabeceras de
 —del teléfono o de un respaldo—, y el par viejo pasa a ser el único horario.
 La conversión vive en la lectura y no en un paso aparte: así hay un solo camino
 por el que entra cualquier dato guardado.
+
+**La forma 3 (T-024)**: cada medicamento tiene `familia` (las tres de
+`FAMILIAS`, en `core/modelo.js`, o `null`; los crónicos siempre `null`). Uno
+guardado antes no la trae y se lee como sin familia, salvo que su nombre sea el
+de una familia. La versión sube aunque la conversión sea agregar un campo: una
+app de la forma 2 no lo conoce, y al guardar lo borraría (D-037).
 
 
 Las operaciones (`anotarDia`, `agregarToma`, `cambiarDosis`, …) reciben un

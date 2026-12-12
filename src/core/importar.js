@@ -21,7 +21,7 @@
 import { esFecha, diaDeLaSemana, formatearFechaNumerica } from './fechas.js';
 import { esNivel, esEscalaVieja, recodificar } from './escala.js';
 import { normalizar } from './texto.js';
-import { anotarDia, agregarToma } from './modelo.js';
+import { anotarDia, agregarToma, buscarMedicamento, fijarFamilia } from './modelo.js';
 
 /**
  * El año de todas las hojas. El Excel no tiene columna de año (PRODUCTO §10):
@@ -41,6 +41,13 @@ const DIAS_DE_LA_SEMANA = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 
 
 /** Las columnas de medicamentos: cada una es una categoría de rescate. */
 const COLUMNAS_DE_TOMAS = ['E', 'F', 'G'];
+
+/**
+ * La familia de cada columna, en el mismo orden (T-024). Va por la posición y
+ * no por lo que dice el encabezado: el encabezado se puede haber escrito de
+ * otra forma en alguna hoja, y la columna sigue siendo la misma.
+ */
+const FAMILIA_DE_COLUMNA = ['antiinflamatorios', 'triptanes', 'analgesicos'];
 
 /** Las filas del pie de cada hoja, por lo que dice su columna B. */
 const PIE = { promedio: 'promedio', 'total dias': 'dias', 'total consumos': 'consumos' };
@@ -72,13 +79,14 @@ function entero(valor) {
  *     avisos:      [texto],
  *     contraste:   [{ hoja, diferencias: [texto] }],
  *     hojasLeidas: número,
+ *     familias:    { nombre de columna: familia },
  *   }
  *
  * `nivel` es el número **tal como se anotó**, sin recodificar, o `null` si la
  * celda estaba vacía: un blanco es un día sin anotar, nunca un cero (RN-02).
  */
 export function interpretarLibro(hojas, hoy) {
-  const resultado = { filas: [], descartadas: [], avisos: [], contraste: [], hojasLeidas: 0 };
+  const resultado = { filas: [], descartadas: [], avisos: [], contraste: [], hojasLeidas: 0, familias: {} };
   const vistas = new Map();
 
   for (const hoja of hojas) {
@@ -97,6 +105,7 @@ export function interpretarLibro(hojas, hoy) {
     resultado.hojasLeidas += 1;
 
     const medicamentos = COLUMNAS_DE_TOMAS.map((c) => texto(encabezado.get(c)));
+    for (const [i, nombre] of medicamentos.entries()) resultado.familias[nombre] = FAMILIA_DE_COLUMNA[i];
     const pie = {};
     const deLaHoja = [];
     const numeros = [...hoja.filas.keys()].filter((n) => n > 1).sort((a, b) => a - b);
@@ -316,8 +325,18 @@ export function planDeImportacion(estado, interpretado) {
     }
   }
 
+  // Cada columna entra en su familia, si el medicamento todavía no tiene una:
+  // la que eligió el usuario en la app no se toca (D-023). Toda toma viene de
+  // una columna, así que todo medicamento de acá tiene la suya.
+  const familias = [];
+  for (const medicamento of new Set(tomas.map((t) => t.medicamento))) {
+    const enLaApp = buscarMedicamento(estado, medicamento);
+    if (enLaApp === null || enLaApp.familia === null) familias.push({ medicamento, familia: interpretado.familias[medicamento] });
+  }
+
   const fechas = [...dias.map((d) => d.fecha), ...tomas.map((t) => t.fecha)].sort();
   return {
+    familias,
     dias,
     tomas,
     yaAnotados,
@@ -374,6 +393,10 @@ export function aplicarImportacion(estado, interpretado, hoy) {
     if (!resultado.ok) return { ok: false, errores: [`No se importó nada. Una toma del ${formatearFechaNumerica(toma.fecha)}: ${resultado.errores.join(' ')}`] };
     nuevo = resultado.estado;
   }
+
+  // No puede fallar: las tomas de arriba ya pusieron cada medicamento en el
+  // catálogo como de rescate, y la familia es una de las tres.
+  for (const { medicamento, familia } of plan.familias) nuevo = fijarFamilia(nuevo, medicamento, familia).estado;
 
   const recodifico = plan.dias.some((d) => 'nivelOriginal' in d.dia);
   if (recodifico && !estado.recodificadoEl) nuevo = { ...nuevo, recodificadoEl: hoy };

@@ -7,6 +7,7 @@
 //   tomas          cada vez que se tomó un medicamento de rescate
 //   tratamientos   un medicamento crónico en una dosis, durante un período
 //   medicamentos   el catálogo: nombre, si es de rescate o crónico, su máximo
+//                  y, los de rescate, su familia
 //   síntomas       el catálogo de los botones de síntomas
 //
 // ── Cómo se escribe ──────────────────────────────────────────────────────────
@@ -27,13 +28,52 @@ import { normalizar } from './texto.js';
  * La versión de la forma de los datos. Sube cuando la forma cambia, y la lectura
  * (T-003) usa este número para saber qué migración aplicar a un estado viejo.
  */
-export const VERSION_DEL_MODELO = 2;
+export const VERSION_DEL_MODELO = 3;
 // 1 → 2 (T-023): las dos horas sueltas del día (`horaInicio`, `horaFin`) pasan a
 // ser una lista de horarios, `horarios: [{ inicio, fin }]`, para poder anotar
 // dos dolores separados en un mismo día. La lectura convierte lo viejo.
+// 2 → 3 (T-024): cada medicamento tiene `familia`. Lo de antes no la trae y se
+// lee como sin familia; la versión sube para que una app de antes, que no la
+// conoce, no la borre al guardar encima (D-037).
 
 /** Los dos tipos de medicamento. Separados porque se cuentan distinto (CU-03). */
 export const TIPOS_DE_MEDICAMENTO = ['rescate', 'crónico'];
+
+/**
+ * Las familias de la medicación de rescate (T-024, decidido por el usuario el
+ * 2026-12-12). Cada marca es un medicamento aparte, y todas las de una familia
+ * **suman juntas** en las reglas y en los totales: dos marcas de triptán son
+ * dos triptanes.
+ *
+ * Son las tres columnas del Excel de origen, en su orden: la tercera decía
+ * "Analgésicos u otro", y por eso se llama así, para que lo que no es ni
+ * antiinflamatorio ni triptán tenga dónde ir.
+ *
+ * `nombres` son los nombres de medicamento que **son** la familia: un
+ * medicamento llamado "Triptanes" es el de la columna del Excel, no una marca,
+ * y nace con su familia puesta. No es adivinar una marca: es leer el nombre de
+ * la familia escrito como tal.
+ */
+export const FAMILIAS = [
+  { clave: 'antiinflamatorios', nombre: 'Antiinflamatorios', nombres: ['antiinflamatorio', 'antiinflamatorios'] },
+  { clave: 'triptanes', nombre: 'Triptanes', nombres: ['triptan', 'triptanes'] },
+  {
+    clave: 'analgesicos',
+    nombre: 'Analgésicos u otros',
+    nombres: ['analgesico', 'analgesicos', 'analgesico u otro', 'analgesicos u otro', 'analgesicos u otros'],
+  },
+];
+
+/** El nombre para mostrar de una familia, o `null` si la clave no es una. */
+export function nombreDeFamilia(clave) {
+  return FAMILIAS.find((f) => f.clave === clave)?.nombre ?? null;
+}
+
+/** La familia cuyo nombre es este, escrito como sea (RN-03), o `null`. */
+export function familiaPorNombre(nombre) {
+  const clave = normalizar(nombre);
+  return FAMILIAS.find((f) => f.nombres.includes(clave))?.clave ?? null;
+}
 
 /**
  * El estado de alguien que todavía no anotó nada.
@@ -359,7 +399,8 @@ function asegurarMedicamento(estado, nombre, tipo) {
     }
     return exito(estado, { medicamento: existente });
   }
-  const medicamento = { nombre: nombre.trim(), tipo, maximoMensual: null };
+  const familia = tipo === 'rescate' ? familiaPorNombre(nombre) : null;
+  const medicamento = { nombre: nombre.trim(), tipo, maximoMensual: null, familia };
   return exito({ ...estado, medicamentos: [...estado.medicamentos, medicamento] }, { medicamento });
 }
 
@@ -378,6 +419,21 @@ export function fijarMaximoMensual(estado, nombre, maximo) {
   return exito({
     ...estado,
     medicamentos: estado.medicamentos.map((m) => (m === medicamento ? { ...m, maximoMensual: maximo } : m)),
+  });
+}
+
+/**
+ * Pone un medicamento de rescate en una familia, o lo saca con `null`. Solo los
+ * de rescate tienen familia: los crónicos no se cuentan como consumos.
+ */
+export function fijarFamilia(estado, nombre, familia) {
+  const medicamento = buscarMedicamento(estado, nombre);
+  if (!medicamento) return fallo([`"${nombre}" no está en el catálogo.`]);
+  if (medicamento.tipo !== 'rescate') return fallo([`"${medicamento.nombre}" es un medicamento crónico: solo los de rescate tienen familia.`]);
+  if (familia !== null && nombreDeFamilia(familia) === null) return fallo([`"${familia}" no es una familia.`]);
+  return exito({
+    ...estado,
+    medicamentos: estado.medicamentos.map((m) => (m === medicamento ? { ...m, familia } : m)),
   });
 }
 

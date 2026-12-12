@@ -235,9 +235,9 @@ body {
   color: var(--texto-suave);
 }
 
-input, button, textarea { font: inherit; }
+input, button, textarea, select { font: inherit; }
 
-input[type="date"], input[type="time"], input[type="text"], textarea {
+input[type="date"], input[type="time"], input[type="text"], textarea, select {
   min-height: 2.75rem;
   padding: 0.375rem 0.625rem;
   border: 1px solid var(--borde);
@@ -673,6 +673,37 @@ input[type="number"] {
 .previa details.fechas { margin: 0 0 0.5rem; }
 .previa details.fechas summary { cursor: pointer; color: var(--acento); }
 
+/* ── Medicación de rescate por familia (T-024) ────────────────────────────── */
+
+/* Lo que pide algo se marca con el acento, no con rojo: no es una alarma
+   (RN-05), es un dato que falta. */
+.rescate .pendiente {
+  border-left: 4px solid var(--acento);
+  padding-left: 0.5rem;
+  font-weight: 600;
+}
+
+.marcas { list-style: none; padding: 0; margin: 0; }
+/* Dos columnas fijas: el nombre se parte en renglones si es largo, y el
+   selector queda siempre a la derecha, a la misma altura en todos. */
+.marcas li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.375rem 0;
+  border-bottom: 1px solid var(--borde);
+}
+.marcas li:last-child { border-bottom: 0; }
+.marcas .nombre { overflow-wrap: break-word; min-width: 0; }
+.marcas select { max-width: 11rem; }
+
+/* En un teléfono angosto, dos columnas parten los nombres a mitad de palabra:
+   el selector va abajo, en todos los renglones igual. */
+@media (max-width: 359px) {
+  .marcas li { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
+}
+
 /* ── Tratamientos crónicos (CU-03) ─────────────────────────────────────────── */
 
 .grupo + .grupo { margin-top: 1rem; }
@@ -944,7 +975,7 @@ html { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0)); }
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.23.0";
+globalThis.__MIGRANAS_VERSION__ = "0.24.0";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.
@@ -1212,6 +1243,7 @@ function escapar(texto) {
 //   tomas          cada vez que se tomó un medicamento de rescate
 //   tratamientos   un medicamento crónico en una dosis, durante un período
 //   medicamentos   el catálogo: nombre, si es de rescate o crónico, su máximo
+//                  y, los de rescate, su familia
 //   síntomas       el catálogo de los botones de síntomas
 //
 // ── Cómo se escribe ──────────────────────────────────────────────────────────
@@ -1230,13 +1262,52 @@ function escapar(texto) {
  * La versión de la forma de los datos. Sube cuando la forma cambia, y la lectura
  * (T-003) usa este número para saber qué migración aplicar a un estado viejo.
  */
-const VERSION_DEL_MODELO = 2;
+const VERSION_DEL_MODELO = 3;
 // 1 → 2 (T-023): las dos horas sueltas del día (`horaInicio`, `horaFin`) pasan a
 // ser una lista de horarios, `horarios: [{ inicio, fin }]`, para poder anotar
 // dos dolores separados en un mismo día. La lectura convierte lo viejo.
+// 2 → 3 (T-024): cada medicamento tiene `familia`. Lo de antes no la trae y se
+// lee como sin familia; la versión sube para que una app de antes, que no la
+// conoce, no la borre al guardar encima (D-037).
 
 /** Los dos tipos de medicamento. Separados porque se cuentan distinto (CU-03). */
 const TIPOS_DE_MEDICAMENTO = ['rescate', 'crónico'];
+
+/**
+ * Las familias de la medicación de rescate (T-024, decidido por el usuario el
+ * 2026-12-12). Cada marca es un medicamento aparte, y todas las de una familia
+ * **suman juntas** en las reglas y en los totales: dos marcas de triptán son
+ * dos triptanes.
+ *
+ * Son las tres columnas del Excel de origen, en su orden: la tercera decía
+ * "Analgésicos u otro", y por eso se llama así, para que lo que no es ni
+ * antiinflamatorio ni triptán tenga dónde ir.
+ *
+ * `nombres` son los nombres de medicamento que **son** la familia: un
+ * medicamento llamado "Triptanes" es el de la columna del Excel, no una marca,
+ * y nace con su familia puesta. No es adivinar una marca: es leer el nombre de
+ * la familia escrito como tal.
+ */
+const FAMILIAS = [
+  { clave: 'antiinflamatorios', nombre: 'Antiinflamatorios', nombres: ['antiinflamatorio', 'antiinflamatorios'] },
+  { clave: 'triptanes', nombre: 'Triptanes', nombres: ['triptan', 'triptanes'] },
+  {
+    clave: 'analgesicos',
+    nombre: 'Analgésicos u otros',
+    nombres: ['analgesico', 'analgesicos', 'analgesico u otro', 'analgesicos u otro', 'analgesicos u otros'],
+  },
+];
+
+/** El nombre para mostrar de una familia, o `null` si la clave no es una. */
+function nombreDeFamilia(clave) {
+  return FAMILIAS.find((f) => f.clave === clave)?.nombre ?? null;
+}
+
+/** La familia cuyo nombre es este, escrito como sea (RN-03), o `null`. */
+function familiaPorNombre(nombre) {
+  const clave = normalizar(nombre);
+  return FAMILIAS.find((f) => f.nombres.includes(clave))?.clave ?? null;
+}
 
 /**
  * El estado de alguien que todavía no anotó nada.
@@ -1562,7 +1633,8 @@ function asegurarMedicamento(estado, nombre, tipo) {
     }
     return exito(estado, { medicamento: existente });
   }
-  const medicamento = { nombre: nombre.trim(), tipo, maximoMensual: null };
+  const familia = tipo === 'rescate' ? familiaPorNombre(nombre) : null;
+  const medicamento = { nombre: nombre.trim(), tipo, maximoMensual: null, familia };
   return exito({ ...estado, medicamentos: [...estado.medicamentos, medicamento] }, { medicamento });
 }
 
@@ -1581,6 +1653,21 @@ function fijarMaximoMensual(estado, nombre, maximo) {
   return exito({
     ...estado,
     medicamentos: estado.medicamentos.map((m) => (m === medicamento ? { ...m, maximoMensual: maximo } : m)),
+  });
+}
+
+/**
+ * Pone un medicamento de rescate en una familia, o lo saca con `null`. Solo los
+ * de rescate tienen familia: los crónicos no se cuentan como consumos.
+ */
+function fijarFamilia(estado, nombre, familia) {
+  const medicamento = buscarMedicamento(estado, nombre);
+  if (!medicamento) return fallo([`"${nombre}" no está en el catálogo.`]);
+  if (medicamento.tipo !== 'rescate') return fallo([`"${medicamento.nombre}" es un medicamento crónico: solo los de rescate tienen familia.`]);
+  if (familia !== null && nombreDeFamilia(familia) === null) return fallo([`"${familia}" no es una familia.`]);
+  return exito({
+    ...estado,
+    medicamentos: estado.medicamentos.map((m) => (m === medicamento ? { ...m, familia } : m)),
   });
 }
 
@@ -1839,7 +1926,7 @@ function leerGuardado(guardado) {
       malosMedicamentos.push(`#${i + 1}: "${m.nombre}" está repetido`);
       continue;
     }
-    estado.medicamentos.push({ nombre: m.nombre, tipo: m.tipo, maximoMensual: m.maximoMensual });
+    estado.medicamentos.push({ nombre: m.nombre, tipo: m.tipo, maximoMensual: m.maximoMensual, familia: familiaLeida(m) });
   }
   descartar(malosMedicamentos.length, 'medicamentos', malosMedicamentos);
 
@@ -1957,7 +2044,23 @@ function problemaDeMedicamento(m) {
   if (m.maximoMensual !== null && !(Number.isInteger(m.maximoMensual) && m.maximoMensual >= 1 && m.maximoMensual <= 31)) {
     return `el máximo mensual "${m.maximoMensual}" no es un número de días`;
   }
+  if (m.familia !== undefined && m.familia !== null) {
+    if (nombreDeFamilia(m.familia) === null) return `la familia "${m.familia}" no es una de las tres`;
+    if (m.tipo !== 'rescate') return 'es crónico y tiene familia: solo los de rescate la tienen';
+  }
   return null;
+}
+
+/**
+ * La familia de un medicamento leído. Uno guardado antes de las familias
+ * (forma 2 o anterior) no la trae: si se llama como una familia —el de cada
+ * columna del Excel— queda en ella; si no, sin familia, para que el usuario
+ * la elija. Una familia guardada, aunque sea `null`, no se toca: es lo que
+ * eligió el usuario.
+ */
+function familiaLeida(m) {
+  if (m.familia !== undefined) return m.familia;
+  return m.tipo === 'rescate' ? familiaPorNombre(m.nombre) : null;
 }
 
 /**
@@ -1972,7 +2075,7 @@ function enElCatalogo(estado, nombre, tipo) {
   const existente = estado.medicamentos.find((m) => normalizar(m.nombre) === normalizar(nombre));
   if (!existente) {
     const limpio = nombre.trim();
-    estado.medicamentos.push({ nombre: limpio, tipo, maximoMensual: null });
+    estado.medicamentos.push({ nombre: limpio, tipo, maximoMensual: null, familia: tipo === 'rescate' ? familiaPorNombre(limpio) : null });
     return { nombre: limpio };
   }
   if (existente.tipo !== tipo) return { problema: `"${nombre}" está en el catálogo como ${existente.tipo}, no ${tipo}` };
@@ -2203,6 +2306,16 @@ function anotarToma(estado, fecha, { hora, cantidad, medicamento }) {
   }
   const resultado = agregarToma(estado, { fecha, hora: hora || null, medicamento, cantidad: unidades });
   if (!resultado.ok) return resultado;
+  // Un medicamento escrito por primera vez entra al catálogo. Si su nombre no
+  // es el de una familia, queda sin familia, y eso se dice ahora: sin familia
+  // no suma con las otras marcas en las reglas ni en los totales (T-024).
+  if (buscarMedicamento(estado, medicamento) === null) {
+    const nuevo = buscarMedicamento(resultado.estado, medicamento);
+    const aviso = nuevo.familia === null
+      ? `"${nuevo.nombre}" es nuevo en tu lista. Elegí su familia en Tratamientos, así suma con las otras marcas.`
+      : `"${nuevo.nombre}" es nuevo en tu lista, en la familia ${nombreDeFamilia(nuevo.familia)}.`;
+    return { ok: true, estado: resultado.estado, aviso };
+  }
   return { ok: true, estado: resultado.estado, aviso: null };
 }
 
@@ -2530,6 +2643,13 @@ const DIAS_DE_LA_SEMANA = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 
 /** Las columnas de medicamentos: cada una es una categoría de rescate. */
 const COLUMNAS_DE_TOMAS = ['E', 'F', 'G'];
 
+/**
+ * La familia de cada columna, en el mismo orden (T-024). Va por la posición y
+ * no por lo que dice el encabezado: el encabezado se puede haber escrito de
+ * otra forma en alguna hoja, y la columna sigue siendo la misma.
+ */
+const FAMILIA_DE_COLUMNA = ['antiinflamatorios', 'triptanes', 'analgesicos'];
+
 /** Las filas del pie de cada hoja, por lo que dice su columna B. */
 const PIE = { promedio: 'promedio', 'total dias': 'dias', 'total consumos': 'consumos' };
 
@@ -2560,13 +2680,14 @@ function entero(valor) {
  *     avisos:      [texto],
  *     contraste:   [{ hoja, diferencias: [texto] }],
  *     hojasLeidas: número,
+ *     familias:    { nombre de columna: familia },
  *   }
  *
  * `nivel` es el número **tal como se anotó**, sin recodificar, o `null` si la
  * celda estaba vacía: un blanco es un día sin anotar, nunca un cero (RN-02).
  */
 function interpretarLibro(hojas, hoy) {
-  const resultado = { filas: [], descartadas: [], avisos: [], contraste: [], hojasLeidas: 0 };
+  const resultado = { filas: [], descartadas: [], avisos: [], contraste: [], hojasLeidas: 0, familias: {} };
   const vistas = new Map();
 
   for (const hoja of hojas) {
@@ -2585,6 +2706,7 @@ function interpretarLibro(hojas, hoy) {
     resultado.hojasLeidas += 1;
 
     const medicamentos = COLUMNAS_DE_TOMAS.map((c) => texto(encabezado.get(c)));
+    for (const [i, nombre] of medicamentos.entries()) resultado.familias[nombre] = FAMILIA_DE_COLUMNA[i];
     const pie = {};
     const deLaHoja = [];
     const numeros = [...hoja.filas.keys()].filter((n) => n > 1).sort((a, b) => a - b);
@@ -2804,8 +2926,18 @@ function planDeImportacion(estado, interpretado) {
     }
   }
 
+  // Cada columna entra en su familia, si el medicamento todavía no tiene una:
+  // la que eligió el usuario en la app no se toca (D-023). Toda toma viene de
+  // una columna, así que todo medicamento de acá tiene la suya.
+  const familias = [];
+  for (const medicamento of new Set(tomas.map((t) => t.medicamento))) {
+    const enLaApp = buscarMedicamento(estado, medicamento);
+    if (enLaApp === null || enLaApp.familia === null) familias.push({ medicamento, familia: interpretado.familias[medicamento] });
+  }
+
   const fechas = [...dias.map((d) => d.fecha), ...tomas.map((t) => t.fecha)].sort();
   return {
+    familias,
     dias,
     tomas,
     yaAnotados,
@@ -2862,6 +2994,10 @@ function aplicarImportacion(estado, interpretado, hoy) {
     if (!resultado.ok) return { ok: false, errores: [`No se importó nada. Una toma del ${formatearFechaNumerica(toma.fecha)}: ${resultado.errores.join(' ')}`] };
     nuevo = resultado.estado;
   }
+
+  // No puede fallar: las tomas de arriba ya pusieron cada medicamento en el
+  // catálogo como de rescate, y la familia es una de las tres.
+  for (const { medicamento, familia } of plan.familias) nuevo = fijarFamilia(nuevo, medicamento, familia).estado;
 
   const recodifico = plan.dias.some((d) => 'nivelOriginal' in d.dia);
   if (recodifico && !estado.recodificadoEl) nuevo = { ...nuevo, recodificadoEl: hoy };
@@ -3127,6 +3263,47 @@ function fijarElMaximo(estado, nombre, texto) {
   const resultado = fijarMaximoMensual(estado, nombre, maximo);
   if (!resultado.ok) return resultado;
   return { ok: true, estado: resultado.estado, aviso: `Máximo de ${nombre}: ${maximo} ${maximo === 1 ? 'día' : 'días'} por mes.` };
+}
+
+// ── Familias (T-024) ─────────────────────────────────────────────────────────
+
+/**
+ * Los medicamentos de rescate agrupados por familia, para la pantalla de
+ * tratamientos: `[{ familia, nombre, medicamentos: [nombre] }]`.
+ *
+ * **Los que no tienen familia van primero**, con `familia: null`: son los que
+ * piden algo, y al final de la lista no se verían. Después las familias en su
+ * orden; dentro de cada una, por nombre. Una familia sin medicamentos no
+ * aparece.
+ */
+function rescatePorFamilia(estado) {
+  const rescate = estado.medicamentos.filter((m) => m.tipo === 'rescate');
+  const grupos = [{ familia: null, nombre: 'Sin familia' }, ...FAMILIAS.map((f) => ({ familia: f.clave, nombre: f.nombre }))];
+  return grupos
+    .map((g) => ({
+      ...g,
+      medicamentos: rescate
+        .filter((m) => m.familia === g.familia)
+        .map((m) => m.nombre)
+        .sort((a, b) => normalizar(a).localeCompare(normalizar(b))),
+    }))
+    .filter((g) => g.medicamentos.length > 0);
+}
+
+/**
+ * Lo que pasa al elegir la familia en la pantalla. `valor` es lo que vino del
+ * selector: vacío es "sin familia". Avisa adónde fue, porque el renglón cambia
+ * de grupo y deja de estar donde se lo tocó.
+ */
+function elegirFamilia(estado, nombre, valor) {
+  const familia = valor === '' ? null : valor;
+  const resultado = fijarFamilia(estado, nombre, familia);
+  if (!resultado.ok) return resultado;
+  const medicamento = buscarMedicamento(resultado.estado, nombre);
+  const aviso = familia === null
+    ? `"${medicamento.nombre}" quedó sin familia.`
+    : `"${medicamento.nombre}" pasó a ${nombreDeFamilia(familia)}.`;
+  return { ok: true, estado: resultado.estado, aviso };
 }
 
 // ── src/core/evolucion.js ───────────────────────────────────────
@@ -4533,6 +4710,7 @@ const capitalizar = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
 
 
 
+
 /**
  * @param {object} datos
  * @param {object} datos.estado
@@ -4599,9 +4777,14 @@ function dibujarPrevia(estado, { nombre, error, interpretado }) {
   if (plan.recodificacion.some((t) => t.porValor.some((n) => n > 0))) partes.push(tablaDeRecodificacion(plan));
   if (plan.escalaNueva.some((n) => n > 0)) partes.push(escalaNueva(plan.escalaNueva));
   if (plan.porMedicamento.length > 0) {
+    // La familia que toma cada columna, si todavía no tenía una (T-024).
+    const familia = (nombre) => {
+      const clave = plan.familias.find((f) => f.medicamento === nombre)?.familia;
+      return clave ? `, en la familia ${escapar(nombreDeFamilia(clave))}` : '';
+    };
     partes.push(`<p>Las tomas entran una por cada unidad anotada, con el nombre de su columna:</p>
         <ul class="cuentas">${plan.porMedicamento.map((m) => `<li>${escapar(m.medicamento)}: ${escapar(cuantos(m.tomas, 'toma', 'tomas'))}
-          en ${escapar(cuantos(m.dias, 'día', 'días'))}</li>`).join('')}</ul>`);
+          en ${escapar(cuantos(m.dias, 'día', 'días'))}${familia(m.medicamento)}</li>`).join('')}</ul>`);
   }
   if (plan.comentarios > 0) {
     partes.push(`<p>${escapar(cuantos(plan.comentarios, 'comentario entra', 'comentarios entran'))} tal cual, como comentario de su día.</p>`);
@@ -4716,13 +4899,15 @@ function fechasSueltas(fechas) {
 
 
 
+
+
 /**
  * @param {object} datos
  * @param {string} datos.hoy
  * @param {object} datos.estado
  * @param {boolean} datos.editable
  * @param {object|null} datos.mensaje     `{ tipo, texto, lugar, deshacer }`; `lugar` es
- *   'tratamientos', 'nuevo-tratamiento' o `periodo-<id>`
+ *   'familias', 'tratamientos', 'nuevo-tratamiento' o `periodo-<id>`
  * @param {object|null} datos.formulario  `{ cual, valores }`: lo escrito en un formulario
  *   que dio error, para volver a mostrarlo abierto y lleno
  */
@@ -4735,6 +4920,7 @@ function dibujarTratamientos({ hoy, estado, editable, mensaje = null, formulario
     : grupos.map((g) => dibujarGrupo(g, { enLugar, formulario, apagado, estado, hoy })).join('');
 
   return `
+    ${tarjetaDeRescate({ estado, apagado, mensaje: enLugar('familias') })}
     <section class="tarjeta tratamientos" id="tratamientos">
       <h2>Tratamientos crónicos</h2>
       <p class="suave">Lo que tomás todos los días, aunque no duela. Cada dosis es un período:
@@ -4747,6 +4933,46 @@ function dibujarTratamientos({ hoy, estado, editable, mensaje = null, formulario
     </section>
     ${tarjetaNuevo({ estado, enLugar, formulario, apagado })}
     ${tarjetaDeComentarios(comentariosDelRegistro(estado))}`;
+}
+
+/**
+ * La medicación de rescate por familia (T-024). Cada marca es un medicamento
+ * aparte, y se elige en qué familia va: las de una misma familia suman juntas.
+ * Los que todavía no tienen familia van primero y se dice cuántos son.
+ */
+function tarjetaDeRescate({ estado, apagado, mensaje }) {
+  const grupos = rescatePorFamilia(estado);
+  const sinFamilia = grupos.find((g) => g.familia === null)?.medicamentos.length ?? 0;
+  const pendientes = sinFamilia === 0 ? '' : `
+      <p class="pendiente">${sinFamilia === 1 ? 'Uno no tiene familia' : `${sinFamilia} no tienen familia`}:
+      elegí una, así suma${sinFamilia === 1 ? '' : 'n'} con las otras marcas.</p>`;
+  const lista = grupos.length === 0
+    ? '<p>Todavía no hay ninguno. Aparecen acá la primera vez que anotás una toma en el Día.</p>'
+    : grupos.map((g) => `
+      <div class="grupo">
+        <h3>${escapar(g.nombre)}</h3>
+        <ul class="marcas">${g.medicamentos.map((nombre) => marca(nombre, g.familia, apagado)).join('')}
+        </ul>
+      </div>`).join('');
+  return `
+    <section class="tarjeta rescate" id="rescate">
+      <h2>Medicación de rescate</h2>
+      <p class="suave">Cada marca va en su familia, y las de una misma familia suman juntas:
+      dos triptanes distintos son dos triptanes.</p>${pendientes}
+      ${dibujarMensaje(mensaje)}
+      ${lista}
+    </section>`;
+}
+
+function marca(nombre, familia, apagado) {
+  const opciones = [['', 'Sin familia'], ...FAMILIAS.map((f) => [f.clave, f.nombre])]
+    .map(([clave, texto]) => `<option value="${clave}"${(familia ?? '') === clave ? ' selected' : ''}>${escapar(texto)}</option>`)
+    .join('');
+  return `
+          <li>
+            <span class="nombre">${escapar(nombre)}</span>
+            <select data-cambio="familia" data-nombre="${escapar(nombre)}" aria-label="Familia de ${escapar(nombre)}"${apagado}>${opciones}</select>
+          </li>`;
 }
 
 function dibujarGrupo(grupo, contexto) {
@@ -5431,6 +5657,11 @@ function dibujarInstrucciones() {
         mismo que dos juntas. Si anotás un día pasado y no te acordás la hora,
         dejala vacía.</p>
         <p>Para sacar una toma, <strong>Quitar</strong>.</p>
+        <p><strong>Las familias</strong>: cada medicamento va en una de tres,
+        antiinflamatorios, triptanes o analgésicos u otros. Cada marca se anota
+        aparte, y las de una misma familia suman juntas. Se eligen en la pestaña
+        Tratamientos; uno nuevo queda sin familia hasta que elijas una, y la
+        app te lo recuerda.</p>
       `)}
 
       ${seccion('5 · Los tratamientos crónicos', `
@@ -6299,6 +6530,7 @@ function arrancar() {
     // Un archivo elegido sin tocar el campo (lo pone una herramienta, no una
     // persona) llega por acá.
     if (campo === 'archivo' || campo === 'excel') elegirUnArchivo(evento.target);
+    if (campo === 'familia') aplicar(elegirFamilia(vista.estado, evento.target.dataset.nombre, evento.target.value), 'familias');
     if (campo === 'comentario') aplicar(escribirComentario(vista.estado, vista.fecha, evento.target.value), 'detalle');
     if (campo === 'hora') {
       const indice = Number(evento.target.dataset.horario);
@@ -6441,6 +6673,8 @@ function descargar(nombre, contenido) {
 function claveDelFoco(elemento) {
   const datos = elemento?.dataset;
   if (!datos) return null;
+  // La familia de cada medicamento se distingue por su nombre.
+  if (datos.cambio === 'familia') return `[data-cambio="familia"][data-nombre="${CSS.escape(datos.nombre)}"]`;
   // Los horarios se distinguen por su lugar en la lista y por el campo.
   if (datos.horario !== undefined) {
     const cual = datos.campo !== undefined ? `[data-campo="${CSS.escape(datos.campo)}"]` : `[data-accion="${CSS.escape(datos.accion)}"]`;

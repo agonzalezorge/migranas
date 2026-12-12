@@ -13,7 +13,7 @@ import {
 } from '../core/anotar.js';
 import { mesDe, esMes } from '../core/mes.js';
 import { interpretarLibro, aplicarImportacion } from '../core/importar.js';
-import { fijarElMaximo } from '../core/medicacion.js';
+import { fijarElMaximo, elegirFamilia } from '../core/medicacion.js';
 import { normalizar } from '../core/texto.js';
 import { anotarTratamiento, cambiarLaDosis, terminarTratamiento, quitarTratamiento } from '../core/tratamientos.js';
 import { nombreDelRespaldo, contenidoDelRespaldo, leerRespaldo, previsualizar } from '../core/respaldo.js';
@@ -399,6 +399,7 @@ function arrancar() {
     // Un archivo elegido sin tocar el campo (lo pone una herramienta, no una
     // persona) llega por acá.
     if (campo === 'archivo' || campo === 'excel') elegirUnArchivo(evento.target);
+    if (campo === 'familia') aplicar(elegirFamilia(vista.estado, evento.target.dataset.nombre, evento.target.value), 'familias');
     if (campo === 'comentario') aplicar(escribirComentario(vista.estado, vista.fecha, evento.target.value), 'detalle');
     if (campo === 'hora') {
       const indice = Number(evento.target.dataset.horario);
@@ -541,6 +542,8 @@ function descargar(nombre, contenido) {
 function claveDelFoco(elemento) {
   const datos = elemento?.dataset;
   if (!datos) return null;
+  // La familia de cada medicamento se distingue por su nombre.
+  if (datos.cambio === 'familia') return `[data-cambio="familia"][data-nombre="${CSS.escape(datos.nombre)}"]`;
   // Los horarios se distinguen por su lugar en la lista y por el campo.
   if (datos.horario !== undefined) {
     const cual = datos.campo !== undefined ? `[data-campo="${CSS.escape(datos.campo)}"]` : `[data-accion="${CSS.escape(datos.accion)}"]`;

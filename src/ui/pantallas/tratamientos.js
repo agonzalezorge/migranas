@@ -16,6 +16,8 @@ import {
 } from '../../core/tratamientos.js';
 import { antesYDurante } from '../../core/comparar.js';
 import { formatearDecimal } from '../../core/mes.js';
+import { rescatePorFamilia } from '../../core/medicacion.js';
+import { FAMILIAS } from '../../core/modelo.js';
 import { dibujarMensaje } from './mensaje.js';
 
 /**
@@ -24,7 +26,7 @@ import { dibujarMensaje } from './mensaje.js';
  * @param {object} datos.estado
  * @param {boolean} datos.editable
  * @param {object|null} datos.mensaje     `{ tipo, texto, lugar, deshacer }`; `lugar` es
- *   'tratamientos', 'nuevo-tratamiento' o `periodo-<id>`
+ *   'familias', 'tratamientos', 'nuevo-tratamiento' o `periodo-<id>`
  * @param {object|null} datos.formulario  `{ cual, valores }`: lo escrito en un formulario
  *   que dio error, para volver a mostrarlo abierto y lleno
  */
@@ -37,6 +39,7 @@ export function dibujarTratamientos({ hoy, estado, editable, mensaje = null, for
     : grupos.map((g) => dibujarGrupo(g, { enLugar, formulario, apagado, estado, hoy })).join('');
 
   return `
+    ${tarjetaDeRescate({ estado, apagado, mensaje: enLugar('familias') })}
     <section class="tarjeta tratamientos" id="tratamientos">
       <h2>Tratamientos crónicos</h2>
       <p class="suave">Lo que tomás todos los días, aunque no duela. Cada dosis es un período:
@@ -49,6 +52,46 @@ export function dibujarTratamientos({ hoy, estado, editable, mensaje = null, for
     </section>
     ${tarjetaNuevo({ estado, enLugar, formulario, apagado })}
     ${tarjetaDeComentarios(comentariosDelRegistro(estado))}`;
+}
+
+/**
+ * La medicación de rescate por familia (T-024). Cada marca es un medicamento
+ * aparte, y se elige en qué familia va: las de una misma familia suman juntas.
+ * Los que todavía no tienen familia van primero y se dice cuántos son.
+ */
+function tarjetaDeRescate({ estado, apagado, mensaje }) {
+  const grupos = rescatePorFamilia(estado);
+  const sinFamilia = grupos.find((g) => g.familia === null)?.medicamentos.length ?? 0;
+  const pendientes = sinFamilia === 0 ? '' : `
+      <p class="pendiente">${sinFamilia === 1 ? 'Uno no tiene familia' : `${sinFamilia} no tienen familia`}:
+      elegí una, así suma${sinFamilia === 1 ? '' : 'n'} con las otras marcas.</p>`;
+  const lista = grupos.length === 0
+    ? '<p>Todavía no hay ninguno. Aparecen acá la primera vez que anotás una toma en el Día.</p>'
+    : grupos.map((g) => `
+      <div class="grupo">
+        <h3>${escapar(g.nombre)}</h3>
+        <ul class="marcas">${g.medicamentos.map((nombre) => marca(nombre, g.familia, apagado)).join('')}
+        </ul>
+      </div>`).join('');
+  return `
+    <section class="tarjeta rescate" id="rescate">
+      <h2>Medicación de rescate</h2>
+      <p class="suave">Cada marca va en su familia, y las de una misma familia suman juntas:
+      dos triptanes distintos son dos triptanes.</p>${pendientes}
+      ${dibujarMensaje(mensaje)}
+      ${lista}
+    </section>`;
+}
+
+function marca(nombre, familia, apagado) {
+  const opciones = [['', 'Sin familia'], ...FAMILIAS.map((f) => [f.clave, f.nombre])]
+    .map(([clave, texto]) => `<option value="${clave}"${(familia ?? '') === clave ? ' selected' : ''}>${escapar(texto)}</option>`)
+    .join('');
+  return `
+          <li>
+            <span class="nombre">${escapar(nombre)}</span>
+            <select data-cambio="familia" data-nombre="${escapar(nombre)}" aria-label="Familia de ${escapar(nombre)}"${apagado}>${opciones}</select>
+          </li>`;
 }
 
 function dibujarGrupo(grupo, contexto) {

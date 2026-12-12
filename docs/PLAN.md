@@ -163,7 +163,14 @@ dolor. Cambia la forma de los datos (versión 2): las dos horas sueltas pasan a
 ser una lista, y lo guardado y los respaldos viejos se convierten al leerlos,
 sin perder nada (D-036). 552 tests, ronda de mutaciones limpia (una
 equivalente, explicada en D-036), recorrido a 390 y 320 px con datos de la
-forma 1. **Lo próximo es T-024** (familias de rescate).
+forma 1.
+
+**2026-12-12 · v0.24.0** — T-024 hecha: cada medicamento de rescate va en una
+familia (antiinflamatorios, triptanes, analgésicos u otros; RN-12), que se elige
+en Tratamientos. El Excel pone cada columna en la suya, y lo guardado antes
+toma la familia cuando el nombre es el de una (D-037). La forma de los datos
+sube a la 3. 570 tests, ronda de mutaciones limpia, recorrido a 390 y 320 px.
+**Lo próximo es T-025** (las reglas de cada familia).
 
 ## El orden, y su motivo
 
@@ -197,7 +204,7 @@ se pierden al recargar no sirve de nada.
 | T-021 | Los colores del dolor, de semáforo | **Hecha** (v0.21.0) | — |
 | T-022 | Fuera "sin dolor" de las cuentas; menos de 3, 3 y más de 3 | **Hecha** (v0.22.0) | T-020 |
 | T-023 | Varios horarios de dolor en un mismo día | **Hecha** (v0.23.0) | — |
-| T-024 | Familias de rescate, y marcas dentro de una familia | Pendiente | — |
+| T-024 | Familias de rescate, y marcas dentro de una familia | **Hecha** (v0.24.0) | — |
 | T-025 | Las reglas de cada familia, y lo disponible ahora en el Día | Pendiente | T-020, T-024 |
 | T-026 | El consumo de rescate en el Día, el Mes y la Evolución | Pendiente | T-024, T-025 |
 

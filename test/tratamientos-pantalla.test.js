@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 import { dibujarTratamientos } from '../src/ui/pantallas/tratamientos.js';
 import { dibujarInicio } from '../src/ui/pantallas/inicio.js';
-import { estadoVacio, agregarTratamiento, anotarDia, agregarToma } from '../src/core/modelo.js';
+import { estadoVacio, agregarTratamiento, anotarDia, agregarToma, fijarFamilia } from '../src/core/modelo.js';
 
 const HOY = '2026-12-11';
 const dibujar = (cambios = {}) => dibujarTratamientos({ hoy: HOY, estado: estadoVacio(), editable: true, ...cambios });
@@ -119,3 +119,40 @@ test('la pestaña Tratamientos muestra esta pantalla y no las otras', () => {
   assert.doesNotMatch(dibujarInicio({ ...base, pantalla: 'mes' }), /id="tratamientos"|id="respaldo"/);
   assert.match(dibujarInicio({ ...base, pantalla: 'tratamientos', editable: true, lectura: { ...lectura, puedeGuardar: false } }), /name="dosis"[^>]* disabled>/);
 });
+
+// ── Medicación de rescate por familia (T-024) ──
+
+const conTomas = (...nombres) => nombres.reduce((e, medicamento) => agregarToma(e, { fecha: HOY, medicamento }).estado, estadoVacio());
+const rescate = (html) => html.match(/<section class="tarjeta rescate"[\s\S]*?<\/section>/)[0];
+
+test('la tarjeta de rescate va primero, y sin medicamentos dice cuándo aparecen', () => {
+  const html = dibujar();
+  assert.ok(html.indexOf('tarjeta rescate') < html.indexOf('tarjeta tratamientos'));
+  assert.match(rescate(html), /Aparecen acá la primera vez que anotás una toma en el Día/);
+  assert.doesNotMatch(rescate(html), /<select|no tiene familia/);
+});
+
+test('cada marca en su familia, con un selector que la marca elegida', () => {
+  let e = conTomas('Remedio A', 'Triptanes', 'Remedio <C>');
+  e = fijarFamilia(e, 'Remedio A', 'triptanes').estado;
+  const html = plano(rescate(dibujar({ estado: e })));
+  assert.match(html, /<h3>Sin familia<\/h3> <ul class="marcas"> <li> <span class="nombre">Remedio &lt;C&gt;<\/span>/);
+  assert.match(html, /<h3>Triptanes<\/h3> <ul class="marcas"> <li> <span class="nombre">Remedio A<\/span>[^]*?<option value="triptanes" selected>Triptanes<\/option>[^]*?<span class="nombre">Triptanes<\/span>/);
+  assert.match(html, /data-cambio="familia" data-nombre="Remedio &lt;C&gt;" aria-label="Familia de Remedio &lt;C&gt;"><option value="" selected>Sin familia<\/option>/);
+  assert.equal((html.match(/<option value="analgesicos"/g) ?? []).length, 3, 'las tres familias en cada selector');
+  assert.equal((html.match(/ selected>/g) ?? []).length, 3, 'una elegida por selector');
+});
+
+test('los que no tienen familia se cuentan, en singular y en plural', () => {
+  assert.match(plano(rescate(dibujar({ estado: conTomas('Remedio A') }))), /Uno no tiene familia: elegí una, así suma con las otras marcas\./);
+  assert.match(plano(rescate(dibujar({ estado: conTomas('Remedio A', 'Remedio B', 'Triptanes') }))), /2 no tienen familia: elegí una, así suman con las otras marcas\./);
+  assert.doesNotMatch(rescate(dibujar({ estado: conTomas('Triptanes') })), /no tiene familia|no tienen familia/);
+});
+
+test('sin poder guardar, los selectores se apagan; el aviso de la familia va en su tarjeta', () => {
+  const e = conTomas('Remedio A');
+  assert.match(rescate(dibujar({ estado: e, editable: false })), /aria-label="Familia de Remedio A" disabled>/);
+  const html = dibujar({ estado: e, mensaje: { tipo: 'aviso', texto: 'Movido.', lugar: 'familias' } });
+  assert.match(rescate(html), /Movido\./);
+});
+

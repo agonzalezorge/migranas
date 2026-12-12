@@ -15,9 +15,14 @@ const toma = (estado, datos) => agregarToma(estado, { fecha: HOY, medicamento: '
 test('una toma se anota con lo que vino del formulario, como texto', () => {
   const r = anotarToma(estadoVacio(), HOY, { hora: '09:30', cantidad: '2', medicamento: ' Remedio A ' });
   assert.equal(r.ok, true);
-  assert.equal(r.aviso, null);
+  assert.equal(r.aviso, '"Remedio A" es nuevo en tu lista. Elegí su familia en Tratamientos, así suma con las otras marcas.');
+  // La segunda vez ya está en la lista: no hay nada que decir.
+  assert.equal(anotarToma(r.estado, HOY, { hora: '', cantidad: '1', medicamento: 'remedio a' }).aviso, null);
+  // Uno que se llama como una familia nace en ella, y se dice en cuál.
+  assert.equal(anotarToma(estadoVacio(), HOY, { hora: '', cantidad: '1', medicamento: 'Triptanes' }).aviso,
+    '"Triptanes" es nuevo en tu lista, en la familia Triptanes.');
   assert.deepEqual(r.estado.tomas, [{ id: 1, fecha: HOY, hora: '09:30', medicamento: 'Remedio A', cantidad: 2 }]);
-  assert.deepEqual(r.estado.medicamentos, [{ nombre: 'Remedio A', tipo: 'rescate', maximoMensual: null }]);
+  assert.deepEqual(r.estado.medicamentos, [{ nombre: 'Remedio A', tipo: 'rescate', maximoMensual: null, familia: null }]);
 });
 
 test('la hora vacía es sin hora, no medianoche (RN-10)', () => {

@@ -76,8 +76,8 @@ test('los días de diciembre se cuentan aparte, sin convertir', () => {
 
 test('las tomas por categoría, y los comentarios', () => {
   const html = sinEspacios(previa(leer(hojaDeMes(6, { 1: { d: 3, e: 2, h: 'a' }, 2: { d: 3, f: 1, h: 'b' } }))));
-  assert.match(html, /<li>Antiinflamatorios: 2 tomas en 1 día<\/li>/);
-  assert.match(html, /<li>Triptanes: 1 toma en 1 día<\/li>/);
+  assert.match(html, /<li>Antiinflamatorios: 2 tomas en 1 día, en la familia Antiinflamatorios<\/li>/);
+  assert.match(html, /<li>Triptanes: 1 toma en 1 día, en la familia Triptanes<\/li>/);
   assert.match(html, /2 comentarios entran tal cual/);
   assert.match(sinEspacios(previa(leer(hojaDeMes(6, { 1: { d: 3, h: 'a' } })))), /1 comentario entra tal cual/);
 });

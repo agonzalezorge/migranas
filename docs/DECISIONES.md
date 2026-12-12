@@ -698,3 +698,34 @@ El usuario eligió "un nivel por día, varios horarios" (D-032). Cómo quedó:
 - **Comparar días en la previa del respaldo** ordena los campos también
   adentro de cada horario: `{ fin, inicio }` dice lo mismo que `{ inicio, fin }`.
 
+## D-037 · Las familias de rescate (agente, 2026-12-12)
+
+El usuario pidió familias (antiinflamatorios, triptanes, analgésicos) con las
+marcas cargadas aparte y sumadas por familia, y reglas por familia (D-032).
+T-024 hace la primera parte; las reglas son T-025. Cómo quedó:
+
+- **Tres familias fijas**, las tres columnas del Excel y en su orden. La
+  tercera se llama **"Analgésicos u otros"**, como la columna ("Analgésicos u
+  otro"), para que lo que no es ni antiinflamatorio ni triptán tenga dónde ir.
+  Si el usuario quiere una cuarta, o que la tercera sea solo analgésicos, es
+  un cambio chico: viven en una lista (`FAMILIAS`).
+- **La familia es un campo del medicamento**, no de la toma: una marca es de
+  una familia siempre. Cambiarla cambia todas sus tomas, pasadas y futuras.
+- **La app no adivina marcas.** Solo pone la familia sola cuando el nombre del
+  medicamento es el de la familia ("Triptanes", "Analgésicos u otro"): son los
+  que vienen de las columnas del Excel. Una marca escrita a mano queda sin
+  familia, se avisa en el momento ("es nuevo en tu lista, elegí su familia en
+  Tratamientos") y en Tratamientos aparece primero, con la cuenta.
+- **Al importar, cada columna va a su familia por su posición**, no por lo que
+  dice el encabezado. Si el medicamento ya tenía una familia elegida en la app,
+  no se toca (como todo lo que ya está, D-023). La previa dice en qué familia
+  entra cada columna.
+- **La forma de los datos sube a la 3**, aunque lo viejo se lea sin convertir
+  nada: la lectura arma cada medicamento solo con los campos que conoce, así
+  que una app de la forma 2 que abriera datos de la 3 borraría las familias al
+  guardar. Con la versión arriba, esa app no los lee ni los pisa (la guardia de
+  D-017).
+- **Se eligen con un selector por medicamento**, agrupados por familia, y no
+  con botones: son pocas veces en la vida de cada marca, y un selector ocupa
+  un renglón. Al elegir, el renglón cambia de grupo; el aviso dice adónde fue.
+

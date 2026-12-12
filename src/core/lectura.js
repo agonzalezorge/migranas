@@ -17,6 +17,7 @@
 
 import {
   estadoVacio, validarDia, validarToma, validarTratamiento, sePisan, TIPOS_DE_MEDICAMENTO,
+  nombreDeFamilia, familiaPorNombre,
 } from './modelo.js';
 import { normalizar } from './texto.js';
 import { esFecha } from './fechas.js';
@@ -86,7 +87,7 @@ export function leerGuardado(guardado) {
       malosMedicamentos.push(`#${i + 1}: "${m.nombre}" está repetido`);
       continue;
     }
-    estado.medicamentos.push({ nombre: m.nombre, tipo: m.tipo, maximoMensual: m.maximoMensual });
+    estado.medicamentos.push({ nombre: m.nombre, tipo: m.tipo, maximoMensual: m.maximoMensual, familia: familiaLeida(m) });
   }
   descartar(malosMedicamentos.length, 'medicamentos', malosMedicamentos);
 
@@ -204,7 +205,23 @@ function problemaDeMedicamento(m) {
   if (m.maximoMensual !== null && !(Number.isInteger(m.maximoMensual) && m.maximoMensual >= 1 && m.maximoMensual <= 31)) {
     return `el máximo mensual "${m.maximoMensual}" no es un número de días`;
   }
+  if (m.familia !== undefined && m.familia !== null) {
+    if (nombreDeFamilia(m.familia) === null) return `la familia "${m.familia}" no es una de las tres`;
+    if (m.tipo !== 'rescate') return 'es crónico y tiene familia: solo los de rescate la tienen';
+  }
   return null;
+}
+
+/**
+ * La familia de un medicamento leído. Uno guardado antes de las familias
+ * (forma 2 o anterior) no la trae: si se llama como una familia —el de cada
+ * columna del Excel— queda en ella; si no, sin familia, para que el usuario
+ * la elija. Una familia guardada, aunque sea `null`, no se toca: es lo que
+ * eligió el usuario.
+ */
+function familiaLeida(m) {
+  if (m.familia !== undefined) return m.familia;
+  return m.tipo === 'rescate' ? familiaPorNombre(m.nombre) : null;
 }
 
 /**
@@ -219,7 +236,7 @@ function enElCatalogo(estado, nombre, tipo) {
   const existente = estado.medicamentos.find((m) => normalizar(m.nombre) === normalizar(nombre));
   if (!existente) {
     const limpio = nombre.trim();
-    estado.medicamentos.push({ nombre: limpio, tipo, maximoMensual: null });
+    estado.medicamentos.push({ nombre: limpio, tipo, maximoMensual: null, familia: tipo === 'rescate' ? familiaPorNombre(limpio) : null });
     return { nombre: limpio };
   }
   if (existente.tipo !== tipo) return { problema: `"${nombre}" está en el catálogo como ${existente.tipo}, no ${tipo}` };

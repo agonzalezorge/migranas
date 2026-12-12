@@ -326,5 +326,5 @@ test('lo guardado con la forma 1 se abre con las horas convertidas y se puede se
   assert.equal(lectura.puedeGuardar, true);
   assert.equal(lectura.rescate, null, 'no se descartó nada: no hace falta apartar una copia');
   assert.deepEqual(guardarEstado(almacen, lectura.estado), { ok: true });
-  assert.equal(JSON.parse(almacen.getItem(CLAVE_DATOS)).version, 2);
+  assert.equal(JSON.parse(almacen.getItem(CLAVE_DATOS)).version, VERSION_DEL_MODELO);
 });

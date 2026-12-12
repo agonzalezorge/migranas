@@ -8,6 +8,7 @@ import {
   agregarToma, validarToma, buscarMedicamento, fijarMaximoMensual,
   agregarTratamiento, cambiarDosis, VERSION_DEL_MODELO,
   agregarSintoma, duracionEnMinutos, cruzaLaMedianoche, describirHorario,
+  FAMILIAS, nombreDeFamilia, familiaPorNombre, fijarFamilia,
 } from '../src/core/modelo.js';
 
 /** Corre una operación que tiene que salir bien y devuelve el estado nuevo. */
@@ -110,9 +111,9 @@ test('borrar un día que no estaba anotado lo dice, en vez de no hacer nada', ()
 
 test('el estado lleva la versión del modelo', () => {
   assert.equal(estadoVacio().version, VERSION_DEL_MODELO);
-  // 2 desde T-023: los horarios. Subirla sin una conversión en la lectura
-  // dejaría afuera los datos de la forma anterior.
-  assert.equal(VERSION_DEL_MODELO, 2);
+  // 2 desde T-023 (los horarios), 3 desde T-024 (las familias). Subirla sin
+  // una conversión en la lectura dejaría afuera los datos de la forma anterior.
+  assert.equal(VERSION_DEL_MODELO, 3);
 });
 
 test('cada nivel de 0 a 5 se acepta', () => {
@@ -211,7 +212,7 @@ test('una toma lleva id, hora y cantidad, y el medicamento entra al catálogo', 
   const estado = bien(resultado);
   assert.deepEqual(estado.tomas, [{ id: 1, fecha: '2026-12-11', hora: '08:30', medicamento: 'Remedio A', cantidad: 2 }]);
   assert.equal(resultado.id, 1);
-  assert.deepEqual(estado.medicamentos, [{ nombre: 'Remedio A', tipo: 'rescate', maximoMensual: null }]);
+  assert.deepEqual(estado.medicamentos, [{ nombre: 'Remedio A', tipo: 'rescate', maximoMensual: null, familia: null }]);
   assert.equal(estado.siguienteId, 2);
 });
 
@@ -292,7 +293,7 @@ test('un tratamiento es un período; abierto si no tiene fin', () => {
   const estado = bien(resultado);
   assert.deepEqual(estado.tratamientos, [{ id: 1, medicamento: 'Crónico B', dosis: '10 mg', inicio: '2026-11-01', fin: null }]);
   assert.equal(resultado.id, 1);
-  assert.deepEqual(estado.medicamentos, [{ nombre: 'Crónico B', tipo: 'crónico', maximoMensual: null }]);
+  assert.deepEqual(estado.medicamentos, [{ nombre: 'Crónico B', tipo: 'crónico', maximoMensual: null, familia: null }]);
   assert.deepEqual(estado.tomas, [], 'un tratamiento no genera tomas (CU-03)');
 });
 
@@ -513,3 +514,52 @@ test('dos pastillas juntas son una toma de cantidad 2', () => {
   assert.equal(estado.tomas.length, 1);
   assert.equal(estado.tomas[0].cantidad, 2);
 });
+
+// ── Familias de rescate (T-024) ──────────────────────────────────────────────
+
+test('las familias son tres, en el orden de las columnas del Excel', () => {
+  assert.deepEqual(FAMILIAS.map((f) => f.clave), ['antiinflamatorios', 'triptanes', 'analgesicos']);
+  assert.equal(nombreDeFamilia('triptanes'), 'Triptanes');
+  assert.equal(nombreDeFamilia('analgesicos'), 'Analgésicos u otros');
+  assert.equal(nombreDeFamilia('otra'), null);
+  assert.equal(nombreDeFamilia(null), null);
+});
+
+test('un medicamento que se llama como una familia es esa familia, escrito como sea', () => {
+  assert.equal(familiaPorNombre(' TRIPTANES '), 'triptanes');
+  assert.equal(familiaPorNombre('Triptán'), 'triptanes');
+  assert.equal(familiaPorNombre('antiinflamatorio'), 'antiinflamatorios');
+  assert.equal(familiaPorNombre('Analgésicos u otro'), 'analgesicos');
+  // Una marca no se adivina: se elige.
+  assert.equal(familiaPorNombre('Remedio A'), null);
+  assert.equal(familiaPorNombre('Triptanes de noche'), null);
+});
+
+test('una toma de un medicamento nuevo lo deja en el catálogo sin familia, salvo que se llame como una', () => {
+  let e = bien(agregarToma(estadoVacio(), { fecha: '2026-12-11', medicamento: 'Remedio A' }));
+  e = bien(agregarToma(e, { fecha: '2026-12-11', medicamento: 'triptanes' }));
+  assert.deepEqual(e.medicamentos.map((m) => m.familia), [null, 'triptanes']);
+  // Un crónico no tiene familia, aunque se llame como una.
+  const c = bien(agregarTratamiento(estadoVacio(), { medicamento: 'Triptanes', dosis: '1', inicio: '2026-12-01' }));
+  assert.equal(c.medicamentos[0].familia, null);
+});
+
+test('se elige, se cambia y se saca la familia de un medicamento de rescate', () => {
+  let e = bien(agregarToma(estadoVacio(), { fecha: '2026-12-11', medicamento: 'Remedio A' }));
+  e = bien(fijarFamilia(e, 'remedio a', 'triptanes'));
+  assert.equal(e.medicamentos[0].familia, 'triptanes');
+  e = bien(fijarFamilia(e, 'Remedio A', 'analgesicos'));
+  assert.equal(e.medicamentos[0].familia, 'analgesicos');
+  e = bien(fijarFamilia(e, 'Remedio A', null));
+  assert.equal(e.medicamentos[0].familia, null);
+});
+
+test('una familia que no existe, un medicamento que no está o uno crónico se rechazan', () => {
+  const e = bien(agregarToma(estadoVacio(), { fecha: '2026-12-11', medicamento: 'Remedio A' }));
+  assert.match(mal(fijarFamilia(e, 'Remedio A', 'opioides')), /"opioides" no es una familia/);
+  assert.match(mal(fijarFamilia(e, 'Remedio A', '')), /no es una familia/);
+  assert.match(mal(fijarFamilia(e, 'Otro', 'triptanes')), /no está en el catálogo/);
+  const c = bien(agregarTratamiento(estadoVacio(), { medicamento: 'Crónico B', dosis: '1', inicio: '2026-12-01' }));
+  assert.match(mal(fijarFamilia(c, 'Crónico B', 'triptanes')), /solo los de rescate tienen familia/);
+});
+

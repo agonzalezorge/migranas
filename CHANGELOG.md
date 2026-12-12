@@ -4,6 +4,22 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.24.0 — 2026-12-12
+
+### Nuevo
+- **Familias de la medicación de rescate**: antiinflamatorios, triptanes y
+  analgésicos u otros. Cada marca se anota aparte y se elige su familia en
+  **Tratamientos**, donde aparecen agrupadas; las de una misma familia van a
+  sumar juntas en las reglas y los totales.
+- Al anotar una toma de un medicamento nuevo, la app avisa que le falta la
+  familia.
+- Al importar el Excel, cada columna entra en su familia.
+
+### Cambios
+- Los datos guardados cambian de forma (versión 3). Lo anotado antes se lee
+  solo: los medicamentos que se llaman como una familia (los de las columnas
+  del Excel) quedan en ella, y los demás, sin familia hasta que elijas una.
+
 ## 0.23.0 — 2026-12-12
 
 ### Nuevo

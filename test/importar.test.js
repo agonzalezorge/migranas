@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { interpretarLibro, planDeImportacion, aplicarImportacion, ANIO_DEL_EXCEL } from '../src/core/importar.js';
-import { estadoVacio, anotarDia, agregarToma, agregarTratamiento } from '../src/core/modelo.js';
+import { estadoVacio, anotarDia, agregarToma, agregarTratamiento, fijarFamilia, buscarMedicamento } from '../src/core/modelo.js';
 import { leerGuardado } from '../src/core/lectura.js';
 import { leerLibro } from '../src/datos/libro.js';
 import { hojaDeMes, hojaLeida, crearXlsx, ENCABEZADO } from './ayuda-xlsx.js';
@@ -398,3 +398,40 @@ test('se puede importar solo tomas, si los días ya estaban', () => {
   assert.equal(resultado.aviso, 'Se importaron 0 días y 1 toma del Excel.');
   assert.deepEqual(resultado.estado.dias, e.dias);
 });
+
+// ── Familias (T-024) ──
+
+/** Una hoja con otros nombres en las columnas de medicamentos. */
+function conOtrosNombres(hoja) {
+  const [encabezado, ...resto] = hoja.filas;
+  return { ...hoja, filas: [[...encabezado.slice(0, 4), 'Columna uno', 'Columna dos', 'Columna tres', encabezado[7]], ...resto] };
+}
+
+test('cada columna entra en su familia, por su lugar y no por lo que dice el encabezado', () => {
+  const r = leer(conOtrosNombres(hojaDeMes(6, { 1: { e: 1, f: 1, g: 1 } })));
+  assert.deepEqual(r.familias, { 'Columna uno': 'antiinflamatorios', 'Columna dos': 'triptanes', 'Columna tres': 'analgesicos' });
+  const e = aplicarImportacion(estadoVacio(), r, HOY).estado;
+  assert.deepEqual(e.medicamentos.map((m) => [m.nombre, m.familia]), [
+    ['Columna uno', 'antiinflamatorios'], ['Columna dos', 'triptanes'], ['Columna tres', 'analgesicos'],
+  ]);
+});
+
+test('el plan dice qué familia toma cada medicamento, y solo de los que entran', () => {
+  const r = leer(hojaDeMes(6, { 1: { e: 2 }, 2: { g: 1 } }));
+  assert.deepEqual(planDeImportacion(estadoVacio(), r).familias, [
+    { medicamento: 'Antiinflamatorios', familia: 'antiinflamatorios' },
+    { medicamento: 'Analgésicos u otro', familia: 'analgesicos' },
+  ]);
+});
+
+test('la familia que el usuario eligió en la app no se toca al importar', () => {
+  let e = agregarToma(estadoVacio(), { fecha: '2026-12-01', medicamento: 'Columna dos' }).estado;
+  e = fijarFamilia(e, 'Columna dos', 'analgesicos').estado;
+  const r = leer(conOtrosNombres(hojaDeMes(6, { 1: { f: 1 } })));
+  assert.deepEqual(planDeImportacion(e, r).familias, []);
+  assert.equal(buscarMedicamento(aplicarImportacion(e, r, HOY).estado, 'Columna dos').familia, 'analgesicos');
+  // Uno que estaba sin familia, en cambio, toma la de su columna.
+  const sinFamilia = agregarToma(estadoVacio(), { fecha: '2026-12-01', medicamento: 'Columna dos' }).estado;
+  assert.equal(buscarMedicamento(aplicarImportacion(sinFamilia, r, HOY).estado, 'Columna dos').familia, 'triptanes');
+});
+

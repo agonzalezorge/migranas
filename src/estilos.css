@@ -220,9 +220,9 @@ body {
   color: var(--texto-suave);
 }
 
-input, button, textarea { font: inherit; }
+input, button, textarea, select { font: inherit; }
 
-input[type="date"], input[type="time"], input[type="text"], textarea {
+input[type="date"], input[type="time"], input[type="text"], textarea, select {
   min-height: 2.75rem;
   padding: 0.375rem 0.625rem;
   border: 1px solid var(--borde);
@@ -657,6 +657,37 @@ input[type="number"] {
 .previa .mensaje ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }
 .previa details.fechas { margin: 0 0 0.5rem; }
 .previa details.fechas summary { cursor: pointer; color: var(--acento); }
+
+/* ── Medicación de rescate por familia (T-024) ────────────────────────────── */
+
+/* Lo que pide algo se marca con el acento, no con rojo: no es una alarma
+   (RN-05), es un dato que falta. */
+.rescate .pendiente {
+  border-left: 4px solid var(--acento);
+  padding-left: 0.5rem;
+  font-weight: 600;
+}
+
+.marcas { list-style: none; padding: 0; margin: 0; }
+/* Dos columnas fijas: el nombre se parte en renglones si es largo, y el
+   selector queda siempre a la derecha, a la misma altura en todos. */
+.marcas li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.375rem 0;
+  border-bottom: 1px solid var(--borde);
+}
+.marcas li:last-child { border-bottom: 0; }
+.marcas .nombre { overflow-wrap: break-word; min-width: 0; }
+.marcas select { max-width: 11rem; }
+
+/* En un teléfono angosto, dos columnas parten los nombres a mitad de palabra:
+   el selector va abajo, en todos los renglones igual. */
+@media (max-width: 359px) {
+  .marcas li { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
+}
 
 /* ── Tratamientos crónicos (CU-03) ─────────────────────────────────────────── */
 
