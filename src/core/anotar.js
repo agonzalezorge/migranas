@@ -14,7 +14,7 @@
 // (CU-13, D-021). Los demás se corrigen con otro toque.
 
 import {
-  anotarDia, borrarDia, agregarToma, borrarToma, describirHorario, buscarMedicamento, nombreDeFamilia,
+  anotarDia, borrarDia, agregarToma, borrarToma, describirHorario, buscarMedicamento, nombreDeFamilia, familiaPorNombre,
 } from './modelo.js';
 import { SIN_DOLOR } from './escala.js';
 import { sumarDias } from './fechas.js';
@@ -293,7 +293,17 @@ export function tomasDelDia(estado, fecha) {
     .sort((a, b) => (clave(a) < clave(b) ? -1 : clave(a) > clave(b) ? 1 : 0));
 }
 
-/** Los medicamentos de rescate del catálogo, para los botones. */
+/**
+ * Los medicamentos de rescate del catálogo, para los botones.
+ *
+ * **Sin los que se llaman como una familia** ("Triptanes", "Analgésicos u
+ * otro"): son las columnas del Excel, no algo que se toma (T-033, decidido por
+ * el usuario el 2026-12-12). Una toma se anota con la marca que se tomó; si la
+ * familia no tiene ninguna, se agrega en Tratamientos. Siguen en el catálogo,
+ * porque las tomas viejas los nombran.
+ */
 export function medicamentosDeRescate(estado) {
-  return estado.medicamentos.filter((m) => m.tipo === 'rescate').map((m) => m.nombre);
+  return estado.medicamentos
+    .filter((m) => m.tipo === 'rescate' && familiaPorNombre(m.nombre) === null)
+    .map((m) => m.nombre);
 }

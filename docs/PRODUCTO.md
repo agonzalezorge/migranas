@@ -175,7 +175,7 @@ importación no pueda conocer.
 | # | Caso | Estado |
 |---|---|---|
 | CU-01 | Anotar el nivel de dolor del día | **Hecho** (v0.6.0; comentario y etiquetas, v0.16.0; varios horarios, v0.23.0) |
-| CU-02 | Anotar una toma de medicación de rescate | **Hecho** (v0.8.0; familias, v0.24.0; reglas y lo disponible, v0.25.0; agregar una marca, v0.27.0; reglas de días y disponibles arriba, v0.29.0; editar una marca, v0.30.0) |
+| CU-02 | Anotar una toma de medicación de rescate | **Hecho** (v0.8.0; familias, v0.24.0; reglas y lo disponible, v0.25.0; agregar una marca, v0.27.0; reglas de días y disponibles arriba, v0.29.0; editar una marca, v0.30.0; solo marcas, v0.31.1) |
 | CU-03 | Marcar un tratamiento crónico por período | **Hecho** (v0.12.0) |
 | CU-04 | Escribir el comentario del día | **Hecho** (v0.16.0) |
 | CU-05 | Ver el mes: calendario y resumen | **Hecho** (v0.10.0; el bloque de medicación, v0.13.0) |
@@ -263,6 +263,13 @@ está.
 la lista. El nombre de otra marca que ya está las junta en una (con
 "Deshacer"), que es como se arregla una marca cargada dos veces. Una marca con
 tomas no se quita: borraría tomas sin que se note.
+
+**Solo marcas en el Día** (v0.31.1, T-033, decidido por el usuario el
+2026-12-12): los medicamentos que se llaman como una familia ("Triptanes",
+"Analgésicos u otro", los de las columnas del Excel) no son botones. Lo que se
+toma es una marca; si la familia no tiene ninguna, se agrega en Tratamientos y
+desde ahí aparece. Esos nombres siguen en el catálogo y en Tratamientos, porque
+las tomas viejas los usan.
 
 **Las reglas** (RN-13, v0.25.0): en Tratamientos, cada familia tiene sus reglas
 y "Fijar las reglas". En el Día, la tarjeta de medicación de rescate muestra lo

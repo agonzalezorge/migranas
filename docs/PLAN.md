@@ -222,6 +222,10 @@ escala de azules según los consumos (D-045). 627 tests, ronda de mutaciones
 (quedan dos mutaciones equivalentes, explicadas en D-045), recorrido a 390 y
 320 px, claro y oscuro.
 
+**2026-12-12 · v0.31.1** — T-033 hecha, pedida por el usuario: en el Día, los
+medicamentos que se llaman como una familia ya no son botones; solo las
+marcas (D-046).
+
 ## El orden, y su motivo
 
 Primero lo que hace que los datos existan y no se pierdan (T-001 a T-005).
@@ -263,6 +267,7 @@ se pierden al recargar no sirve de nada.
 | T-030 | Editar una marca de rescate en Tratamientos: nombre y quitarla | **Hecha** (v0.30.0) | T-027 |
 | T-031 | Las etiquetas se cruzan desde el primer día con alguna | **Hecha** (v0.30.1) | T-028 |
 | T-032 | En el mes, el calendario de consumos de cada familia, en azules | **Hecha** (v0.31.0) | T-026 |
+| T-033 | En el Día, solo las marcas: sin la familia sola como botón | **Hecha** (v0.31.1) | T-027 |
 
 ## La segunda tanda (2026-12-12)
 

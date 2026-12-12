@@ -1018,7 +1018,7 @@ html { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0)); }
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.31.0";
+globalThis.__MIGRANAS_VERSION__ = "0.31.1";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.
@@ -2600,9 +2600,19 @@ function tomasDelDia(estado, fecha) {
     .sort((a, b) => (clave(a) < clave(b) ? -1 : clave(a) > clave(b) ? 1 : 0));
 }
 
-/** Los medicamentos de rescate del catálogo, para los botones. */
+/**
+ * Los medicamentos de rescate del catálogo, para los botones.
+ *
+ * **Sin los que se llaman como una familia** ("Triptanes", "Analgésicos u
+ * otro"): son las columnas del Excel, no algo que se toma (T-033, decidido por
+ * el usuario el 2026-12-12). Una toma se anota con la marca que se tomó; si la
+ * familia no tiene ninguna, se agrega en Tratamientos. Siguen en el catálogo,
+ * porque las tomas viejas los nombran.
+ */
 function medicamentosDeRescate(estado) {
-  return estado.medicamentos.filter((m) => m.tipo === 'rescate').map((m) => m.nombre);
+  return estado.medicamentos
+    .filter((m) => m.tipo === 'rescate' && familiaPorNombre(m.nombre) === null)
+    .map((m) => m.nombre);
 }
 
 // ── src/core/respaldo.js ────────────────────────────────────────
@@ -6284,7 +6294,8 @@ function dibujarInstrucciones() {
         <p>Lo que tomás cuando duele. En <strong>Medicación de rescate</strong>,
         en la pestaña Día: la hora viene puesta en la de ahora y la cantidad en 1;
         tocá el medicamento y queda anotada la toma. Uno nuevo se escribe una vez
-        y después aparece como botón.</p>
+        y después aparece como botón. Los botones son las marcas: la familia
+        sola ("Triptanes") no aparece, porque lo que tomás es una marca.</p>
         <p>La hora importa: dos tomas el mismo día separadas por horas no son lo
         mismo que dos juntas. Si anotás un día pasado y no te acordás la hora,
         dejala vacía.</p>

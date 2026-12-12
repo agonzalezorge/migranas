@@ -90,7 +90,8 @@ export function dibujarInstrucciones() {
         <p>Lo que tomás cuando duele. En <strong>Medicación de rescate</strong>,
         en la pestaña Día: la hora viene puesta en la de ahora y la cantidad en 1;
         tocá el medicamento y queda anotada la toma. Uno nuevo se escribe una vez
-        y después aparece como botón.</p>
+        y después aparece como botón. Los botones son las marcas: la familia
+        sola ("Triptanes") no aparece, porque lo que tomás es una marca.</p>
         <p>La hora importa: dos tomas el mismo día separadas por horas no son lo
         mismo que dos juntas. Si anotás un día pasado y no te acordás la hora,
         dejala vacía.</p>

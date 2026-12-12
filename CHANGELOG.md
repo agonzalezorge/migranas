@@ -4,6 +4,14 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.31.1 — 2026-12-12
+
+### Cambios
+- En el **Día**, la medicación de rescate ya no ofrece la familia sola
+  ("Triptanes", "Analgésicos u otro"): solo las marcas. Una familia sin marcas
+  no tiene botón; la marca se agrega en **Tratamientos**. Las tomas viejas
+  anotadas con el nombre de la familia quedan como estaban.
+
 ## 0.31.0 — 2026-12-12
 
 ### Nuevo

@@ -933,3 +933,19 @@ días pintados en azules según cuántos consumos hubo. Lo que decidió el agent
   menos un consumo), y dibujar el calendario si hay `porDia` o si hay consumos
   (una familia sin tomas no trae ninguno de los dos). No falta un test: las dos
   formas dicen lo mismo.
+
+## D-046 · En el Día, solo las marcas (usuario y agente, 2026-12-12)
+
+El usuario pidió que en el Día no aparezca "Triptanes" como opción si ya
+están sus marcas, y que una familia sin marcas no tenga ninguna: la marca se
+agrega en Tratamientos. Con su propio ejemplo (analgésicos sin marcas: "nada"),
+la regla queda simple: **un medicamento que se llama como una familia nunca es
+botón**, tenga marcas o no su familia.
+
+- Se reconoce por el nombre, con `familiaPorNombre`: la misma regla que le
+  puso la familia al nacer (los nombres de las columnas del Excel).
+- **No se borra del catálogo**: las tomas del Excel lo nombran, y en
+  Tratamientos sigue a la vista con sus tomas.
+- El campo para escribir otro medicamento queda como está: escribir
+  "Triptanes" a mano todavía anota esa toma. Es una salida, no la forma de
+  anotar, y cerrarla sería decidir por el usuario qué puede escribir.

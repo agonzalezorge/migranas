@@ -110,6 +110,15 @@ test('los botones son solo los medicamentos de rescate', () => {
   assert.deepEqual(medicamentosDeRescate(e), ['Remedio A', 'Remedio C']);
 });
 
+test('los que se llaman como una familia no son botones: se anota la marca (T-033)', () => {
+  let e = toma(estadoVacio(), { medicamento: 'Triptanes' });
+  e = toma(e, { medicamento: 'Marca X' });
+  e = toma(e, { medicamento: 'analgésicos u otro ' });
+  e = toma(e, { medicamento: 'Antiinflamatorio' });
+  assert.deepEqual(medicamentosDeRescate(e), ['Marca X']);
+  assert.equal(e.tomas.length, 4, 'las tomas viejas quedan como estaban');
+});
+
 test('la hora local se escribe HH:MM con ceros', () => {
   assert.equal(horaLocal(new Date(2026, 11, 11, 7, 5)), '07:05');
   assert.equal(horaLocal(new Date(2026, 11, 11, 23, 59)), '23:59');
