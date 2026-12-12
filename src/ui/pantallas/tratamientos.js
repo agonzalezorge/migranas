@@ -72,7 +72,7 @@ function tarjetaDeRescate({ estado, apagado, enLugar, formulario }) {
         ${g.familia === null ? '' : reglasDeLaFamilia(g.familia, estado.reglas[g.familia], { apagado, formulario, mensaje: enLugar(`reglas-${g.familia}`) })}
         ${g.medicamentos.length === 0
     ? '<p class="suave">Ninguna marca todavía. Agregala acá, o escribila la primera vez que anotás una toma en el Día.</p>'
-    : `<ul class="marcas">${g.medicamentos.map((nombre) => marca(nombre, g.familia, apagado)).join('')}
+    : `<ul class="marcas">${g.medicamentos.map((nombre) => marca(nombre, g.familia, apagado, formulario)).join('')}
         </ul>`}
         ${g.familia === null ? '' : nuevaMarca(g, { apagado, formulario, mensaje: enLugar(`marca-${g.familia}`) })}
       </div>`).join('');
@@ -135,14 +135,28 @@ function reglasDeLaFamilia(familia, reglas, { apagado, formulario, mensaje }) {
         </details>`;
 }
 
-function marca(nombre, familia, apagado) {
+/**
+ * Una marca: su nombre, su familia, y plegado, cambiarle el nombre o quitarla
+ * de la lista (T-030). Si el nombre dio error, vuelve abierto y con lo escrito.
+ */
+function marca(nombre, familia, apagado, formulario) {
   const opciones = [['', 'Sin familia'], ...FAMILIAS.map((f) => [f.clave, f.nombre])]
     .map(([clave, texto]) => `<option value="${clave}"${(familia ?? '') === clave ? ' selected' : ''}>${escapar(texto)}</option>`)
     .join('');
+  const escrito = formulario?.cual === `nombre-${nombre}` ? formulario.valores.nombre : null;
   return `
           <li>
             <span class="nombre">${escapar(nombre)}</span>
             <select data-cambio="familia" data-nombre="${escapar(nombre)}" aria-label="Familia de ${escapar(nombre)}"${apagado}>${opciones}</select>
+            <details class="editar-marca"${escrito === null ? '' : ' open'}>
+              <summary aria-label="Editar ${escapar(nombre)}">Editar</summary>
+              <form class="agregar" data-formulario="nombre" data-nombre="${escapar(nombre)}">
+                <input type="text" name="nombre" value="${escapar(escrito ?? nombre)}" aria-label="Nombre nuevo de ${escapar(nombre)}"
+                  autocomplete="off" enterkeyhint="done"${apagado}>
+                <button type="submit" data-enviar="nombre-${escapar(nombre)}"${apagado}>Cambiar el nombre</button>
+              </form>
+              <button type="button" class="secundario chico" data-accion="quitar-marca" data-nombre="${escapar(nombre)}"${apagado}>Quitar de la lista</button>
+            </details>
           </li>`;
 }
 

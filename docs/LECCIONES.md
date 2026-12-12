@@ -457,3 +457,13 @@ o `null`. Con un respaldo editado a mano donde las reglas de una familia son
 un texto, `in` tira una excepción y **la lectura entera se cae**, no solo esa
 regla. Las guardas de forma se prueban con los tipos que no son el esperado:
 `null`, un texto, un número.
+
+## L-041 · Un formulario en línea a 320 px se come el campo
+
+El campo para cambiar el nombre de una marca usó el mismo formulario en línea
+que "Agregar una marca" (campo + botón). Con un botón de texto largo
+("Cambiar el nombre"), a 320 px el campo quedó de cuatro letras: el nombre que
+se quería corregir no se podía leer. Ningún test lo ve; lo mostró la captura.
+**Un campo que trae un valor para corregir necesita espacio para leerlo**: si
+no entra al lado del botón, el botón baja (`flex-wrap` y un ancho base para el
+campo).

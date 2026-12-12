@@ -102,6 +102,11 @@ export function dibujarInstrucciones() {
         una marca</strong>, y desde ahí ya es un botón en el Día. También se
         puede escribir en el Día al anotar la toma: ahí queda sin familia hasta
         que elijas una en Tratamientos, y la app te lo recuerda.</p>
+        <p>Debajo de cada marca, <strong>Editar</strong>: cambiarle el nombre
+        (también en sus tomas) o quitarla de la lista. Si le ponés el nombre de
+        otra marca que ya está, las dos se juntan en una. Una marca con tomas
+        no se puede quitar: primero quitá sus tomas en el Día, o juntala con
+        otra.</p>
         <p><strong>Las reglas</strong>: en Tratamientos, cada familia tiene
         <strong>Fijar las reglas</strong>: en cuántos días de los últimos 7 y en
         cuántos días del mes podés tomar algo de esa familia, cuántos consumos

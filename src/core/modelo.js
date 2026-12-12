@@ -505,6 +505,53 @@ export function agregarMarca(estado, nombre, familia) {
   return fijarFamilia(catalogo.estado, catalogo.medicamento.nombre, familia);
 }
 
+/**
+ * Le cambia el nombre a un medicamento de rescate, **y a todas sus tomas**
+ * (T-030): las tomas guardan el nombre, y una toma con un nombre que ya no
+ * está en la lista quedaría sin familia.
+ *
+ * Si el nombre nuevo es el de **otra** marca de rescate de la lista, las dos
+ * se juntan: las tomas pasan a esa, que conserva su nombre y su familia, y la
+ * vieja sale de la lista. Es como se arregla una marca cargada dos veces con
+ * distinto nombre. El resultado lo dice con `juntadaCon`.
+ */
+export function renombrarMedicamento(estado, nombre, nuevo) {
+  const medicamento = buscarMedicamento(estado, nombre);
+  if (!medicamento) return fallo([`"${nombre}" no está en el catálogo.`]);
+  if (medicamento.tipo !== 'rescate') return fallo([`"${medicamento.nombre}" es un medicamento crónico: se cambia en su tratamiento.`]);
+  if (typeof nuevo !== 'string' || nuevo.trim() === '') return fallo(['Escribí el nombre nuevo.']);
+  const limpio = nuevo.trim();
+  const otro = buscarMedicamento(estado, limpio);
+  if (otro && otro !== medicamento && otro.tipo !== 'rescate') {
+    return fallo([`"${otro.nombre}" es un medicamento crónico: una marca de rescate no puede llamarse igual.`]);
+  }
+  const destino = otro && otro !== medicamento ? otro.nombre : limpio;
+  if (destino === medicamento.nombre) return exito(estado);
+  const clave = normalizar(medicamento.nombre);
+  const tomas = estado.tomas.map((t) => (normalizar(t.medicamento) === clave ? { ...t, medicamento: destino } : t));
+  const medicamentos = otro && otro !== medicamento
+    ? estado.medicamentos.filter((m) => m !== medicamento)
+    : estado.medicamentos.map((m) => (m === medicamento ? { ...m, nombre: destino } : m));
+  return exito({ ...estado, medicamentos, tomas }, otro && otro !== medicamento ? { juntadaCon: destino } : {});
+}
+
+/**
+ * Saca un medicamento de rescate de la lista (T-030). **Solo si no tiene
+ * tomas**: sacarlo con ellas las borraría, o las dejaría con un nombre que no
+ * está en ninguna familia. Con tomas, se dice qué hacer.
+ */
+export function quitarMedicamento(estado, nombre) {
+  const medicamento = buscarMedicamento(estado, nombre);
+  if (!medicamento) return fallo([`"${nombre}" no está en el catálogo.`]);
+  if (medicamento.tipo !== 'rescate') return fallo([`"${medicamento.nombre}" es un medicamento crónico: se quita con su tratamiento.`]);
+  const clave = normalizar(medicamento.nombre);
+  const cuantas = estado.tomas.filter((t) => normalizar(t.medicamento) === clave).length;
+  if (cuantas > 0) {
+    return fallo([`"${medicamento.nombre}" tiene ${cuantas === 1 ? '1 toma anotada' : `${cuantas} tomas anotadas`}, y quitarla las borraría. Si es la misma que otra marca, cambiale el nombre al de esa y se juntan.`]);
+  }
+  return exito({ ...estado, medicamentos: estado.medicamentos.filter((m) => m !== medicamento) });
+}
+
 // ── Tomas ────────────────────────────────────────────────────────────────────
 
 /**

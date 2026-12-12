@@ -234,3 +234,29 @@ test('el campo de la marca: con lo escrito si dio error, con su mensaje, y apaga
   const apagado = dibujar({ editable: false });
   assert.match(grupoEntero(apagado, 'triptanes'), /enterkeyhint="done" disabled>/);
 });
+
+// ── Editar una marca (T-030) ──
+
+test('cada marca tiene, plegado, su nombre para cambiar y su botón para quitarla', () => {
+  const html = plano(dibujar({ estado: conTomas('Marca "X"') }));
+  assert.match(html, /<details class="editar-marca"> <summary aria-label="Editar Marca &quot;X&quot;">Editar<\/summary>/);
+  assert.match(html, /data-formulario="nombre" data-nombre="Marca &quot;X&quot;"> <input type="text" name="nombre" value="Marca &quot;X&quot;" aria-label="Nombre nuevo de Marca &quot;X&quot;"/);
+  assert.match(html, /data-enviar="nombre-Marca &quot;X&quot;">Cambiar el nombre/);
+  assert.match(html, /data-accion="quitar-marca" data-nombre="Marca &quot;X&quot;">Quitar de la lista/);
+});
+
+test('un nombre con error vuelve abierto y con lo escrito, solo en su marca; sin poder guardar, apagado', () => {
+  const html = plano(dibujar({ estado: conTomas('Marca X', 'Otra Y'), formulario: { cual: 'nombre-Marca X', valores: { nombre: 'mal <' } } }));
+  assert.match(html, /<details class="editar-marca" open> <summary aria-label="Editar Marca X">/);
+  assert.match(html, /name="nombre" value="mal &lt;"/);
+  assert.match(html, /<details class="editar-marca"> <summary aria-label="Editar Otra Y">[^]*?name="nombre" value="Otra Y"/);
+  const apagado = plano(dibujar({ estado: conTomas('Marca X'), editable: false }));
+  assert.match(apagado, /data-accion="quitar-marca" data-nombre="Marca X" disabled>/);
+  assert.match(apagado, /aria-label="Nombre nuevo de Marca X" autocomplete="off" enterkeyhint="done" disabled>/);
+});
+
+test('un nombre borrado que dio error vuelve abierto y vacío', () => {
+  const html = plano(dibujar({ estado: conTomas('Marca X'), formulario: { cual: 'nombre-Marca X', valores: { nombre: '' } } }));
+  assert.match(html, /<details class="editar-marca" open>/);
+  assert.match(html, /name="nombre" value="" aria-label="Nombre nuevo de Marca X"/);
+});

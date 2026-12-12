@@ -864,3 +864,25 @@ disponibles en el mes y en los últimos 7 días. Cómo quedó:
   hoy y solo las familias con alguna de esas dos reglas. La tarjeta de tomas
   ya no las repite: dice los consumos de hoy y las horas.
 - Pasarse da 0 y dice cuántos se anotaron, sin color (RN-05).
+
+## D-043 · Editar una marca de rescate (agente, 2026-12-12)
+
+El usuario pidió poder editar las marcas de rescate en Tratamientos después de
+agregarlas. La familia ya se cambiaba; faltaban el nombre y sacarlas. Cómo
+quedó:
+
+- **"Editar", plegado debajo de cada marca**, con el nombre para cambiar y
+  "Quitar de la lista". Plegado porque se usa poco y la lista tiene que seguir
+  leyéndose de un vistazo.
+- **Cambiar el nombre lo cambia en todas sus tomas.** Las tomas guardan el
+  nombre; si no se cambiaran, quedarían con un nombre que no está en la lista
+  y sin familia, y las cuentas del mes se partirían en dos.
+- **El nombre de otra marca que ya está las junta**: las tomas pasan a esa, que
+  conserva su nombre y su familia, y la otra sale de la lista. Es como se
+  arregla la misma marca cargada dos veces ("MarcaX" y "Marca X"). Saca algo,
+  así que lleva "Deshacer" (D-021). No se puede llamar como un crónico.
+- **Una marca con tomas no se quita.** Quitarla tendría que borrar sus tomas,
+  y es un borrado grande para un botón chico. La app dice cuántas tiene y qué
+  hacer: quitarlas en el Día, o juntarla con otra. Sin tomas, sale con
+  "Deshacer".
+- Los crónicos no se editan acá: tienen su tratamiento.

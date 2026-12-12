@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { estadoVacio, agregarToma, agregarTratamiento, fijarFamilia, fijarReglas } from '../src/core/modelo.js';
-import { medicacionDelMes, consumoPorFamilia, rescatePorFamilia, elegirFamilia, escribirMarca } from '../src/core/medicacion.js';
+import { medicacionDelMes, consumoPorFamilia, rescatePorFamilia, elegirFamilia, escribirMarca, escribirNombre, quitarMarca } from '../src/core/medicacion.js';
 import { dibujarMes } from '../src/ui/pantallas/mes.js';
 
 const HOY = '2026-12-11';
@@ -222,4 +222,61 @@ test('el mes en curso: cada familia una sola vez, en su orden, los sin familia a
   const titulos = [...html.matchAll(/<li> <h3>([^<]*)/g)].map((m) => m[1].trim());
   assert.deepEqual(titulos, ['Antiinflamatorios', 'Triptanes', 'Suelto']);
   assert.match(html, /Días con medicación<\/span><strong>2\/1 · quedan 0<\/strong>/);
+});
+
+// ── Editar una marca: nombre y quitarla (T-030) ──
+
+test('cambiarle el nombre a una marca lo cambia también en sus tomas, y no toca las demás', () => {
+  let e = familias(tomas(['2026-11-03', 'Marca X', 2], ['2026-11-04', 'Otra Y']), { 'Marca X': 'triptanes' });
+  const r = escribirNombre(e, 'marca x', '  Marca Z ');
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.estado.medicamentos.map((m) => [m.nombre, m.familia]), [['Marca Z', 'triptanes'], ['Otra Y', null]]);
+  assert.deepEqual(r.estado.tomas.map((t) => t.medicamento), ['Marca Z', 'Otra Y']);
+  assert.equal(r.aviso, '"Marca X" ahora se llama "Marca Z", también en sus tomas.');
+  assert.equal(r.deshacer, undefined, 'cambiar un nombre no saca nada');
+  e = r.estado;
+  assert.equal(escribirNombre(e, 'Marca Z', 'Marca Z').estado, e, 'el mismo nombre no cambia nada');
+  assert.deepEqual(escribirNombre(e, 'Marca Z', 'marca z').estado.medicamentos[0].nombre, 'marca z', 'cambiar solo mayúsculas se puede');
+});
+
+test('el nombre de otra marca las junta: las tomas pasan a esa, con su familia, y se puede deshacer', () => {
+  let e = familias(tomas(['2026-11-03', 'MarcaX'], ['2026-11-04', 'Marca X', 2]), { 'Marca X': 'triptanes' });
+  const r = escribirNombre(e, 'MarcaX', 'marca x');
+  assert.deepEqual(r.estado.medicamentos, [{ nombre: 'Marca X', tipo: 'rescate', familia: 'triptanes' }]);
+  assert.deepEqual(r.estado.tomas.map((t) => t.medicamento), ['Marca X', 'Marca X']);
+  assert.equal(r.aviso, '"MarcaX" se juntó con "Marca X": sus tomas son ahora de "Marca X".');
+  assert.equal(r.deshacer, true);
+  assert.deepEqual(medicacionDelMes(r.estado, '2026-11').rescate.map((g) => [g.nombre, g.dias, g.consumos]), [['Triptanes', 2, 3]]);
+});
+
+test('cambiar el nombre: vacío, de un crónico, o al de un crónico, no se puede', () => {
+  let e = tratamientos(tomas(['2026-11-03', 'Marca X']), { medicamento: 'Crónico B', dosis: '1 u', inicio: '2026-11-01' });
+  assert.deepEqual(escribirNombre(e, 'Marca X', '  ').errores, ['Escribí el nombre nuevo.']);
+  assert.deepEqual(escribirNombre(e, 'Marca X', undefined).errores, ['Escribí el nombre nuevo.']);
+  assert.match(escribirNombre(e, 'Marca X', 'crónico b').errores[0], /"Crónico B" es un medicamento crónico: una marca de rescate no puede llamarse igual/);
+  assert.match(escribirNombre(e, 'Crónico B', 'Otro').errores[0], /se cambia en su tratamiento/);
+  assert.match(escribirNombre(e, 'Nada', 'Otro').errores[0], /"Nada" no está en el catálogo/);
+});
+
+test('quitar una marca: sin tomas sale de la lista, con deshacer; con tomas no, y se dice por qué', () => {
+  const e = escribirMarca(tomas(['2026-11-03', 'Marca X'], ['2026-11-04', 'Marca X']), 'triptanes', 'Marca Y').estado;
+  const r = quitarMarca(e, 'marca y');
+  assert.deepEqual(r.estado.medicamentos.map((m) => m.nombre), ['Marca X']);
+  assert.equal(r.aviso, '"Marca Y" salió de tu lista.');
+  assert.equal(r.deshacer, true);
+  assert.deepEqual(quitarMarca(e, 'Marca X').errores,
+    ['"Marca X" tiene 2 tomas anotadas, y quitarla las borraría. Si es la misma que otra marca, cambiale el nombre al de esa y se juntan.']);
+  assert.match(quitarMarca(tomas(['2026-11-03', 'Marca X']), 'Marca X').errores[0], /tiene 1 toma anotada,/);
+  const cronico = tratamientos(estadoVacio(), { medicamento: 'Crónico B', dosis: '1 u', inicio: '2026-11-01' });
+  assert.match(quitarMarca(cronico, 'Crónico B').errores[0], /se quita con su tratamiento/);
+  assert.match(quitarMarca(estadoVacio(), 'Nada').errores[0], /no está en el catálogo/);
+});
+
+test('una toma escrita distinto (de un respaldo editado) también cambia de nombre y también cuenta para quitar', () => {
+  const e = tomas(['2026-11-03', 'Marca X']);
+  const editado = { ...e, tomas: [...e.tomas, { id: 99, fecha: '2026-11-04', hora: null, medicamento: 'MARCA X ', cantidad: 1 }] };
+  assert.deepEqual(escribirNombre(editado, 'Marca X', 'Marca Z').estado.tomas.map((t) => t.medicamento), ['Marca Z', 'Marca Z']);
+  const soloLaEditada = { ...editado, tomas: [editado.tomas[1]] };
+  assert.equal(quitarMarca(soloLaEditada, 'Marca X').ok, false, 'tiene una toma, aunque esté escrita distinto');
+  assert.equal(escribirNombre(e, 'Marca X', 'Marca X').aviso, undefined, 'sin cambio no hay aviso');
 });

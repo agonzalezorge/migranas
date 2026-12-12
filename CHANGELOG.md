@@ -4,6 +4,17 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.30.0 — 2026-12-12
+
+### Nuevo
+- **Editar una marca de rescate** en **Tratamientos**: debajo de cada una,
+  "Editar" permite cambiarle el nombre (también en sus tomas) o quitarla de la
+  lista.
+- Si le ponés el nombre de otra marca que ya está, las dos se juntan en una,
+  con "Deshacer".
+- Una marca con tomas no se puede quitar; la app dice cuántas tiene y qué
+  hacer.
+
 ## 0.29.0 — 2026-12-12
 
 ### Nuevo

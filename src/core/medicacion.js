@@ -13,7 +13,7 @@
 // No toca el navegador (regla 2).
 
 import {
-  buscarMedicamento, sePisan, fijarFamilia, agregarMarca, FAMILIAS, nombreDeFamilia,
+  buscarMedicamento, sePisan, fijarFamilia, agregarMarca, renombrarMedicamento, quitarMedicamento, FAMILIAS, nombreDeFamilia,
 } from './modelo.js';
 import { normalizar } from './texto.js';
 import { fechasDelMes } from './mes.js';
@@ -115,6 +115,32 @@ export function escribirMarca(estado, familia, texto) {
     estado: resultado.estado,
     aviso: `"${medicamento.nombre}" quedó en ${nombreDeFamilia(familia)}. Ya está entre los botones del Día.`,
   };
+}
+
+/**
+ * Lo que pasa al cambiarle el nombre a una marca desde Tratamientos (T-030).
+ * Juntar dos marcas saca una de la lista: lleva "Deshacer" (D-021).
+ */
+export function escribirNombre(estado, nombre, texto) {
+  const resultado = renombrarMedicamento(estado, nombre, texto);
+  if (!resultado.ok || resultado.estado === estado) return resultado;
+  const viejo = buscarMedicamento(estado, nombre).nombre;
+  if (resultado.juntadaCon) {
+    return {
+      ok: true,
+      estado: resultado.estado,
+      aviso: `"${viejo}" se juntó con "${resultado.juntadaCon}": sus tomas son ahora de "${resultado.juntadaCon}".`,
+      deshacer: true,
+    };
+  }
+  return { ok: true, estado: resultado.estado, aviso: `"${viejo}" ahora se llama "${texto.trim()}", también en sus tomas.` };
+}
+
+/** Lo que pasa al quitar una marca de la lista desde Tratamientos (T-030). */
+export function quitarMarca(estado, nombre) {
+  const resultado = quitarMedicamento(estado, nombre);
+  if (!resultado.ok) return resultado;
+  return { ok: true, estado: resultado.estado, aviso: `"${buscarMedicamento(estado, nombre).nombre}" salió de tu lista.`, deshacer: true };
 }
 
 /**

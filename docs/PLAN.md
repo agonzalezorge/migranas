@@ -205,6 +205,12 @@ van. Arriba del Día de hoy, los días de rescate disponibles en grande. La
 forma de los datos sube a la 5 (D-042). 610 tests, ronda de mutaciones limpia,
 recorrido a 390 y 320 px con datos de la forma 4.
 
+**2026-12-12 · v0.30.0** — T-030 hecha, pedida por el usuario: no se podían
+editar las marcas de rescate ya agregadas. Ahora cada una tiene "Editar" en
+Tratamientos: cambiar el nombre (también en sus tomas; al de otra marca, las
+junta) y quitarla de la lista si no tiene tomas (D-043). 618 tests, ronda de
+mutaciones limpia, recorrido a 390 y 320 px.
+
 ## El orden, y su motivo
 
 Primero lo que hace que los datos existan y no se pierdan (T-001 a T-005).
@@ -243,6 +249,7 @@ se pierden al recargar no sirve de nada.
 | T-027 | Agregar una marca desde Tratamientos | **Hecha** (v0.27.0) | T-024 |
 | T-028 | Lo que queda en 7 días y en el mes, en Día y Mes; el día siguiente de cada etiqueta | **Hecha** (v0.28.0) | T-025, T-014 |
 | T-029 | Reglas de días (en 7 y por mes), y los días disponibles arriba del Día | **Hecha** (v0.29.0) | T-028 |
+| T-030 | Editar una marca de rescate en Tratamientos: nombre y quitarla | **Hecha** (v0.30.0) | T-027 |
 
 ## La segunda tanda (2026-12-12)
 

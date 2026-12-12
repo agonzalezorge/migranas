@@ -13,7 +13,7 @@ import {
 } from '../core/anotar.js';
 import { mesDe, esMes } from '../core/mes.js';
 import { interpretarLibro, aplicarImportacion } from '../core/importar.js';
-import { elegirFamilia, escribirMarca } from '../core/medicacion.js';
+import { elegirFamilia, escribirMarca, escribirNombre, quitarMarca } from '../core/medicacion.js';
 import { escribirReglas } from '../core/reglas.js';
 import { REGLAS } from '../core/modelo.js';
 import { anotarTratamiento, cambiarLaDosis, terminarTratamiento, quitarTratamiento } from '../core/tratamientos.js';
@@ -249,6 +249,7 @@ function arrancar() {
     if (accion === 'confirmar-carga') confirmarCarga();
     if (accion === 'cancelar-carga') { respaldo.carga = null; vista.mensaje = null; dibujar(); }
     if (accion === 'confirmar-importacion') confirmarImportacion();
+    if (accion === 'quitar-marca') aplicar(quitarMarca(vista.estado, boton.dataset.nombre), 'familias');
     if (accion === 'quitar-tratamiento') aplicar(quitarTratamiento(vista.estado, Number(boton.dataset.id)), 'tratamientos');
     if (accion === 'cancelar-importacion') { importacion = null; vista.mensaje = null; dibujar(); }
   });
@@ -426,6 +427,13 @@ function arrancar() {
       const resultado = escribirReglas(vista.estado, familia, valores);
       vista.formulario = resultado.ok ? null : { cual: `reglas-${familia}`, valores };
       return aplicar(resultado, `reglas-${familia}`);
+    }
+    if (formulario === 'nombre') {
+      const { nombre } = evento.target.dataset;
+      const texto = evento.target.elements.nombre.value;
+      const resultado = escribirNombre(vista.estado, nombre, texto);
+      vista.formulario = resultado.ok ? null : { cual: `nombre-${nombre}`, valores: { nombre: texto } };
+      return aplicar(resultado, 'familias');
     }
     if (formulario === 'marca') {
       const { familia } = evento.target.dataset;

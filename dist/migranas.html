@@ -697,6 +697,16 @@ input[type="number"] {
 .marcas li:last-child { border-bottom: 0; }
 .marcas .nombre { overflow-wrap: break-word; min-width: 0; }
 .marcas select { max-width: 11rem; }
+/* Editar una marca (T-030): plegado debajo, a todo el ancho del renglón. */
+.marcas .editar-marca { grid-column: 1 / -1; }
+.marcas .editar-marca summary { cursor: pointer; color: var(--acento); font-size: 0.9375rem; padding: 0.25rem 0; }
+.marcas .editar-marca[open] summary { margin-bottom: 0.375rem; }
+.marcas .editar-marca .chico { margin-top: 0.5rem; }
+/* El nombre necesita lugar para leerse: si no entra al lado del botón, el
+   botón baja a otro renglón. */
+.marcas .editar-marca .agregar { flex-wrap: wrap; }
+.marcas .editar-marca .agregar input { flex: 1 1 10rem; }
+.marcas .editar-marca[open] { padding-bottom: 0.5rem; }
 
 /* En un teléfono angosto, dos columnas parten los nombres a mitad de palabra:
    el selector va abajo, en todos los renglones igual. */
@@ -989,7 +999,7 @@ html { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0)); }
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.29.0";
+globalThis.__MIGRANAS_VERSION__ = "0.30.0";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.
@@ -1751,6 +1761,53 @@ function agregarMarca(estado, nombre, familia) {
   const catalogo = asegurarMedicamento(estado, nombre, 'rescate');
   if (!catalogo.ok) return catalogo;
   return fijarFamilia(catalogo.estado, catalogo.medicamento.nombre, familia);
+}
+
+/**
+ * Le cambia el nombre a un medicamento de rescate, **y a todas sus tomas**
+ * (T-030): las tomas guardan el nombre, y una toma con un nombre que ya no
+ * está en la lista quedaría sin familia.
+ *
+ * Si el nombre nuevo es el de **otra** marca de rescate de la lista, las dos
+ * se juntan: las tomas pasan a esa, que conserva su nombre y su familia, y la
+ * vieja sale de la lista. Es como se arregla una marca cargada dos veces con
+ * distinto nombre. El resultado lo dice con `juntadaCon`.
+ */
+function renombrarMedicamento(estado, nombre, nuevo) {
+  const medicamento = buscarMedicamento(estado, nombre);
+  if (!medicamento) return fallo([`"${nombre}" no está en el catálogo.`]);
+  if (medicamento.tipo !== 'rescate') return fallo([`"${medicamento.nombre}" es un medicamento crónico: se cambia en su tratamiento.`]);
+  if (typeof nuevo !== 'string' || nuevo.trim() === '') return fallo(['Escribí el nombre nuevo.']);
+  const limpio = nuevo.trim();
+  const otro = buscarMedicamento(estado, limpio);
+  if (otro && otro !== medicamento && otro.tipo !== 'rescate') {
+    return fallo([`"${otro.nombre}" es un medicamento crónico: una marca de rescate no puede llamarse igual.`]);
+  }
+  const destino = otro && otro !== medicamento ? otro.nombre : limpio;
+  if (destino === medicamento.nombre) return exito(estado);
+  const clave = normalizar(medicamento.nombre);
+  const tomas = estado.tomas.map((t) => (normalizar(t.medicamento) === clave ? { ...t, medicamento: destino } : t));
+  const medicamentos = otro && otro !== medicamento
+    ? estado.medicamentos.filter((m) => m !== medicamento)
+    : estado.medicamentos.map((m) => (m === medicamento ? { ...m, nombre: destino } : m));
+  return exito({ ...estado, medicamentos, tomas }, otro && otro !== medicamento ? { juntadaCon: destino } : {});
+}
+
+/**
+ * Saca un medicamento de rescate de la lista (T-030). **Solo si no tiene
+ * tomas**: sacarlo con ellas las borraría, o las dejaría con un nombre que no
+ * está en ninguna familia. Con tomas, se dice qué hacer.
+ */
+function quitarMedicamento(estado, nombre) {
+  const medicamento = buscarMedicamento(estado, nombre);
+  if (!medicamento) return fallo([`"${nombre}" no está en el catálogo.`]);
+  if (medicamento.tipo !== 'rescate') return fallo([`"${medicamento.nombre}" es un medicamento crónico: se quita con su tratamiento.`]);
+  const clave = normalizar(medicamento.nombre);
+  const cuantas = estado.tomas.filter((t) => normalizar(t.medicamento) === clave).length;
+  if (cuantas > 0) {
+    return fallo([`"${medicamento.nombre}" tiene ${cuantas === 1 ? '1 toma anotada' : `${cuantas} tomas anotadas`}, y quitarla las borraría. Si es la misma que otra marca, cambiale el nombre al de esa y se juntan.`]);
+  }
+  return exito({ ...estado, medicamentos: estado.medicamentos.filter((m) => m !== medicamento) });
 }
 
 // ── Tomas ────────────────────────────────────────────────────────────────────
@@ -3451,6 +3508,32 @@ function escribirMarca(estado, familia, texto) {
     estado: resultado.estado,
     aviso: `"${medicamento.nombre}" quedó en ${nombreDeFamilia(familia)}. Ya está entre los botones del Día.`,
   };
+}
+
+/**
+ * Lo que pasa al cambiarle el nombre a una marca desde Tratamientos (T-030).
+ * Juntar dos marcas saca una de la lista: lleva "Deshacer" (D-021).
+ */
+function escribirNombre(estado, nombre, texto) {
+  const resultado = renombrarMedicamento(estado, nombre, texto);
+  if (!resultado.ok || resultado.estado === estado) return resultado;
+  const viejo = buscarMedicamento(estado, nombre).nombre;
+  if (resultado.juntadaCon) {
+    return {
+      ok: true,
+      estado: resultado.estado,
+      aviso: `"${viejo}" se juntó con "${resultado.juntadaCon}": sus tomas son ahora de "${resultado.juntadaCon}".`,
+      deshacer: true,
+    };
+  }
+  return { ok: true, estado: resultado.estado, aviso: `"${viejo}" ahora se llama "${texto.trim()}", también en sus tomas.` };
+}
+
+/** Lo que pasa al quitar una marca de la lista desde Tratamientos (T-030). */
+function quitarMarca(estado, nombre) {
+  const resultado = quitarMedicamento(estado, nombre);
+  if (!resultado.ok) return resultado;
+  return { ok: true, estado: resultado.estado, aviso: `"${buscarMedicamento(estado, nombre).nombre}" salió de tu lista.`, deshacer: true };
 }
 
 /**
@@ -5307,7 +5390,7 @@ function tarjetaDeRescate({ estado, apagado, enLugar, formulario }) {
         ${g.familia === null ? '' : reglasDeLaFamilia(g.familia, estado.reglas[g.familia], { apagado, formulario, mensaje: enLugar(`reglas-${g.familia}`) })}
         ${g.medicamentos.length === 0
     ? '<p class="suave">Ninguna marca todavía. Agregala acá, o escribila la primera vez que anotás una toma en el Día.</p>'
-    : `<ul class="marcas">${g.medicamentos.map((nombre) => marca(nombre, g.familia, apagado)).join('')}
+    : `<ul class="marcas">${g.medicamentos.map((nombre) => marca(nombre, g.familia, apagado, formulario)).join('')}
         </ul>`}
         ${g.familia === null ? '' : nuevaMarca(g, { apagado, formulario, mensaje: enLugar(`marca-${g.familia}`) })}
       </div>`).join('');
@@ -5370,14 +5453,28 @@ function reglasDeLaFamilia(familia, reglas, { apagado, formulario, mensaje }) {
         </details>`;
 }
 
-function marca(nombre, familia, apagado) {
+/**
+ * Una marca: su nombre, su familia, y plegado, cambiarle el nombre o quitarla
+ * de la lista (T-030). Si el nombre dio error, vuelve abierto y con lo escrito.
+ */
+function marca(nombre, familia, apagado, formulario) {
   const opciones = [['', 'Sin familia'], ...FAMILIAS.map((f) => [f.clave, f.nombre])]
     .map(([clave, texto]) => `<option value="${clave}"${(familia ?? '') === clave ? ' selected' : ''}>${escapar(texto)}</option>`)
     .join('');
+  const escrito = formulario?.cual === `nombre-${nombre}` ? formulario.valores.nombre : null;
   return `
           <li>
             <span class="nombre">${escapar(nombre)}</span>
             <select data-cambio="familia" data-nombre="${escapar(nombre)}" aria-label="Familia de ${escapar(nombre)}"${apagado}>${opciones}</select>
+            <details class="editar-marca"${escrito === null ? '' : ' open'}>
+              <summary aria-label="Editar ${escapar(nombre)}">Editar</summary>
+              <form class="agregar" data-formulario="nombre" data-nombre="${escapar(nombre)}">
+                <input type="text" name="nombre" value="${escapar(escrito ?? nombre)}" aria-label="Nombre nuevo de ${escapar(nombre)}"
+                  autocomplete="off" enterkeyhint="done"${apagado}>
+                <button type="submit" data-enviar="nombre-${escapar(nombre)}"${apagado}>Cambiar el nombre</button>
+              </form>
+              <button type="button" class="secundario chico" data-accion="quitar-marca" data-nombre="${escapar(nombre)}"${apagado}>Quitar de la lista</button>
+            </details>
           </li>`;
 }
 
@@ -6116,6 +6213,11 @@ function dibujarInstrucciones() {
         una marca</strong>, y desde ahí ya es un botón en el Día. También se
         puede escribir en el Día al anotar la toma: ahí queda sin familia hasta
         que elijas una en Tratamientos, y la app te lo recuerda.</p>
+        <p>Debajo de cada marca, <strong>Editar</strong>: cambiarle el nombre
+        (también en sus tomas) o quitarla de la lista. Si le ponés el nombre de
+        otra marca que ya está, las dos se juntan en una. Una marca con tomas
+        no se puede quitar: primero quitá sus tomas en el Día, o juntala con
+        otra.</p>
         <p><strong>Las reglas</strong>: en Tratamientos, cada familia tiene
         <strong>Fijar las reglas</strong>: en cuántos días de los últimos 7 y en
         cuántos días del mes podés tomar algo de esa familia, cuántos consumos
@@ -6953,6 +7055,7 @@ function arrancar() {
     if (accion === 'confirmar-carga') confirmarCarga();
     if (accion === 'cancelar-carga') { respaldo.carga = null; vista.mensaje = null; dibujar(); }
     if (accion === 'confirmar-importacion') confirmarImportacion();
+    if (accion === 'quitar-marca') aplicar(quitarMarca(vista.estado, boton.dataset.nombre), 'familias');
     if (accion === 'quitar-tratamiento') aplicar(quitarTratamiento(vista.estado, Number(boton.dataset.id)), 'tratamientos');
     if (accion === 'cancelar-importacion') { importacion = null; vista.mensaje = null; dibujar(); }
   });
@@ -7130,6 +7233,13 @@ function arrancar() {
       const resultado = escribirReglas(vista.estado, familia, valores);
       vista.formulario = resultado.ok ? null : { cual: `reglas-${familia}`, valores };
       return aplicar(resultado, `reglas-${familia}`);
+    }
+    if (formulario === 'nombre') {
+      const { nombre } = evento.target.dataset;
+      const texto = evento.target.elements.nombre.value;
+      const resultado = escribirNombre(vista.estado, nombre, texto);
+      vista.formulario = resultado.ok ? null : { cual: `nombre-${nombre}`, valores: { nombre: texto } };
+      return aplicar(resultado, 'familias');
     }
     if (formulario === 'marca') {
       const { familia } = evento.target.dataset;
