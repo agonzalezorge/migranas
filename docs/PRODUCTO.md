@@ -449,44 +449,36 @@ anotados antes de diciembre, y la importación no crea ninguno.
 
 ## 8. La escala de colores del dolor
 
-Esta sección está **medida, no elegida a ojo**. La rampa de abajo ya pasó las
-comprobaciones que corresponden; el chat nuevo puede usarla tal cual.
+**Desde v0.21.0 es un semáforo**, de verde fuerte (0) a rojo fuerte (5), elegido
+por el usuario (D-032). La rampa azul anterior, de un solo tono, hacía que los
+pasos vecinos se vieran casi iguales.
 
-| Nivel | Color | Tinta del número |
-|---|---|---|
-| 0 · sin dolor | `#cce3fd` | oscura |
-| 1 | `#9dc8f7` | oscura |
-| 2 | `#6aabf1` | oscura |
-| 3 | `#2370cd` | **blanca** |
-| 4 | `#1757ac` | blanca |
-| 5 | `#0e3d7e` | blanca |
-| sin anotar | — sin relleno, color de la superficie, borde tenue | — |
+| Nivel | Color | Tinta del número | Contraste |
+|---|---|---|---|
+| 0 | `#157a3c` verde fuerte | blanca | 5,41:1 |
+| 1 | `#2f9a4a` verde | oscura | 4,86:1 |
+| 2 | `#e6b800` amarillo | oscura | 9,34:1 |
+| 3 | `#f07c10` naranja | oscura | 6,32:1 |
+| 4 | `#d93025` rojo | blanca | 4,77:1 |
+| 5 | `#8f0d0d` rojo oscuro | blanca | 9,41:1 |
+| sin anotar | — sin relleno, color de la superficie, borde punteado | — | — |
 
-**Las cuatro reglas que la hacen correcta**, y por qué:
+**Las reglas que siguen valiendo**, y por qué:
 
-1. **Un solo tono, de claro a oscuro.** El dolor es una magnitud, no categorías:
-   la escala correcta es secuencial. Un arcoíris (verde→amarillo→rojo) rompe el
-   orden —el amarillo parece "más" que el verde por brillo, no por valor— y
-   además mete el juicio que RN-05 quiere afuera.
-2. **La luminosidad baja de forma monótona**, paso a paso: `0.907 → 0.819 →
-   0.727 → 0.49 → 0.468 → 0.37`. Es el chequeo que corresponde a una rampa
-   secuencial, y es lo que hace que el orden se lea incluso en blanco y negro o
-   con daltonismo.
-3. **Cada celda lleva su número, siempre.** No es decoración: dos pasos vecinos
-   de un mismo tono se separan 8,3 en ΔE, bastante por debajo de los 15 que hacen
-   falta para distinguirlos solo por color. El número es la codificación
-   secundaria que vuelve legal la rampa, y además es lo que permite leer un valor
-   exacto cuando hace falta.
-4. **El número se lee sobre cualquier paso**: el peor caso de contraste es
-   4,92:1 (nivel 3 con tinta blanca), por encima del mínimo de 4,5:1. El corte
-   está entre el 2 y el 3: hasta el 2, tinta oscura; del 3 en adelante, blanca.
+1. **El 0 y el 1 casi iguales, del 2 al 5 un tono distinto cada uno.** El 0
+   casi nunca se anota; la diferencia que importa está más arriba.
+2. **Cada celda lleva su número, siempre.** Con el semáforo es más importante
+   que antes: rojo y verde se confunden con el daltonismo más común, y el
+   número es la única forma de leer un nivel que no depende de ver colores. El
+   usuario eligió el semáforo puro sabiéndolo.
+3. **El número se lee sobre cualquier paso**: cada nivel lleva la tinta,
+   blanca u oscura, que mejor se lee sobre él, con 4,5:1 como mínimo.
+   `test/colores.test.js` lo mide sobre el CSS de verdad; si se cambia un paso,
+   el test vuelve a medir solo.
+4. **No cambia con el modo oscuro**: un 3 es el mismo 3 de día y de noche.
 
-**El "sin anotar" nunca usa un paso de la rampa.** Si fuera un gris de la escala,
-sería un valor; tiene que leerse como ausencia.
-
-> Si el chat nuevo cambia algún paso, **vuelve a medir**: que la luminosidad siga
-> bajando sin repetirse y que el número siga pasando 4,5:1 sobre su celda. Las dos
-> comprobaciones son diez líneas de código.
+**El "sin anotar" nunca usa un paso de la rampa.** Si fuera un color de la
+escala, sería un valor; tiene que leerse como ausencia.
 
 ## 9. Lo que la app NO hace
 

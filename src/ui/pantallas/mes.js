@@ -61,7 +61,7 @@ function calendario(resumen, hoy) {
 }
 
 /**
- * Un día. El número grande es **el nivel** (PRODUCTO §8, regla 3: cada celda
+ * Un día. El número grande es **el nivel** (PRODUCTO §8, regla 2: cada celda
  * lleva su número); la fecha va chica, en la esquina. Tocarlo lleva a ese día.
  */
 function celda(d, hoy) {

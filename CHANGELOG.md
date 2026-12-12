@@ -4,6 +4,13 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.21.0 — 2026-12-12
+
+### Cambios
+- **Los colores del dolor son de semáforo**: verde para 0 y 1, amarillo para
+  2, naranja para 3, rojo para 4 y rojo oscuro para 5. Cada celda sigue
+  llevando su número.
+
 ## 0.20.0 — 2026-12-12
 
 ### Cambios

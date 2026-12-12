@@ -103,16 +103,19 @@ body {
 
 /* ── El formulario del día (CU-01) ─────────────────────────────────────────── */
 
-/* La rampa del dolor, medida en PRODUCTO §8. No cambia con el modo oscuro: es
-   el dato, y un 3 tiene que ser el mismo 3 de día y de noche. Hasta el 2, tinta
-   oscura; del 3 en adelante, blanca (contraste mínimo 4,92:1). */
+/* La rampa del dolor: semáforo, de verde fuerte (0) a rojo fuerte (5), elegida
+   por el usuario (D-032, PRODUCTO §8). El 0 y el 1 casi iguales —el 0 casi no
+   se anota—; del 2 al 5, un tono distinto cada uno. No cambia con el modo
+   oscuro: es el dato, y un 3 tiene que ser el mismo 3 de día y de noche.
+   Cada nivel lleva la tinta que se lee mejor sobre él, con 4,5:1 como mínimo:
+   lo controla `test/colores.test.js`. */
 :root {
-  --nivel-0: #cce3fd;
-  --nivel-1: #9dc8f7;
-  --nivel-2: #6aabf1;
-  --nivel-3: #2370cd;
-  --nivel-4: #1757ac;
-  --nivel-5: #0e3d7e;
+  --nivel-0: #157a3c;
+  --nivel-1: #2f9a4a;
+  --nivel-2: #e6b800;
+  --nivel-3: #f07c10;
+  --nivel-4: #d93025;
+  --nivel-5: #8f0d0d;
   --tinta-clara: #ffffff;
   --tinta-oscura: #0b1a2e;
 }
@@ -180,10 +183,10 @@ body {
 .nivel .numero { font-size: 1.75rem; font-weight: 700; line-height: 1; }
 .nivel .rotulo { font-size: 0.75rem; margin-top: 0.25rem; }
 
-.nivel-0 { background: var(--nivel-0); color: var(--tinta-oscura); }
+.nivel-0 { background: var(--nivel-0); color: var(--tinta-clara); }
 .nivel-1 { background: var(--nivel-1); color: var(--tinta-oscura); }
 .nivel-2 { background: var(--nivel-2); color: var(--tinta-oscura); }
-.nivel-3 { background: var(--nivel-3); color: var(--tinta-clara); }
+.nivel-3 { background: var(--nivel-3); color: var(--tinta-oscura); }
 .nivel-4 { background: var(--nivel-4); color: var(--tinta-clara); }
 .nivel-5 { background: var(--nivel-5); color: var(--tinta-clara); }
 
