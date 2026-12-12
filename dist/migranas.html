@@ -884,7 +884,7 @@ input[type="number"] {
 (function () {
 'use strict';
 
-globalThis.__MIGRANAS_VERSION__ = "0.19.0";
+globalThis.__MIGRANAS_VERSION__ = "0.19.1";
 
 // ── src/core/fechas.js ──────────────────────────────────────────
 // Fechas, sin zonas horarias de por medio.
@@ -5990,11 +5990,34 @@ function arrancar() {
     raiz.querySelector('#importar [data-accion="deshacer"]')?.focus();
   }
 
+  // Los archivos se escuchan en el campo mismo, desde que se toca, y no en la
+  // página. En un teléfono el selector de archivos manda la app a segundo
+  // plano; al volver, `visibilitychange` redibuja y reemplaza el campo antes de
+  // que llegue la elección. Ese aviso le llega al campo viejo, que ya no está
+  // en la página: escuchado en la página, se perdía sin decir nada (L-031).
+  // Escuchado en el campo, llega igual.
+  document.addEventListener('click', (evento) => {
+    const entrada = evento.target;
+    if (!(entrada instanceof HTMLInputElement) || entrada.type !== 'file' || entrada.dataset.escuchado) return;
+    entrada.dataset.escuchado = 'si';
+    entrada.addEventListener('change', (cambio) => {
+      // Ya se atendió acá: que no lo atienda también la página.
+      cambio.stopPropagation();
+      elegirUnArchivo(entrada);
+    });
+  }, true);
+
+  function elegirUnArchivo(entrada) {
+    if (entrada.dataset.cambio === 'archivo') elegirArchivo(entrada);
+    if (entrada.dataset.cambio === 'excel') elegirExcel(entrada);
+  }
+
   raiz.addEventListener('change', (evento) => {
     const campo = evento.target.dataset.cambio;
     if (campo === 'fecha') irA(evento.target.value);
-    if (campo === 'archivo') elegirArchivo(evento.target);
-    if (campo === 'excel') elegirExcel(evento.target);
+    // Un archivo elegido sin tocar el campo (lo pone una herramienta, no una
+    // persona) llega por acá.
+    if (campo === 'archivo' || campo === 'excel') elegirUnArchivo(evento.target);
     if (campo === 'comentario') aplicar(escribirComentario(vista.estado, vista.fecha, evento.target.value), 'detalle');
     if (campo === 'horaInicio' || campo === 'horaFin') {
       aplicar(fijarHora(vista.estado, vista.fecha, campo, evento.target.value), 'detalle');

@@ -4,6 +4,12 @@ Formato de versión: `MAYOR.MENOR.PARCHE`. MENOR sube con cada función nueva,
 PARCHE con cada arreglo. La versión vive en el archivo `VERSION` y la app la
 muestra arriba a la derecha.
 
+## 0.19.1 — 2026-12-12
+
+### Arreglos
+- En el celular, elegir el Excel para importarlo, o un respaldo para
+  cargarlo, no hacía nada. Ahora muestra la previa, como en la computadora.
+
 ## 0.19.0 — 2026-12-11
 
 ### Nuevo

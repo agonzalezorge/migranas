@@ -604,3 +604,23 @@ esto es lo demás, y se puede cambiar.
 - **No dicen nada sobre salud.** Explican qué cuenta cada número, nunca qué
   significa (RN-05). Lo único que aconsejan es guardar el respaldo fuera del
   teléfono, y eso es sobre los datos.
+
+## D-032 · La segunda tanda: lo que decidió el usuario (usuario, 2026-12-12)
+
+Las respuestas a las dudas de la segunda tanda de pedidos, con lo que cambian
+de decisiones anteriores:
+
+- **El umbral de 3, en tres grupos**: menos de 3, exactamente 3 y más de 3.
+  Reemplaza a "con dolor" y "sin dolor" en todas las cuentas. **El 0 se sigue
+  pudiendo anotar** y sigue contando en los promedios. La regla 3 no cambia:
+  un día sin anotar sigue sin ser un 0.
+- **Un nivel por día, con varios horarios.** El día sigue siendo una fila con
+  un número; lo que se multiplica son los rangos de horas.
+- **Reglas de rescate por familia** (antiinflamatorios, triptanes,
+  analgésicos), con "semana" como los **últimos 7 días**. El máximo de días
+  por mes (RN-07) se mantiene y se suma a los nuevos.
+- **Colores de semáforo puro**, de verde fuerte a rojo fuerte. Esto deja sin
+  efecto la regla 1 de PRODUCTO §8 ("un solo tono"). El agente avisó que rojo y
+  verde se confunden con daltonismo y propuso un semáforo que además oscurece
+  paso a paso; el usuario eligió el puro. El número en cada celda pasa a ser
+  la única forma segura de leer un nivel, y por eso no se saca nunca.

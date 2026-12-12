@@ -338,3 +338,20 @@ mutaciones lo probó cambiando el rótulo en la pantalla, no en el texto. Ese
 mismo test encontró de entrada un falso negativo: un rótulo cortado por un
 salto de línea en el texto. Por eso se compara con los espacios normalizados.
 Si se agrega a las instrucciones un botón nuevo, va también en esa lista.
+
+## L-031 · En el teléfono, elegir un archivo saca la app de la pantalla
+
+En la computadora, el selector de archivos es una ventana encima de la página.
+En un teléfono es otra pantalla: la app pasa a segundo plano y, al volver,
+llega `visibilitychange`. La app lo usa para redibujar (por si cambió el día),
+y redibujar reemplaza el campo de archivo **antes** de que el navegador avise
+qué se eligió. El aviso le llegaba al campo viejo, que ya no estaba en la
+página, y como la app lo escuchaba en la página, se perdía sin un error. Pasaba
+con el Excel y con el respaldo desde v0.7.0, y nadie lo vio porque todo se
+probó en una computadora.
+
+El arreglo es escuchar el campo mismo desde que se toca, y no solo la página.
+La lección general: **todo lo que el navegador entrega después de un rato** (un
+archivo, un permiso, una respuesta) **puede llegar a un elemento que un
+redibujo ya reemplazó**. Y un recorrido en el navegador de la computadora no
+es un recorrido en el teléfono: el de T-019 simula el segundo plano a mano.

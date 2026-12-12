@@ -128,6 +128,16 @@ nada anotado (D-031). Un test ata cada botón que nombran a su rótulo en la app
 **Con esto están hechas todas las tareas del plan.** Lo que sigue lo decide el
 usuario.
 
+**2026-12-12** — Segunda tanda de pedidos del usuario, ordenada en T-019 a
+T-026 (ver "La segunda tanda", abajo). Las dudas de producto, respondidas por
+el usuario el mismo día (D-032).
+
+**2026-12-12 · v0.19.1** — T-019 hecha: en el celular, elegir el Excel **o un
+respaldo** no hacía nada. El selector de archivos manda la app a segundo
+plano, y al volver un redibujo reemplazaba el campo antes de que llegara la
+elección (L-031). Reproducido con un recorrido que simula al teléfono, y
+arreglado. **Lo próximo es T-020** (la barra de abajo).
+
 ## El orden, y su motivo
 
 Primero lo que hace que los datos existan y no se pierdan (T-001 a T-005).
@@ -155,6 +165,52 @@ se pierden al recargar no sirve de nada.
 | T-015 | **CU-09**: ¿este tratamiento cambió algo? | **Hecha** (v0.17.0) | T-010, T-012 |
 | T-016 | **CU-15**: la rejilla por día de la semana | **Hecha** (v0.18.0) | T-012, T-013 |
 | T-017 | **CU-14**: instrucciones de la app | **Hecha** (v0.19.0) | T-011 |
+| T-019 | Arreglo: elegir un archivo en el celular no hacía nada | **Hecha** (v0.19.1) | — |
+| T-020 | La barra de abajo: Día, Resumen, Tratamientos, Datos | Pendiente | — |
+| T-021 | Los colores del dolor, de semáforo | Pendiente | — |
+| T-022 | Fuera "sin dolor" de las cuentas; menos de 3, 3 y más de 3 | Pendiente | T-020 |
+| T-023 | Varios horarios de dolor en un mismo día | Pendiente | — |
+| T-024 | Familias de rescate, y marcas dentro de una familia | Pendiente | — |
+| T-025 | Las reglas de cada familia, y lo disponible ahora en el Día | Pendiente | T-020, T-024 |
+| T-026 | El consumo de rescate en el Día, el Mes y la Evolución | Pendiente | T-024, T-025 |
+
+## La segunda tanda (2026-12-12)
+
+El orden, y su motivo:
+
+1. **T-019 primero, porque es un error**: la importación del Excel no anda en
+   el celular, y es por donde entran los datos viejos. Un arreglo no espera
+   detrás de funciones nuevas.
+2. **T-020, la estructura, antes que lo nuevo**: casi todo lo que sigue agrega
+   cosas a pantallas (Resumen, Datos). Construirlas en la estructura vieja y
+   después mudarlas es hacer el trabajo dos veces.
+3. **T-021, los colores**: cambia una sola cosa —la rampa— y se ve en todas las
+   pantallas. Conviene tenerla antes de mirar las demás tareas en el navegador.
+4. **T-022, las cuentas por umbral**: cambia qué se cuenta en el mes, la
+   evolución, el día de la semana, las etiquetas y el antes y durante. Va antes
+   de agregar indicadores nuevos para que esos ya nazcan con la regla nueva.
+5. **T-023, varios horarios**: cambia el modelo de datos de un día. Necesita
+   migrar lo guardado (`horaInicio`/`horaFin` → lista de horarios), con su
+   prueba de que un respaldo viejo se sigue leyendo.
+6. **T-024 a T-026, la medicación**, en el orden en que se apoyan: primero las
+   familias (sin ellas no hay a qué ponerle reglas), después las reglas y lo
+   disponible en el Día, al final los consumos en los resúmenes.
+
+Lo que respondió el usuario (D-032):
+
+- **Excel en el celular**: lo elige y no pasa nada.
+- **El umbral de 3**: tres grupos (menos de 3, exactamente 3, más de 3).
+- **El 0 se sigue pudiendo anotar**; lo que desaparece son "días sin dolor" y
+  "días con dolor" de todas las cuentas.
+- **Varios horarios**: un nivel por día, con uno o más rangos de horas.
+- **Las reglas de rescate son por familia**: todas las marcas de triptán
+  suman para el mismo límite.
+- **"Por semana" son los últimos 7 días**, una ventana que se corre.
+- **El máximo de días por mes queda**, junto con los nuevos (consumos por día,
+  por 7 días, horas entre tomas), y pasa a cargarse en Tratamientos.
+- **Colores de semáforo puro**, de verde fuerte (0) a rojo fuerte (5), a
+  sabiendas de que cuida menos el daltonismo. Cada celda sigue llevando su
+  número.
 
 ### T-001 · El esqueleto
 
